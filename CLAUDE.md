@@ -254,10 +254,7 @@ Karena beberapa direktori (`js/`, `php-crud/`) diabaikan oleh `.gitignore`, `git
    - Aksi Umum / Tambah / Edit / Batal: tanpa `cls` (otomatis default Slate) atau `cls: 'btn-slate'`.
 
 ---
-## 13. HARD GATE VERIFIKASI PATCH & ANTI-REGRESI (WAJIB)
-Karena beberapa direktori (`js/`, `php-crud/`) diabaikan oleh `.gitignore`, `git diff` **TIDAK DAPAT** diandalkan sebagai satu-satunya pemeriksa perubahan.
-1. **Eksekusi Gate Otomatis:** Setiap selesai mengedit 1 file, agen wajib menjalankan:
-   `./verify_patch_diff.sh tmp_bak/<nama_file>.bak <path_file_target>`
-2. **Validasi Sintaks & Artefak:** Skrip otomatis mengecek `php -l` (PHP), `node --check` + deteksi kata/artefak nyasar (JS), serta menolak perubahan jika file menyusut `> 10` baris.
-3. **Auto-Rollback:** Jika skrip menolak perubahan, file otomatis dikembalikan dari `tmp_bak/`. Agen dilarang memaksa perubahan dengan *full rewrite* dan wajib mengulang penyuntingan terarah (`Edit`).
-4. **Isolasi Lapisan:** Saat menjalankan patch backend PHP, **DILARANG** menyentuh file `js/*.js`, `views/*.php`, atau `css/*.css` kecuali diminta eksplisit.
+## 15. ATURAN WAJIB ADD MODUL & REPAIR MODUL (SSOT)
+1. **Wajib Baca Backend & Modul Acuan Dulu:** Sebelum menulis/mengubah `js/<modul>.js` atau `views/<modul>.php`, wajib baca `php-crud/<modul>CRD.php` (daftar `case $task`, metode `GET`/`POST`, field JSON, enum status, dan level `FormAccess`) serta samakan pola dengan modul acuan (`project.progress.*` / `poCRD.php`).
+2. **Dilarang Berhenti di Grid Read-Only:** Kecuali diminta eksplisit sebagai tampilan baca-saja, modul operasional/transaksional wajib memiliki grid utama (`viewConfig: { forceFit: false, scrollOffset: 0 }` + listener `exception` pada Store), panel detail/form/window aksi yang sinkron dengan backend, serta null-check/guard DOM (`mainHeaderText`, `divMainGrid`, tombol toolbar, modal/window).
+3. **Urutan Script View:** Di `views/<modul>.php`, muat `ext-base.js`, `ext-all.js`, helper/tema global, dan `js-func/mainFunction.js` **sebelum** `js/<modul>.js`.

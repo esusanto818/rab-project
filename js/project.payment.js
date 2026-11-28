@@ -79,25 +79,25 @@ Ext.onReady(function () {
     // (mesin bersama php-func/project.analysis.php, tabel ai_variance_logs): headline, ringkasan, tindakan, hal yang perlu dikonfirmasi, temuan sistem.
     function renderAiResultPanel(d, projectName, append) {
         var risk = String(d.risk_level || 'BELUM DIKETAHUI').toUpperCase();
-        var riskColor = '#2e9e4f'; // LOW
-        if (risk === 'MEDIUM') riskColor = '#e6a817';
-        else if (risk === 'HIGH' || risk === 'CRITICAL') riskColor = '#e05353';
+        var riskClass = 'pp-ai-risk-low';
+        if (risk === 'MEDIUM') riskClass = 'pp-ai-risk-medium';
+        else if (risk === 'HIGH' || risk === 'CRITICAL') riskClass = 'pp-ai-risk-high';
 
         var recHtml = '';
         if (d.recommendations && d.recommendations.length) {
             Ext.each(d.recommendations, function (r) {
-                recHtml += '<li style="margin-bottom:6px;">' + enc(r) + '</li>';
+                recHtml += '<li class="pp-ai-rec">' + enc(r) + '</li>';
             });
         } else {
             recHtml = '<li>Tidak ada rekomendasi khusus.</li>';
         }
         var qHtml = '';
-        Ext.each(d.questions || [], function (q) { qHtml += '<li style="margin-bottom:4px;">' + enc(q) + '</li>'; });
+        Ext.each(d.questions || [], function (q) { qHtml += '<li class="pp-ai-questions">' + enc(q) + '</li>'; });
         var findHtml = '';
-        var sevColor = { high: '#e05353', medium: '#e6a817', low: '#2bc1e2' };
+        var sevClass = { high: 'sev-high', medium: 'sev-medium', low: 'sev-low', critical: 'sev-high' };
         Ext.each(d.findings || [], function (f) {
-            findHtml += '<div style="border-left:4px solid ' + (sevColor[f.sev] || '#2bc1e2') + '; background:#0b141b; padding:4px 8px; margin-bottom:4px;">' +
-                        '<div style="font-size:12px; font-weight:bold;">' + enc(f.title) + '</div>' +
+            findHtml += '<div class="pp-ai-finding-item ' + sevClass[f.sev] + '">' +
+                        '<div class="finding-title">' + enc(f.title) + '</div>' +
                         '<div>' + enc(f.evidence) + '</div></div>';
         });
         var m = d.metrics || {};
@@ -113,10 +113,10 @@ Ext.onReady(function () {
                    (projectName ? '<div>Proyek: ' + enc(projectName) + '</div>' : '') +
                    '<div>' +
                    '<span>&#9881; AI Cost &amp; Schedule Variance Analysis <span>(' + srcChip + ')</span></span>' +
-                   '<span style="background:' + riskColor + '; color:#fff; padding:3px 10px; border-radius:3px; font-size:13px;">RISK: ' + enc(risk) + '</span>' +
+                   '<span class="pp-ai-risk ' + riskClass + '">RISK: ' + enc(risk) + '</span>' +
                    '</div>' +
-                   (d.headline ? '<div style="font-size:15px; font-style:italic; color:' + riskColor + '; margin-bottom:8px;">' + enc(d.headline) + '</div>' : '') +
-                   metricLine +
+                   (d.headline ? '<div class="pp-ai-headline">' + enc(d.headline) + '</div>' : '') +
+                   (metricLine ? '<div class="pp-ai-metrics">' + metricLine + '</div>' : '') +
                    '<div>' +
                    '<b>Ringkasan Eksekutif:</b> ' + enc(d.ai_summary || '-') +
                    '</div>' +
@@ -124,7 +124,7 @@ Ext.onReady(function () {
                    '<b>Rekomendasi Mitigasi:</b>' +
                    '<ul>' + recHtml + '</ul>' +
                    (qHtml ? '<div style="margin-top:10px;"><b>Perlu dikonfirmasi:</b><ul>' + qHtml + '</ul></div>' : '') +
-                   (findHtml ? '<div style="margin-top:12px;"><b>Temuan sistem (' + (d.findings || []).length + '):</b><div style="margin-top:6px;">' + findHtml + '</div></div>' : '') +
+                   (findHtml ? '<div class="pp-ai-findings"><b>Temuan sistem (' + (d.findings || []).length + '):</b><div style="margin-top:6px;">' + findHtml + '</div></div>' : '') +
                    (d.ai_note ? '<div>' + enc(d.ai_note) + '</div>' : '') +
                    (d.created_at ? '<div>Analisis terakhir: ' + enc(d.created_at) + '</div>' : '') +
                    '</div></div>';
@@ -315,15 +315,15 @@ Ext.onReady(function () {
         var h = d.header, items = d.items || [];
         var cur = h.currency_code || 'IDR', foreign = (cur !== 'IDR'), allocCur = 0;
         
-        var html = '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">' +
-                   '<h3 class="detail-title" style="margin:0;">Detail Pembayaran: ' + enc(h.payment_no) + '</h3>' +
+        var html = '<div class="pp-detail-header">' +
+                   '<h3 class="detail-title">Detail Pembayaran: ' + enc(h.payment_no) + '</h3>' +
                    '<div>' +
-                   '<button type="button" id="ppBtnAi">Analisis Varian AI</button>' +
-                   '<button type="button" id="ppBtnPrint">Cetak Tanda Terima</button>' +
+                   '<button type="button" id="ppBtnAi" class="app-btn app-btn-primary">Analisis Varian AI</button>' +
+                   '<button type="button" id="ppBtnPrint" class="app-btn app-btn-dark">Cetak Tanda Terima</button>' +
                    '</div>' +
                    '</div>' +
                    '<hr class="detail-hr" />' +
-                   '<div style="padding:4px 2px 10px 2px;">Tanggal: <b>' + enc(h.payment_date) + '</b> &nbsp;|&nbsp; Client: <b>' + enc(h.client_name) +
+                   '<div class="pp-detail-info">Tanggal: <b>' + enc(h.payment_date) + '</b> &nbsp;|&nbsp; Client: <b>' + enc(h.client_name) +
                    '</b> &nbsp;|&nbsp; Metode: <b>' + enc(methodLabel(h.payment_method)) + '</b>' +
                    ' &nbsp;|&nbsp; Mata uang: <b>' + enc(cur) + '</b>' + (foreign ? ' (kurs ' + fmtRate(h.exch_rate) + ')' : '') +
                    (h.account_name ? ' &nbsp;|&nbsp; Akun: <b>' + enc(h.account_code + ' - ' + h.account_name) + '</b>' : '') +
@@ -344,7 +344,7 @@ Ext.onReady(function () {
             html += '<tr><td colspan="6">Tidak ada alokasi termin.</td></tr>';
         }
         Ext.each(items, function (i) {
-            var sisaColor = i.sisa_after <= VEPS ? '#2e9e4f' : '#e6a817';
+            var sisaClass = i.sisa_after <= VEPS ? 'sisa-low' : 'sisa-high';
             allocCur += parseFloat(i.amount_cur) || 0;
             html += '<tr class="data-row">' +
                     '<td align="left">' + enc(i.project_name) + '</td>' +
@@ -352,7 +352,7 @@ Ext.onReady(function () {
                     '<td align="left">' + enc(i.inv_no) + '</td>' +
                     '<td align="right">' + fmtAmt(i.invoice_amount) + '</td>' +
                     '<td align="right" class="subtotal-val">' + fmtAmt(i.amount_paid) + '</td>' +
-                    '<td align="right" style="color:' + sisaColor + ';">' + fmtAmt(i.sisa_after) + '</td>' +
+                    '<td align="right" class="' + sisaClass + '">' + fmtAmt(i.sisa_after) + '</td>' +
                     (foreign ? '<td align="right">' + fmtAmt(i.amount_cur) + '</td>' : '') +
                     '</tr>';
         });
@@ -661,13 +661,13 @@ Ext.onReady(function () {
         if (g && !document.getElementById('ppHdrForm')) {
             var hdr = document.createElement('div');
             hdr.id = 'ppHdrForm';
-            hdr.style.cssText = 'margin-bottom:6px;';
+            hdr.className = 'pp-hdr-form';
             g.parentNode.insertBefore(hdr, g);
 
             var mkBtn = function (id, label, bg, fn) {
                 var b = document.createElement('button');
                 b.id = id; b.type = 'button'; b.innerHTML = label;
-                b.style.cssText = 'margin:0 6px 6px 0; padding:5px 12px; background:' + bg + '; color:#fff; border:none; border-radius:3px; cursor:pointer;';
+                b.className = 'pp-action-btn';
                 b.onclick = fn;
                 g.parentNode.insertBefore(b, g);
             };
@@ -678,10 +678,10 @@ Ext.onReady(function () {
             mkBtn('btnPpFaktur', 'Faktur Pajak Termin', '#8e6b22', editFakturPajak);        // [PPN] isi/ubah faktur pajak keluaran termin terpilih
 
             var totalsDiv = document.createElement('div');
-            totalsDiv.style.cssText = 'padding:10px 14px; margin-top:8px; font-weight:bold; font-size:14px; font-family:arial; text-align:right; background:#1f2d3a; color:#ffffff !important; border-radius:4px;';
+            totalsDiv.className = 'pp-totals-div';
             totalsDiv.innerHTML = '<div>Total Dialokasikan: <span id="lblPpAlloc">0.00</span></div>' +
                                   '<div id="lblPpSplit"></div>' +
-                                  '<div id="lblPpExcess" style="font-size:14px; font-family:arial; line-height:22px; font-weight:normal; margin-top:4px;"></div>';
+                                  '<div id="lblPpExcess" class="totals-excess"></div>';
             g.parentNode.insertBefore(totalsDiv, g.nextSibling);
         }
     })();

@@ -13,3 +13,8 @@ Langkah kerja berurutan:
 4. Bangun UI `js/<modul>.js` dan `views/<modul>.php` sesuai standar ExtJS 3.4.1 (wajib `EditorGridPanel`, `cellclick` untuk checkbox, tombol aksi matriks/detail yang terlihat jelas di layar, tanpa hardcode path).
 5. Jalankan `php -l`, `node --check`, dan simulasi `curl` untuk memastikan tidak ada error sintaks maupun HTTP 403.
 6. Buat dokumentasi penggunaan & teknis di `docs/` lalu berhenti menunggu review migrasi SQL dari developer.
+
+### Aturan Tambahan Add/Repair Modul
+- Baca `php-crud/<modul>CRD.php` dan modul acuan (`project.progress.*` / `poCRD.php`) sebelum menulis/mengubah `js/*.js` atau `views/*.php` agar `task`, metode `GET`/`POST`, parameter, status, dan `FormAccess` sinkron.
+- Jangan berhenti di grid baca-saja untuk modul operasional/transaksional (kecuali diminta eksplisit); sertakan panel detail, form/window aksi, `viewConfig: { forceFit: false, scrollOffset: 0 }`, listener `exception` pada Store, dan guard DOM (`mainHeaderText`, `divMainGrid`, tombol toolbar, modal/window).
+- Pada `views/*.php`, pastikan `ext-base.js`, `ext-all.js`, helper/tema global, dan `js-func/mainFunction.js` dimuat sebelum `js/<modul>.js`.

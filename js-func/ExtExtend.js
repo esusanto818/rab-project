@@ -453,6 +453,8 @@ let historyGrid = Ext.extend(Ext.grid.GridPanel, {
   }
 });
 
+
+/*
 let stdForm = Ext.extend(Ext.FormPanel, {
   region:'center',
   loadMask: {msg:'Loading Data ...'},
@@ -470,7 +472,25 @@ let stdForm = Ext.extend(Ext.FormPanel, {
       stdForm.superclass.initComponent.call(this);
   }
 });
+*/
 
+let stdForm = Ext.extend(Ext.FormPanel, {
+  region:'center',
+  loadMask: {msg:'Loading Data ...'},
+  labelWidth: 80,
+  labelAlign: 'top',
+  monitorValid: true,
+  bodyStyle: 'background-color: transparent;',
+  layout: 'column',
+  scrollOffset      : 10,
+  //autoScroll: 'true',
+  defaults: {xtype:'container', layout:'form', columnWidth: 0.25, baseCls:'x-plain', autoScroll: 'true'},
+  items: this.items,
+  initComponent   : function() {
+      this.reader = new Ext.data.JsonReader({root: 'data', fields: this.fields});
+      stdForm.superclass.initComponent.call(this);
+  }
+});
 let myComboField = Ext.extend(Ext.form.ComboBox, {
   typeAhead       : true
   ,mode           : 'local'

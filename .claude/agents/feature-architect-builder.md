@@ -46,3 +46,8 @@ Ikuti `CLAUDE.md` v3.0 serta skill `extjs-341-patterns`, `rbac-endpoint-guard`, 
    - Hapus / Delete / Void / Tolak: wajib `cls: 'btn-danger'` atau `class="app-btn app-btn-danger"`.
    - Aksi Umum / Tambah / Edit / Batal: tanpa `cls` (otomatis default Slate) atau `cls: 'btn-slate'`.
 3. **Hard Gate Verification:** Setiap mengedit file existing wajib backup ke `tmp_bak/<nama_file>.bak` dan lolos `./verify_patch_diff.sh tmp_bak/<nama_file>.bak <target>`.
+
+### Aturan Tambahan Add/Repair Modul
+- Baca `php-crud/<modul>CRD.php` dan modul acuan (`project.progress.*` / `poCRD.php`) sebelum menulis/mengubah `js/*.js` atau `views/*.php` agar `task`, metode `GET`/`POST`, parameter, status, dan `FormAccess` sinkron.
+- Jangan berhenti di grid baca-saja untuk modul operasional/transaksional (kecuali diminta eksplisit); sertakan panel detail, form/window aksi, `viewConfig: { forceFit: false, scrollOffset: 0 }`, listener `exception` pada Store, dan guard DOM (`mainHeaderText`, `divMainGrid`, tombol toolbar, modal/window).
+- Pada `views/*.php`, pastikan `ext-base.js`, `ext-all.js`, helper/tema global, dan `js-func/mainFunction.js` dimuat sebelum `js/<modul>.js`.

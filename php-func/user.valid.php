@@ -250,8 +250,6 @@ if (($isDirectViewFile || $isLegacyMenuRouter)
     }
     $_SESSION['linkMenu'] = $linkMenu;
 }
-?>
-
 
 if (!function_exists('app_require_form_access')) {
     function app_require_form_access(int $minLevel = 1): void {

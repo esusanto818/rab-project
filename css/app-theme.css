@@ -1646,7 +1646,7 @@ label.my-label-styleB{
   border: none !important;
   padding: 8 10 8 10;
   margin-top: 20px !important;
-  border-radius: 4px !important;
+  border-radius: 1px !important;
   color: #fff;
   margin-right: 10px;
 }
@@ -2595,6 +2595,99 @@ body .x-grid3-row-selected .x-grid3-cell-inner a {
     border-top: 1px dashed #1a3a52 !important;
 }
 
+/* ===== Project Payment (ID 145) - scoped styles migrated from inline ===== */
+.pp-ai-project {
+    font-family: 'Rajdhani', sans-serif, 'Lato';
+    font-size: 13px;
+    line-height: 1.5;
+}
+.pp-ai-risk {
+    font-weight: bold;
+    color: #fff !important;
+    padding: 3px 10px;
+    border-radius: 3px;
+    font-size: 13px;
+    white-space: nowrap;
+    display: inline-block;
+}
+.pp-ai-risk-low   { background: #2e9e4f; }
+.pp-ai-risk-medium { background: #e6a817; }
+.pp-ai-risk-high,
+.pp-ai-risk-critical { background: #e05353; }
+.pp-ai-headline {
+    font-size: 15px;
+    font-style: italic;
+    margin-bottom: 8px;
+}
+.pp-ai-metrics {
+    margin: 6px 0;
+}
+.pp-ai-rec li {
+    margin-bottom: 6px;
+}
+.pp-ai-questions li {
+    margin-bottom: 4px;
+}
+.pp-ai-findings {
+    margin-top: 12px;
+}
+.pp-ai-finding-item {
+    border-left: 4px solid #2bc1e2;
+    background: #0b141b;
+    padding: 4px 8px;
+    margin-bottom: 4px;
+}
+.pp-ai-finding-item.sev-high,
+.pp-ai-finding-item.sev-critical { border-left-color: #e05353; }
+.pp-ai-finding-item.sev-medium  { border-left-color: #e6a817; }
+.pp-ai-finding-item.sev-low     { border-left-color: #2bc1e2; }
+.pp-ai-finding-item .finding-title {
+    font-size: 12px;
+    font-weight: bold;
+}
+.pp-detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+}
+.pp-detail-info {
+    padding: 4px 2px 10px 2px;
+}
+.sisa-low   { color: #2e9e4f !important; }
+.sisa-high  { color: #e6a817 !important; }
+.sisa-critical { color: #e05353 !important; }
+.pp-action-btn {
+    margin: 0 6px 6px 0;
+    padding: 5px 12px;
+    background: #03615e;
+    color: #fff;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    font-weight: bold;
+}
+.pp-hdr-form {
+    margin-bottom: 6px;
+}
+.pp-totals-div {
+    padding: 10px 14px;
+    margin-top: 8px;
+    font-weight: bold;
+    font-size: 14px;
+    font-family: arial;
+    text-align: right;
+    background: #1f2d3a;
+    color: #ffffff !important;
+    border-radius: 4px;
+}
+.pp-totals-div .totals-excess {
+    font-size: 14px;
+    font-family: arial;
+    line-height: 22px;
+    font-weight: normal;
+    margin-top: 4px;
+}
 
 /* Sinkronisasi Light Theme (Soft Cool Slate) untuk baris ganjil & header grid */
 html[data-theme="light"] body .x-grid3-row,
@@ -2947,7 +3040,7 @@ button#popCancel {
     background-image: none !important;
     font-size: 11px !important;
     font-weight: 400 !important;
-    border-radius: 18px !important;
+    border-radius: 5px !important;
     padding: 9px 24px !important;
     height: auto !important;
     min-height: 0 !important;
@@ -3157,7 +3250,7 @@ body .x-combo-list .x-combo-list-item:hover {
     background-color: #071522 !important;      /* [NEW] kotak dialog gelap, seragam dg Ext.Msg (section 7) */
     background-image: none !important;
     border: 1px solid #1d4c6d !important;      /* [NEW] */
-    border-radius: 6px !important;             /* [NEW] */
+    border-radius: 1px !important;             /* [NEW] */
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.9) !important;   /* [NEW] */
     color: #f8fafc !important;
 }
@@ -3357,7 +3450,7 @@ body .x-combo-list .x-combo-list-item:hover {
     background-color: #122b3e !important;
     background-image: none !important;
     border: 1px solid #1d4c6d !important;
-    border-radius: 16px !important;
+    border-radius: 2px !important;
     padding: 4px 16px !important;
     text-align: center !important;
 }
@@ -4334,7 +4427,7 @@ html[data-theme="light"] body:not(.dashboard-scope) #content div[style*="backgro
 html[data-theme="light"] body:not(.dashboard-scope) .x-window-mc .x-btn button {
   background-color: #E2E8F0 !important;
   color: #0F172A !important;
-  border-radius: 4px !important;
+  border-radius: 2px !important;
 }
 
 /* Maximum Specificity Override untuk baris ganjil & header ExtJS Grid */
@@ -4764,7 +4857,85 @@ html[data-theme="light"] .detail-panel-container h3 {
   --btn-radius: 5px;
   --btn-height: 28px;
 }
+/* ==========================================================================
+   UNIFIED BUTTON SYSTEM — STANDARISASI PADDING & BORDER-RADIUS
+   Berlaku untuk SEMUA button: HTML, ExtJS, .btn, .form-button, dll.
+   ========================================================================== */
 
+/* 1. Reset semua button ke standar yang sama */
+button,
+.btn,
+.form-button,
+.x-btn button,
+.x-btn-mc button,
+input[type="button"],
+input[type="submit"],
+input[type="reset"] {
+    padding: 8px 20px !important;           /* ← STANDAR: vertikal 8px, horizontal 20px */
+    border-radius: 6px !important;          /* ← STANDAR: radius 6px (sedang, tidak terlalu bulat) */
+    font-size: 13px !important;             /* ← STANDAR: font 13px */
+    font-weight: 600 !important;            /* ← STANDAR: semi-bold */
+    line-height: 1.4 !important;
+    box-sizing: border-box !important;
+    cursor: pointer !important;
+    display: inline-block !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+    vertical-align: middle !important;
+}
+
+/* 2. Ukuran kecil (untuk tombol secondary/icon) */
+.btn-sm, .btn-xs, button.btn-sm {
+    padding: 5px 12px !important;
+    font-size: 12px !important;
+    border-radius: 4px !important;
+}
+
+/* 3. Ukuran besar (untuk tombol primary/CTA) */
+.btn-lg, button.btn-lg {
+    padding: 12px 28px !important;
+    font-size: 15px !important;
+    border-radius: 8px !important;
+}
+
+/* 4. ExtJS button (x-btn) — sesuaikan container-nya juga */
+.x-btn-mc {
+    padding: 0 12px !important;
+    height: auto !important;                /* ← biarkan tinggi otomatis sesuai padding */
+    min-height: 32px !important;            /* ← minimal 32px agar konsisten */
+    border-radius: 6px !important;
+}
+
+.x-btn button {
+    padding: 8px 20px !important;
+    font-size: 13px !important;
+    line-height: 1.4 !important;
+}
+
+/* 5. Form button (dari frm.css) */
+.form-button,
+.form-button-editor,
+.blue-form-button,
+.green-form-button,
+.red-form-button,
+.magenta-form-button {
+    padding: 8px 20px !important;
+    border-radius: 6px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    margin-right: 8px !important;
+}
+
+/* 6. Tombol di header form (SAVE, DISCARD, dll) */
+#saveEdit, #discardEdit, #popCancel,
+.btnSave, .btnDiscard,
+button#saveEdit, button#popCancel {
+    padding: 8px 24px !important;
+    border-radius: 6px !important;          /* ← ubah dari 18px (pill) ke 6px (standar) */
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    min-width: 100px !important;            /* ← lebar minimal agar seragam */
+}
 .x-btn {
   border-radius: var(--btn-radius) !important;
   overflow: hidden;
