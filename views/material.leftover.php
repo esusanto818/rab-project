@@ -6,14 +6,14 @@
                       - material.leftoverCRD.php
     */
     include "../php-func/user.valid.php";
+    // Shared template provides ExtJS core CSS and the official css/app-standard.css.
+    // Do not load app-theme.css here: it duplicates legacy global rules and overrides the shared theme.
     include "../includes/many-template-icn.php";
 ?>
 <html>
     <head>
         <title id="page-title">Material Left Over</title>
-        <link rel="stylesheet" type="text/css" href="../ext-3.4.1/resources/css/ext-all.css" />
-        <link rel="stylesheet" type="text/css" href="../css/app-theme.css" />
-</head>
+    </head>
     <body>
     </body>
     <script type="text/javascript">
