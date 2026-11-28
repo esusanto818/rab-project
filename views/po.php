@@ -6,14 +6,13 @@
                       - poCRD.php
     */
     include "../php-func/user.valid.php";
+    // Shared template memuat ExtJS core dan tema resmi css/app-standard.css.
     include "../includes/many-template-icn.php";
 ?>
 <html>
     <head>
         <title id="page-title">PO</title>
-        <link rel="stylesheet" type="text/css" href="../ext-3.4.1/resources/css/ext-all.css" />
-        <link rel="stylesheet" type="text/css" href="../css/app-theme.css" />
-</head>
+    </head>
     <body>
     </body>
     <script type="text/javascript">
