@@ -1,29 +1,76 @@
 <?php
-$B = rtrim(dirname($_SERVER["SCRIPT_NAME"]), "/");
+$B = rtrim(dirname($_SERVER["SCRIPT_NAME"] ?? "/"), "/");
+if ($B === "") {
+    $B = "/";
+}
 $favVer = date('YmdHis');
+$themeFile = __DIR__ . "/../css/app-standard.css";
+$themeVersion = is_file($themeFile) ? (string) filemtime($themeFile) : date('Ymd');
+$themeHref = $B . "/css/app-standard.css?v=" . rawurlencode($themeVersion);
 ?>
 <script type="text/javascript">
   (function() {
-    var saved = localStorage.getItem('app_theme') || 'dark';
-    document.documentElement.setAttribute('data-theme', saved);
+    var theme = 'dark';
+    try {
+      var saved = window.localStorage.getItem('app_theme');
+      if (saved === 'dark' || saved === 'light') theme = saved;
+    } catch (e) {
+      // Storage can be unavailable in private or restricted browsing contexts.
+    }
+    document.documentElement.setAttribute('data-theme', theme);
+
     window.addEventListener('storage', function(e) {
-      if (e.key === 'app_theme' && e.newValue) {
+      if (e.key === 'app_theme' && (e.newValue === 'dark' || e.newValue === 'light')) {
         document.documentElement.setAttribute('data-theme', e.newValue);
       }
     });
   })();
 </script>
-<link rel="shortcut icon" href="<?=$B?>/favicon.ico?v=<?=$favVer?>" type="image/x-icon">
-<link rel="icon" href="<?=$B?>/favicon.ico?v=<?=$favVer?>" type="image/x-icon">
-<link rel="apple-touch-icon" href="<?=$B?>/favicon.ico?v=<?=$favVer?>">
-<link rel="stylesheet" type="text/css" href="<?=$B?>/ext-3.4.1/resources/css/ext-all.css">
-<link rel="stylesheet" type="text/css" href="<?=$B?>/css/ext-all.css">
-<link rel="stylesheet" type="text/css" href="<?=$B?>/css/ButtonColumn.css">
-<link rel="stylesheet" type="text/css" href="<?=$B?>/css/myFonts.css">
-<link rel="stylesheet" type="text/css" href="<?=$B?>/css/popUp.css">
-<link rel="stylesheet" type="text/css" href="<?=$B?>/css/logWdw.css">
-<!--<link rel="stylesheet" type="text/css" href="<?=$B?>/css/app-theme.css"> -->
-<link rel="stylesheet" type="text/css" href="<?=$B?>/css/app-standard.css">
+<link rel="shortcut icon" href="<?=htmlspecialchars($B . '/favicon.ico?v=' . $favVer, ENT_QUOTES, 'UTF-8')?>" type="image/x-icon">
+<link rel="icon" href="<?=htmlspecialchars($B . '/favicon.ico?v=' . $favVer, ENT_QUOTES, 'UTF-8')?>" type="image/x-icon">
+<link rel="apple-touch-icon" href="<?=htmlspecialchars($B . '/favicon.ico?v=' . $favVer, ENT_QUOTES, 'UTF-8')?>">
+<link rel="stylesheet" type="text/css" href="<?=htmlspecialchars($B . '/ext-3.4.1/resources/css/ext-all.css', ENT_QUOTES, 'UTF-8')?>">
+<link rel="stylesheet" type="text/css" href="<?=htmlspecialchars($B . '/css/ext-all.css', ENT_QUOTES, 'UTF-8')?>">
+<link rel="stylesheet" type="text/css" href="<?=htmlspecialchars($B . '/css/ButtonColumn.css', ENT_QUOTES, 'UTF-8')?>">
+<link rel="stylesheet" type="text/css" href="<?=htmlspecialchars($B . '/css/myFonts.css', ENT_QUOTES, 'UTF-8')?>">
+<link rel="stylesheet" type="text/css" href="<?=htmlspecialchars($B . '/css/popUp.css', ENT_QUOTES, 'UTF-8')?>">
+<link rel="stylesheet" type="text/css" href="<?=htmlspecialchars($B . '/css/logWdw.css', ENT_QUOTES, 'UTF-8')?>">
+<link id="rabOfficialTheme" rel="stylesheet" type="text/css" href="<?=htmlspecialchars($themeHref, ENT_QUOTES, 'UTF-8')?>">
+<script type="text/javascript">
+  (function() {
+    var finalizeThemeOrder = function() {
+      var links = document.querySelectorAll('link[rel="stylesheet"]');
+      var official = document.getElementById('rabOfficialTheme');
+      var keptOfficial = false;
+
+      for (var i = 0; i < links.length; i++) {
+        var link = links[i];
+        var href = link.href || '';
+        if (/\/css\/app-theme\.css(?:[?#]|$)/i.test(href)) {
+          link.parentNode.removeChild(link);
+        } else if (/\/css\/app-standard\.css(?:[?#]|$)/i.test(href)) {
+          if (link === official && !keptOfficial) {
+            keptOfficial = true;
+          } else if (link.parentNode) {
+            link.parentNode.removeChild(link);
+          }
+        }
+      }
+
+      if (official && official.parentNode) {
+        official.href = <?=json_encode($themeHref, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?>;
+        // Move the single official theme link after any page-specific legacy styles.
+        document.head.appendChild(official);
+      }
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', finalizeThemeOrder, { once: true });
+    } else {
+      finalizeThemeOrder();
+    }
+  })();
+</script>
 <div id="container">
   <div class="layerBackGround"></div>
   <div id="content">
@@ -46,12 +93,12 @@ $favVer = date('YmdHis');
 <!-- <script type="text/javascript" src="<?=$B?>/js-ext/ext-base.js"></script>
 <script type="text/javascript" src="<?=$B?>/js-ext/ext-all.js"></script> -->
 <script type="text/javascript" src="<?=$B?>/ext-3.4.1/adapter/ext/ext-base.js"></script>
-<script type="text/javascript" src="<?=$B?>/ext-3.4.1/ext-all.js"></script>  
+<script type="text/javascript" src="<?=$B?>/ext-3.4.1/ext-all.js"></script>
 <script type="text/javascript" src="<?=$B?>/js-func/jquery-3.2.1.min.js"></script>
 <script type="text/javascript" src="<?=$B?>/js-func/Chart.min.js"></script>
 <script type="text/javascript" src="<?=$B?>/js-func/mainFunction.js"></script>
 <script type="text/javascript" src="<?=$B?>/js-func/ExtExtend.js"></script>
-  
+
 <script type="text/javascript">
   let mainDs = '', gridAddEditorDs = '';
   function capitalizeEachWord(str) {return str.replace(/\w\S*/g, function(txt) {return txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase();});}
