@@ -209,13 +209,17 @@ function ti_release_one($db, int $id, string $relDate, int $userId, string $relN
     // Jurnal penagihan: invoice lama (pra migrasi) mungkin sudah punya jurnal -> jangan posting ganda.
     if (!ti_has_journal($db, $id)) {
         $st = $db->prepare("
-            SELECT v.dpp_amount, v.ppn_amount, v.amount, v.invoice_date, p.name AS project_name
+            SELECT v.dpp_amount, v.ppn_amount, v.amount, v.invoice_date, v.retention_pct, v.retention_amount,
+                   p.name AS project_name
               FROM public.project_invoices v JOIN public.projects p ON p.id = v.project_id
              WHERE v.id = :id");
         $st->execute([':id' => $id]);
         $r = $st->fetch(PDO::FETCH_ASSOC);
         $dpp = (float)$r['dpp_amount'] > 0 ? (float)$r['dpp_amount'] : (float)$r['amount'];
-        ti_post_journal($db, $id, $inv['inv_no'], (string)$r['invoice_date'], $dpp, (float)$r['ppn_amount'], (string)$r['project_name']);
+        // [GAP-AR-01] retensi aktual invoice ikut dibaca agar jurnal PROJECT_RETENTION memakai nilai tersimpan.
+        $retAmt = (float)($r['retention_amount'] ?? 0);
+        if ($retAmt <= TI_EPS) { $retAmt = (float)($r['retention_pct'] ?? 0) > 0 ? round($dpp * (float)$r['retention_pct'] / 100, 2) : 0.0; }
+        ti_post_journal($db, $id, $inv['inv_no'], (string)$r['invoice_date'], $dpp, (float)$r['ppn_amount'], (string)$r['project_name'], $retAmt);
     }
     return ['inv_no' => $inv['inv_no'], 'release_no' => $relNo];
 }
@@ -257,6 +261,7 @@ try {
         case 'list_projects':
             $rows = $db->query("
                 SELECT p.id, p.name, p.client_id, COALESCE(p.contract_value, 0) AS contract_value,
+                       COALESCE(p.retention_pct, 0) AS retention_pct,                       -- [GAP-AR-01] default retensi proyek
                        COALESCE(b.dpp, 0) AS billed_dpp
                   FROM public.projects p
                   LEFT JOIN (SELECT project_id, SUM(CASE WHEN dpp_amount > 0 THEN dpp_amount ELSE amount END) AS dpp
@@ -266,6 +271,7 @@ try {
                 $r['id'] = (int)$r['id'];
                 $r['client_id'] = $r['client_id'] !== null ? (int)$r['client_id'] : 0;
                 $r['contract_value'] = (float)$r['contract_value'];
+                $r['retention_pct'] = (float)($r['retention_pct'] ?? 0);          // [GAP-AR-01]
                 $r['billed_dpp'] = (float)$r['billed_dpp'];
             }
             unset($r);
@@ -315,6 +321,7 @@ try {
             $base = "
                 SELECT v.id, v.inv_no, v.invoice_date, v.due_date, v.termin_name, v.percentage, v.amount, v.paid_amount,
                        v.dpp_amount, v.ppn_rate, v.ppn_amount, v.faktur_pajak_no, v.faktur_pajak_date, v.remark,
+                       v.retention_pct, v.retention_amount,                       -- [GAP-AR-01]
                        v.release_status, v.release_no, v.release_date, v.released_by, v.release_note,
                        e.employee_name AS released_by_name,
                        p.id AS project_id, p.name AS project_name, cl.id AS client_id, cl.name AS client_name,
@@ -361,7 +368,8 @@ try {
             $rows = $st->fetchAll(PDO::FETCH_ASSOC);
             foreach ($rows as &$r) {
                 foreach (['id', 'project_id', 'client_id', 'termin_no', 'released_by'] as $f) $r[$f] = $r[$f] !== null ? (int)$r[$f] : 0;
-                foreach (['percentage', 'amount', 'paid_amount', 'dpp_amount', 'ppn_rate', 'ppn_amount'] as $f) $r[$f] = $r[$f] !== null ? (float)$r[$f] : 0.0;
+                foreach (['percentage', 'amount', 'paid_amount', 'dpp_amount', 'ppn_rate', 'ppn_amount',
+                          'retention_pct', 'retention_amount'] as $f) $r[$f] = $r[$f] !== null ? (float)$r[$f] : 0.0;   // [GAP-AR-01]
                 $r['remaining'] = round($r['amount'] - $r['paid_amount'], 2);
                 $r['status'] = ($r['remaining'] <= 0.005) ? 'Lunas' : ($r['paid_amount'] > 0.005 ? 'Sebagian' : 'Belum Bayar');
                 $r['is_overdue'] = ($r['remaining'] > 0.005 && $r['due_date'] !== null && (int)$r['days_overdue'] > 0);
@@ -379,9 +387,11 @@ try {
             $st = $db->prepare("
                 SELECT v.id, v.inv_no, v.invoice_date, v.due_date, v.termin_name, v.percentage, v.amount, v.paid_amount,
                        v.dpp_amount, v.ppn_rate, v.ppn_amount, v.faktur_pajak_no, v.faktur_pajak_date, v.remark,
+                       v.retention_pct, v.retention_amount,                       -- [GAP-AR-01]
                        v.release_status, v.release_no, v.release_date, v.released_by, v.release_note,
                        e.employee_name AS released_by_name,
                        p.id AS project_id, p.name AS project_name, COALESCE(p.contract_value, 0) AS contract_value,
+                       COALESCE(p.retention_pct, 0) AS project_retention_pct,
                        cl.id AS client_id, cl.name AS client_name
                   FROM public.project_invoices v
                   JOIN public.projects p ON p.id = v.project_id
@@ -393,7 +403,8 @@ try {
             $h = $st->fetch(PDO::FETCH_ASSOC);
             if (!$h) ti_send(false, [], 'Invoice tidak ditemukan.');
             foreach (['id', 'project_id', 'client_id', 'released_by'] as $f) $h[$f] = $h[$f] !== null ? (int)$h[$f] : 0;
-            foreach (['percentage', 'amount', 'paid_amount', 'dpp_amount', 'ppn_rate', 'ppn_amount', 'contract_value'] as $f) $h[$f] = $h[$f] !== null ? (float)$h[$f] : 0.0;
+            foreach (['percentage', 'amount', 'paid_amount', 'dpp_amount', 'ppn_rate', 'ppn_amount', 'contract_value',
+                      'retention_pct', 'retention_amount', 'project_retention_pct'] as $f) $h[$f] = $h[$f] !== null ? (float)$h[$f] : 0.0;   // [GAP-AR-01]
             $h['remaining'] = round($h['amount'] - $h['paid_amount'], 2);
             $h['editable'] = ((string)$h['release_status'] === TI_REL_DRAFT) && !ti_has_payment($db, $id, $h['paid_amount']);  // [RELEASE-LAYER]
 
@@ -428,6 +439,9 @@ try {
             $pct     = ($_POST['percentage'] ?? '') !== '' ? round((float)$_POST['percentage'], 2) : null;
             $amt     = round((float)($_POST['amount'] ?? 0), 2);               // DPP (tanpa PPN)
             $ppnRate = round((float)($_POST['ppn_rate'] ?? 0), 2);             // 0 = tanpa PPN
+            // [GAP-AR-01] retensi klien: persentase dari DPP (0-100); nilai rupiah dihitung di bawah.
+            $retPct  = ($_POST['retention_pct'] ?? '') !== '' ? round((float)$_POST['retention_pct'], 2) : 0.0;
+            if ($retPct < 0 || $retPct > 100) throw new TiError('Persentase retensi harus antara 0 - 100.');
             $fpNo    = trim((string)($_POST['faktur_pajak_no'] ?? '')) ?: null;
             $fpDate  = trim((string)($_POST['faktur_pajak_date'] ?? ''));
             $remark  = trim((string)($_POST['remark'] ?? '')) ?: null;
@@ -493,6 +507,9 @@ try {
 
                     $ppnAmt = ($ppnRate > 0) ? round($amt * $ppnRate / 100, 2) : 0.0;
                     $total = round($amt + $ppnAmt, 2);
+                    // [GAP-AR-01] retensi dihitung dari DPP (bukan dari total termasuk PPN), sesuai
+                    // konvensi retensi proyek (projects.retention_pct berlaku untuk nilai kontrak/DPP).
+                    $retAmt = $retPct > 0 ? round($amt * $retPct / 100, 2) : 0.0;
 
                     if (($totalInvoiced + $total) > $contractAmount) {
                         throw new Exception("Total akumulasi termin invoice (" . number_format($totalInvoiced + $total, 2) . ") melebihi nilai kontrak proyek (" . number_format($contractAmount, 2) . ")");
@@ -506,24 +523,30 @@ try {
                             UPDATE public.project_invoices
                                SET termin_name = :n, invoice_date = CAST(:d AS date), due_date = CAST(NULLIF(:due, '') AS date),
                                    percentage = :pct, amount = :a, dpp_amount = :dpp, ppn_rate = :pr, ppn_amount = :ppn,
+                                   retention_pct = :rp, retention_amount = :ra,
                                    faktur_pajak_no = :fn, faktur_pajak_date = CAST(NULLIF(:fd, '') AS date), remark = :rm
                              WHERE id = :id");
                         $st->execute([':n' => $name, ':d' => $date, ':due' => $due, ':pct' => $pct, ':a' => $total, ':dpp' => $amt, ':pr' => $ppnRate,
-                                      ':ppn' => $ppnAmt, ':fn' => $fpNo, ':fd' => $fpDate, ':rm' => $remark, ':id' => $id]);
+                                      ':ppn' => $ppnAmt, ':rp' => $retPct, ':ra' => $retAmt,
+                                      ':fn' => $fpNo, ':fd' => $fpDate, ':rm' => $remark, ':id' => $id]);
                         $invNo = $inv['inv_no'];
                         $newId = $id;
                     } else {
-                        if (!function_exists('CreateRefNo')) throw new Exception('CreateRefNo() tidak tersedia.');
-                        $invNo = CreateRefNo('project_invoices', 'inv_no', 'INV');
+                        // [GAP-GEN-01] nomor invoice via CreateRefNoDb (advisory xact lock + pola seri valid)
+                        // di dalam transaksi yang sudah dibuka -> tidak bisa nomor ganda saat insert bersamaan.
+                        if (!function_exists('CreateRefNoDb')) throw new Exception('CreateRefNoDb() tidak tersedia.');
+                        $invNo = CreateRefNoDb($db, 'project_invoices', 'inv_no', 'INV');
                         $st = $db->prepare("
                             INSERT INTO public.project_invoices
                                 (inv_no, project_id, termin_name, invoice_date, due_date, percentage, amount, paid_amount,
-                                 dpp_amount, ppn_rate, ppn_amount, faktur_pajak_no, faktur_pajak_date, remark, release_status)
+                                 dpp_amount, ppn_rate, ppn_amount, retention_pct, retention_amount,
+                                 faktur_pajak_no, faktur_pajak_date, remark, release_status)
                             VALUES (:no, :p, :n, CAST(:d AS date), CAST(NULLIF(:due, '') AS date), :pct, :a, 0,
-                                    :dpp, :pr, :ppn, :fn, CAST(NULLIF(:fd, '') AS date), :rm, :rs)
+                                    :dpp, :pr, :ppn, :rp, :ra, :fn, CAST(NULLIF(:fd, '') AS date), :rm, :rs)
                             RETURNING id");
                         $st->execute([':no' => $invNo, ':p' => $prj, ':n' => $name, ':d' => $date, ':due' => $due, ':pct' => $pct, ':a' => $total,
-                                      ':dpp' => $amt, ':pr' => $ppnRate, ':ppn' => $ppnAmt, ':fn' => $fpNo, ':fd' => $fpDate, ':rm' => $remark,
+                                      ':dpp' => $amt, ':pr' => $ppnRate, ':ppn' => $ppnAmt, ':rp' => $retPct, ':ra' => $retAmt,
+                                      ':fn' => $fpNo, ':fd' => $fpDate, ':rm' => $remark,
                                       ':rs' => TI_REL_DRAFT]);                               // [RELEASE-LAYER] invoice baru = DRAFT
                         $newId = (int)$st->fetchColumn();
                     }

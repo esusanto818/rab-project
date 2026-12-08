@@ -125,7 +125,9 @@ Ext.onReady(function () {
         'release_status', 'release_no', 'release_date', 'released_by_name', 'release_note',  // [RELEASE-LAYER]
         { name: 'termin_no', type: 'int' }, { name: 'percentage', type: 'float' }, { name: 'amount', type: 'float' },
         { name: 'paid_amount', type: 'float' }, { name: 'remaining', type: 'float' }, { name: 'dpp_amount', type: 'float' },
-        { name: 'ppn_rate', type: 'float' }, { name: 'ppn_amount', type: 'float' }, 'is_overdue', { name: 'days_overdue', type: 'int' }
+        { name: 'ppn_rate', type: 'float' }, { name: 'ppn_amount', type: 'float' },
+        { name: 'retention_pct', type: 'float' }, { name: 'retention_amount', type: 'float' },   // [GAP-AR-01]
+        'is_overdue', { name: 'days_overdue', type: 'int' }
     ];
     // PENTING: assignment polos (bukan var/let) -- konvensi search box global.
     mainDs = new Ext.data.Store({
@@ -144,7 +146,8 @@ Ext.onReady(function () {
     var projectDs = new Ext.data.Store({
         url: CRD, baseParams: { task: 'list_projects' },
         reader: new Ext.data.JsonReader({ root: 'data', idProperty: 'id' },
-            [{ name: 'id' }, { name: 'name' }, { name: 'client_id' }, { name: 'contract_value', type: 'float' }, { name: 'billed_dpp', type: 'float' }]),
+            [{ name: 'id' }, { name: 'name' }, { name: 'client_id' }, { name: 'contract_value', type: 'float' }, { name: 'billed_dpp', type: 'float' },
+             { name: 'retention_pct', type: 'float' }]),   // [GAP-AR-01] default retensi dari proyek
         listeners: { exception: storeError }
     });
 
@@ -190,6 +193,7 @@ Ext.onReady(function () {
             { header: 'Termin', dataIndex: 'termin_name', width: 130, renderer: CellWrap },           // [GRID-WRAP] 110 -> 130
             { header: 'DPP', dataIndex: 'dpp_amount', width: 130, align: 'right', renderer: function (v) { return fmtAmt(v); } },        // [GRID-WRAP] 105 -> 130 (nominal panjang)
             { header: 'PPN', dataIndex: 'ppn_amount', width: 110, align: 'right', renderer: function (v) { return v > 0 ? fmtAmt(v) : '-'; } },  // [GRID-WRAP] 90 -> 110
+            { header: 'Retensi', dataIndex: 'retention_amount', width: 120, align: 'right', renderer: function (v, meta, r) { return v > VEPS ? fmtAmt(v) + ' (' + (r.get('retention_pct') || 0) + '%)' : '-'; } },  // [GAP-AR-01]
             { header: 'Total Tagihan', dataIndex: 'amount', width: 140, align: 'right', renderer: function (v) { return '<b>' + fmtAmt(v) + '</b>'; } },  // [GRID-WRAP] 115 -> 140
             { header: 'Terbayar', dataIndex: 'paid_amount', width: 130, align: 'right', renderer: function (v) { return fmtAmt(v); } },   // [GRID-WRAP] 105 -> 130
             { header: 'Sisa', dataIndex: 'remaining', width: 130, align: 'right', renderer: function (v) { return v > VEPS ? '<b>' + fmtAmt(v) + '</b>' : '-'; } },  // [GRID-WRAP] 105 -> 130
@@ -265,6 +269,8 @@ Ext.onReady(function () {
                    '<th align="left">Keterangan</th><th align="right">Jumlah (IDR)</th></tr></thead><tbody>' +
                    '<tr class="data-row"><td>DPP</td><td align="right">' + fmtAmt(h.dpp_amount) + '</td></tr>';
         if (h.ppn_amount > 0) html += '<tr class="data-row"><td>PPN Keluaran ' + h.ppn_rate + '%</td><td align="right">' + fmtAmt(h.ppn_amount) + '</td></tr>';
+        // [GAP-AR-01] tampilkan retensi klien (persentase dari DPP) bila ada
+        if (h.retention_amount > VEPS) html += '<tr class="data-row retention-row"><td>Retensi Ditahan ' + h.retention_pct + '%</td><td align="right">' + fmtAmt(h.retention_amount) + '</td></tr>';
         html += '<tr class="data-row"><td><b>Total Tagihan</b></td><td align="right" class="subtotal-val"><b>' + fmtAmt(h.amount) + '</b></td></tr>';
         Ext.each(pays, function (p) {
             html += '<tr class="data-row"><td >Pembayaran ' + enc(p.payment_no) + ' (' + enc(p.payment_date) + ')</td><td align="right" >- ' + fmtAmt(p.amount_paid) + '</td></tr>';
@@ -365,7 +371,7 @@ Ext.onReady(function () {
     var curRec = null;                   // invoice yang sedang diubah
     var dueManual = false;               // jatuh tempo diubah manual / dimuat dari invoice -> jangan ditimpa TOP
     var hdrForm = null, hdrForm2 = null;
-    var fClient, fProject, fName, fDate, fTop, fDue, fPct, fAmt, fPpnOn, fPpnRate, fFpNo, fFpDate, fRemark;
+    var fClient, fProject, fName, fDate, fTop, fDue, fPct, fAmt, fPpnOn, fPpnRate, fRetPct, fRetAmt, fFpNo, fFpDate, fRemark;
 
     // Tempat form header + bar ringkasan; grid template (editorFormGrid) tidak dipakai -> disembunyikan
     (function injectExtraUI() {
@@ -403,10 +409,16 @@ Ext.onReady(function () {
         var p = curProject(), pct = parseFloat(fPct.getValue()) || 0;
         if (p && p.get('contract_value') > 0 && pct > 0) fAmt.setValue(round2(p.get('contract_value') * pct / 100));
     }
+    // [GAP-AR-01] retensi dihitung dari DPP (sesuai backend: round(dpp * retention_pct / 100, 2))
+    function curRetention() {
+        var dpp = round2(parseFloat(fAmt.getValue()) || 0), rp = parseFloat(fRetPct.getValue()) || 0;
+        return { pct: rp, amount: rp > 0 ? round2(dpp * rp / 100) : 0 };
+    }
     function refresh() {
         var bar = document.getElementById('tiInfoBar');
         if (!bar) return;
         var p = curProject(), dpp = round2(parseFloat(fAmt.getValue()) || 0), r = curRate(), ppn = round2(dpp * r / 100);
+        var ret = curRetention();                  // [GAP-AR-01]
         var msg = '';
         if (p) {
             var cv = p.get('contract_value'), billed = p.get('billed_dpp') - (editing ? (curRec.dpp_amount || 0) : 0);
@@ -416,8 +428,11 @@ Ext.onReady(function () {
             msg += '</div>';
         }
         msg += '<div style="margin-top:4px"><b>Total Tagihan: ' + fmtAmt(round2(dpp + ppn)) + '</b> ' +
-               '<span style="font-size:12px;font-weight:normal">&nbsp;(DPP ' + fmtAmt(dpp) + ' &nbsp;|&nbsp; PPN ' + r + '% ' + fmtAmt(ppn) + ')</span></div>';
+               '<span style="font-size:12px;font-weight:normal">&nbsp;(DPP ' + fmtAmt(dpp) + ' &nbsp;|&nbsp; PPN ' + r + '% ' + fmtAmt(ppn) +
+               (ret.amount > VEPS ? ' &nbsp;|&nbsp; Retensi ' + ret.pct + '% ' + fmtAmt(ret.amount) : '') + ')</span></div>';
         bar.innerHTML = msg;
+        // [GAP-AR-01] tampilkan nilai rupiah retensi pada field read-only di form
+        if (fRetAmt) fRetAmt.setValue(fmtAmt(ret.amount));
     }
 
     // Form dibuat saat editor dibuka pertama kali (container hidden -> lebar kolom 0 bila dirender lebih awal)
@@ -471,6 +486,15 @@ Ext.onReady(function () {
             fieldLabel: 'Tarif PPN (%)', decimalPrecision: 2, width: 90, allowNegative: false, value: PPN_DEFAULT_RATE,
             listeners: { change: function () { refresh(); } }
         });
+        // [GAP-AR-01] input retensi klien (% dari DPP); nilai rupiah tampil di bar ringkasan (read-only)
+        fRetPct = new myNumberField({
+            fieldLabel: 'Retensi (%)', decimalPrecision: 2, allowNegative: false, width: 80, value: 0, minValue: 0, maxValue: 100,
+            listeners: { change: function () { refresh(); } }
+        });
+        fRetAmt = new Ext.form.DisplayField({
+            fieldLabel: 'Retensi (IDR)', width: 140,
+            value: '0.00'
+        });
         fFpNo = new myTextField({ fieldLabel: 'No. Faktur Pajak', anchor: '95%', emptyText: 'opsional, bisa diisi setelah terbit' });
         fFpDate = new Ext.form.DateField({ fieldLabel: 'Tgl Faktur Pajak', format: 'd/m/Y', width: 130, allowBlank: true });
         fRemark = new myTextField({ fieldLabel: 'Catatan', anchor: '95%' });
@@ -481,7 +505,7 @@ Ext.onReady(function () {
         hdrForm = new Ext.form.FormPanel({
             renderTo: 'tiHdrForm', border: false, layout: 'column',
             bodyStyle: 'padding:4px 2px 0 2px',
-            items: [col(0.34, [fClient, fProject, fName]), col(0.33, [fDate, fTop, fDue]), col(0.33, [fPct, fAmt, fPpnOn, fPpnRate])]
+            items: [col(0.34, [fClient, fProject, fName]), col(0.33, [fDate, fTop, fDue]), col(0.33, [fPct, fAmt, fPpnOn, fPpnRate, fRetPct, fRetAmt])]
         });
         hdrForm2 = new Ext.form.FormPanel({
             renderTo: 'tiHdrForm2', border: false, layout: 'column',
@@ -523,6 +547,16 @@ Ext.onReady(function () {
         fPpnRate.setValue(editing && rec.ppn_rate > 0 ? rec.ppn_rate : PPN_DEFAULT_RATE);
         fPpnRate.setDisabled(!isTaxed);
 
+        // [GAP-AR-01] retensi: default dari proyek (projects.retention_pct) saat invoice baru,
+        // nilai tersimpan saat ubah invoice. Nilai rupiah ikut di-refresh lewat refresh().
+        var defRet = 0;
+        if (!editing) {
+            var pr = curProject();
+            if (pr && pr.get('retention_pct') > 0) defRet = parseFloat(pr.get('retention_pct')) || 0;
+        }
+        fRetPct.setValue(editing && rec.retention_pct > 0 ? rec.retention_pct : defRet);
+        fRetAmt.setValue(fmtAmt(editing ? (rec.retention_amount || 0) : 0));
+
         fFpNo.setValue(editing ? (rec.faktur_pajak_no || '') : '');
         fFpDate.setValue(editing && rec.faktur_pajak_date ? Date.parseDate(rec.faktur_pajak_date, 'Y-m-d') : '');
         fRemark.setValue(editing ? (rec.remark || '') : '');
@@ -544,10 +578,13 @@ Ext.onReady(function () {
         if (!(parseFloat(fAmt.getValue()) > 0)) { showErr('Nilai invoice (DPP) harus lebih dari 0.'); return; }
         if (fDue.getValue() && fDue.getValue() < fDate.getValue()) { showErr('Jatuh tempo tidak boleh lebih awal dari tanggal invoice.'); return; }
         if (taxed() && !(curRate() > 0 && curRate() <= 100)) { showErr('Tarif PPN harus lebih dari 0 dan maksimal 100%.'); return; }
+        var retChk = parseFloat(fRetPct.getValue()) || 0;                                   // [GAP-AR-01]
+        if (retChk < 0 || retChk > 100) { showErr('Persentase retensi harus antara 0 - 100.'); return; }
         var p = {
             task: 'save_invoice', id: editing ? curRec.id : 0, project_id: fProject.getValue(), client_id: fClient.getValue() || (editing ? curRec.client_id : 0),
             termin_name: fName.getValue(), invoice_date: ymd(fDate.getValue()), due_date: ymd(fDue.getValue()),
             percentage: fPct.getValue(), amount: fAmt.getValue(), ppn_rate: curRate(),
+            retention_pct: retChk,                                                            // [GAP-AR-01]
             faktur_pajak_no: fFpNo.getValue(), faktur_pajak_date: ymd(fFpDate.getValue()), remark: fRemark.getValue()
         };
         ajax(p, function (res) {

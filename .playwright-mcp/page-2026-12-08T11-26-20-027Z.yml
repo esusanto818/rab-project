@@ -1,0 +1,178 @@
+- generic [ref=f9e2]:
+  - generic [ref=f9e3]:
+    - generic [ref=f9e4]:
+      - generic [ref=f9e6]:
+        - link "Links all_inclusive" [ref=f9e7] [cursor=pointer]:
+          - /url: javascript:void(0);
+          - generic [ref=f9e8]: Links
+          - generic [ref=f9e9]: all_inclusive
+        - link "Printing print" [ref=f9e10] [cursor=pointer]:
+          - /url: javascript:void(0);
+          - generic [ref=f9e11]: Printing
+          - generic [ref=f9e12]: print
+        - link "Delete delete_forever":
+          - /url: javascript:void(0);
+          - generic: Delete
+          - generic: delete_forever
+        - link "Edit mode_edit":
+          - /url: javascript:void(0);
+          - generic: Edit
+          - generic: mode_edit
+        - link "Add note_add" [ref=f9e13] [cursor=pointer]:
+          - /url: javascript:void(0);
+          - generic [ref=f9e14]: Add
+          - generic [ref=f9e15]: note_add
+      - textbox "Search..." [ref=f9e17]
+      - generic [ref=f9e18]:
+        - text: Progress
+        - emphasis [ref=f9e19]: Proyek
+    - generic [ref=f9e25]:
+      - table [ref=f9e55]:
+        - rowgroup [ref=f9e56]:
+          - row [ref=f9e57]:
+            - cell "Proyek" [ref=f9e58]
+            - cell "Status" [ref=f9e60]
+            - cell "Progress (terverifikasi)" [ref=f9e62]
+            - cell "Budget (setara)" [ref=f9e64]
+            - cell "Nilai Hasil" [ref=f9e66]
+            - cell "Biaya Aktual" [ref=f9e68]
+            - cell "Biaya / Budget" [ref=f9e70]
+            - cell "Indeks Biaya" [ref=f9e72]
+            - cell "Indikator" [ref=f9e74]
+            - cell "Menunggu Verifikasi" [ref=f9e76]
+      - generic [ref=f9e52]:
+        - generic [ref=f9e53]:
+          - table [ref=f9e79]:
+            - rowgroup [ref=f9e80]:
+              - row [ref=f9e81]:
+                - cell "test-001" [ref=f9e82]
+                - cell "Belum Mulai" [ref=f9e85]
+                - cell "0%" [ref=f9e87]
+                - cell "7,500,000,000.00" [ref=f9e89]
+                - cell "0.00" [ref=f9e91]
+                - cell "0.00" [ref=f9e93]
+                - cell "0.00%" [ref=f9e95]
+                - cell "0.00" [ref=f9e97]
+                - cell "-" [ref=f9e99]
+                - cell "-" [ref=f9e101]
+          - table [ref=f9e104]:
+            - rowgroup [ref=f9e105]:
+              - row [ref=f9e106]:
+                - cell "Pembangunan Gudang MERR" [ref=f9e107]
+                - cell "Berjalan" [ref=f9e110]
+                - cell "36%" [ref=f9e112]
+                - cell "100,000,000.00" [ref=f9e114]
+                - cell "36,000,000.00" [ref=f9e116]
+                - cell "0.00" [ref=f9e118]
+                - cell "0.00%" [ref=f9e120]
+                - cell "0.00" [ref=f9e122]
+                - cell "-" [ref=f9e124]
+                - cell "1 klaim" [ref=f9e126]
+          - table [ref=f9e129]:
+            - rowgroup [ref=f9e130]:
+              - row [ref=f9e131]:
+                - cell "Gedung Wisma A - Surabaya" [ref=f9e132]
+                - cell "Berjalan" [ref=f9e135]
+                - cell "78%" [ref=f9e137]
+                - cell "100,000,000.00" [ref=f9e139]
+                - cell "78,000,000.00" [ref=f9e141]
+                - cell "0.00" [ref=f9e143]
+                - cell "0.00%" [ref=f9e145]
+                - cell "0.00" [ref=f9e147]
+                - cell "-" [ref=f9e149]
+                - cell "-" [ref=f9e151]
+          - table [ref=f9e154]:
+            - rowgroup [ref=f9e155]:
+              - row [ref=f9e156]:
+                - cell "Pembangunan Gudang Logistik Sidoarjo" [ref=f9e157]
+                - cell "Berjalan" [ref=f9e160]
+                - cell "33%" [ref=f9e162]
+                - cell "850,000,000.00" [ref=f9e164]
+                - cell "280,500,000.00" [ref=f9e166]
+                - cell "0.00" [ref=f9e168]
+                - cell "0.00%" [ref=f9e170]
+                - cell "0.00" [ref=f9e172]
+                - cell "-" [ref=f9e174]
+                - cell "-" [ref=f9e176]
+          - table [ref=f9e179]:
+            - rowgroup [ref=f9e180]:
+              - row [ref=f9e181]:
+                - cell "Renovasi Jembatan & Akses Jalan Tambak" [ref=f9e182]
+                - cell "Berjalan" [ref=f9e185]
+                - cell "0%" [ref=f9e187]
+                - cell "450,000,000.00" [ref=f9e189]
+                - cell "0.00" [ref=f9e191]
+                - cell "0.00" [ref=f9e193]
+                - cell "0.00%" [ref=f9e195]
+                - cell "0.00" [ref=f9e197]
+                - cell "-" [ref=f9e199]
+                - cell "-" [ref=f9e201]
+          - table [ref=f9e204]:
+            - rowgroup [ref=f9e205]:
+              - row [ref=f9e206]:
+                - cell "Pembangunan Gedung Perkantoran Surabaya" [ref=f9e207]
+                - cell "Berjalan" [ref=f9e210]
+                - cell "0%" [ref=f9e212]
+                - cell "1,250,000,000.00" [ref=f9e214]
+                - cell "0.00" [ref=f9e216]
+                - cell "0.00" [ref=f9e218]
+                - cell "0.00%" [ref=f9e220]
+                - cell "0.00" [ref=f9e222]
+                - cell "-" [ref=f9e224]
+                - cell "-" [ref=f9e226]
+          - table [ref=f9e229]:
+            - rowgroup [ref=f9e230]:
+              - row [ref=f9e231]:
+                - cell "Pembangunan Jembatan Desa" [ref=f9e232]
+                - cell "Tertunda" [ref=f9e235]
+                - cell "20%" [ref=f9e237]
+                - cell "640,000,000.00" [ref=f9e239]
+                - cell "128,000,000.00" [ref=f9e241]
+                - cell "0.00" [ref=f9e243]
+                - cell "0.00%" [ref=f9e245]
+                - cell "0.00" [ref=f9e247]
+                - cell "-" [ref=f9e249]
+                - cell "-" [ref=f9e251]
+          - table [ref=f9e254]:
+            - rowgroup [ref=f9e255]:
+              - row [ref=f9e256]:
+                - cell "Pembangunan Gudang Logistik" [ref=f9e257]
+                - cell "Selesai" [ref=f9e260]
+                - cell "100%" [ref=f9e262]
+                - cell "2,100,000,000.00" [ref=f9e264]
+                - cell "2,100,000,000.00" [ref=f9e266]
+                - cell "0.00" [ref=f9e268]
+                - cell "0.00%" [ref=f9e270]
+                - cell "0.00" [ref=f9e272]
+                - cell "-" [ref=f9e274]
+                - cell "-" [ref=f9e276]
+          - table [ref=f9e279]:
+            - rowgroup [ref=f9e280]:
+              - row [ref=f9e281]:
+                - cell "Renovasi Gedung Kantor Pusat" [ref=f9e282]
+                - cell "Berjalan" [ref=f9e285]
+                - cell "92%" [ref=f9e287]
+                - cell "1,200,000,000.00" [ref=f9e289]
+                - cell "1,104,000,000.00" [ref=f9e291]
+                - cell "210,350,000.00" [ref=f9e293]
+                - cell "17.53%" [ref=f9e295]
+                - cell "5.25" [ref=f9e297]
+                - cell "OK" [ref=f9e299]
+                - cell "-" [ref=f9e301]
+          - table [ref=f9e304]:
+            - rowgroup [ref=f9e305]:
+              - row [ref=f9e306]:
+                - cell "Pembangunan Ruko Grand Blok C" [ref=f9e307]
+                - cell "Berjalan" [ref=f9e310]
+                - cell "45%" [ref=f9e312]
+                - cell "850,000,000.00" [ref=f9e314]
+                - cell "382,500,000.00" [ref=f9e316]
+                - cell "0.00" [ref=f9e318]
+                - cell "0.00%" [ref=f9e320]
+                - cell "0.00" [ref=f9e322]
+                - cell "-" [ref=f9e324]
+                - cell "-" [ref=f9e326]
+        - link [active] [ref=f9e54] [cursor=pointer]:
+          - /url: "#"
+    - text: Select Picture
+  - text: backspace

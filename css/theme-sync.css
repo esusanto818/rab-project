@@ -24,7 +24,7 @@
 }
 
 /* Dark Warm Obsidian Theme */
-[data-theme="dark-warm-obsidian"] {
+[data-theme="dark-warm-obsidian"], html[data-theme="dark"] {
   --primary-color: #9b59b6;
   --secondary-color: #8e44ad;
   --background-color: #121212;
@@ -48,7 +48,7 @@
 }
 
 /* Light Soft Sage Theme */
-[data-theme="light-soft-sage"] {
+[data-theme="light-soft-sage"], html[data-theme="light"] {
   --primary-color: #27ae60;
   --secondary-color: #2ecc71;
   --background-color: #e8f4f8;
@@ -84,12 +84,12 @@
   --text-primary: #333;
 }
 
-[data-theme="dark-warm-obsidian"] {
+[data-theme="dark-warm-obsidian"], html[data-theme="dark"] {
   --bg-app: #121212;
   --text-primary: #ecf0f1;
 }
 
-[data-theme="light-soft-sage"] {
+[data-theme="light-soft-sage"], html[data-theme="light"] {
   --bg-app: #e8f4f8;
   --text-primary: #333;
 }

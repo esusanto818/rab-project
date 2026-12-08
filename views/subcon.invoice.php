@@ -13,7 +13,7 @@ $B = rtrim(dirname($_SERVER["SCRIPT_NAME"]), "/");
 <head>
 <title id="page-title">Invoice Subkontraktor</title>
 <link rel="stylesheet" type="text/css" href="<?php echo $B; ?>/ext-3.4.1/resources/css/ext-all.css" />
-    <link rel="stylesheet" type="text/css" href="../css/app-theme.css" />
+    <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
 </head>
 <body>
 </body>

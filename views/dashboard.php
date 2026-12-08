@@ -34,8 +34,8 @@ tailwind.config = { corePlugins: { preflight: false } };
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <!-- [FIX] Terapkan theme tersimpan SEBELUM render (cegah flash putih) -->
-<script>document.documentElement.setAttribute('data-theme', localStorage.getItem('app_theme') || 'dark');</script>
-<link rel="stylesheet" type="text/css" href="../css/app-theme.css" />
+<script src="../js-func/theme.global.js"></script>
+<link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
 </head>
 <?php $favVer = date('YmdHis'); ?>
 <link rel="shortcut icon" href="../favicon.ico?v=<?=$favVer?>" type="image/x-icon">
@@ -68,7 +68,7 @@ $childGroups = $cStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 $hasChildren = count($childGroups) > 0;
 ?>
 <li class="nav-item h-14 flex items-center">
-<a href="#" class="nav-link py-2 px-2.5 font-normal text-xl flex items-center gap-1 rounded">
+<a href="#" class="nav-link py-2 px-4 font-normal text-xl flex items-center gap-1 rounded whitespace-nowrap">
 <?= $romanNum . '. ' . strtoupper(htmlspecialchars($main['name'])); ?>
 </a>
 <?php if ($hasChildren): ?>
@@ -100,7 +100,7 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 <!-- [FIX] Button theme: label = theme AKTIF (tidak terbalik), ikon dinamis -->
 <button id="theme_toggle_btn" type="button" onclick="toggleTheme()" class="theme-toggle-btn" title="Ganti tema">
 <span id="theme_icon">☀️</span>
-<span id="theme_lbl">(Light/Dark)</span>
+<span id="theme_lbl"></span>
 </button>
 <span class="hidden sm:inline" style="color: var(--text-sub);">User: <strong style="color: var(--accent);"><?= htmlspecialchars($_SESSION['username'] ?? 'Administrator'); ?></strong></span>
 <a id="header_logout" href="logout.php" class="btn-logout px-2.5 py-1 rounded transition">Logout</a>
@@ -245,28 +245,46 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 <div id="fin_empty" class="hidden absolute inset-0 flex items-center justify-center text-center px-6 text-[11px] font-sans pointer-events-none" style="color: var(--text-sub);"></div>
 </div>
 </div>
-<div class="dash-card p-4">
-<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-3 border-b mb-3 gap-2" style="border-color: var(--border-soft);">
-<div>
-<h2 class="text-base font-bold uppercase tracking-wider font-rajdhani" style="color: var(--accent);">Rate Kurs Pajak (KMK)</h2>
-<div class="flex items-center gap-2 mt-1">
-<span id="kmk_badge" class="text-[9px] border px-1.5 py-0.5 rounded inline-block" style="background: var(--bg-deep); color: var(--accent); border-color: var(--border-strong);">Memuat...</span>
-<span id="kmk_valid_date" class="text-[11px]" style="color: var(--text-main);"></span>
-</div>
-</div>
-<div class="flex items-center space-x-2 w-full sm:w-auto">
-<div class="relative flex-1 sm:w-44">
-<input type="text" id="search_tax_currency" onkeyup="filterTaxRates()" placeholder="Cari mata uang..." class="dash-input w-full text-[11px] rounded px-2.5 py-1 pl-7 placeholder-slate-500">
-<svg class="w-3.5 h-3.5 absolute left-2 top-1.5" style="color: var(--text-sub);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-</div>
-<button id="btn_sync_tax" onclick="syncTaxRates()" class="btn-accent text-[10px] px-2 py-1 rounded transition whitespace-nowrap">Update Kurs</button>
-</div>
-</div>
-<div class="max-h-56 overflow-y-auto no-scrollbar">
-<table class="w-full text-left text-[13px] dash-table">
-<thead class="sticky top-0">
-<tr><th class="p-1.5">Mata Uang</th><th class="p-1.5 text-right">Kurs (IDR)</th><th class="p-1.5 text-center">Ubah</th></tr>
-</thead>
+  <div class="dash-card p-4">
+  <!--
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-3 border-b mb-3 gap-2" style="border-color: var(--border-soft);">
+      <div>
+        <h2 class="text-base font-bold uppercase tracking-wider font-rajdhani" style="color: var(--accent);">Rate Kurs Pajak (KMK)</h2>
+        <div class="flex items-center gap-2 mt-1">
+          <span id="kmk_badge" class="text-[9px] border px-1.5 py-0.5 rounded inline-block" style="background: var(--bg-deep); color: var(--accent); border-color: var(--border-strong);">Memuat...</span>
+          <span id="kmk_valid_date" class="text-[11px]" style="color: var(--text-main);"></span>
+        </div>
+      </div>
+      <div class="flex items-center space-x-2 w-full sm:w-auto">
+        <div class="relative w-36 sm:w-40 shrink-0">
+          <input type="text" id="search_tax_currency" onkeyup="filterTaxRates()" placeholder="Cari mata uang..." class="dash-input box-border w-full text-[11px] rounded px-2.5 py-1 pl-7 placeholder-slate-500">
+          <svg class="w-3.5 h-3.5 absolute left-2 top-1.5" style="color: var(--text-sub);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        </div>
+        <button id="btn_sync_tax" onclick="syncTaxRates()" class="btn-accent text-[10px] px-2 py-1 rounded transition whitespace-nowrap">Update Kurs</button>
+      </div>
+    </div> -->
+
+    <div class="pb-3 border-b mb-3" style="border-color: var(--border-soft);">
+    <h2 class="text-base font-bold uppercase tracking-wider font-rajdhani mb-2" style="color: var(--accent);">Rate Kurs Pajak (KMK)</h2>
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+        <div class="flex items-center gap-2">
+            <span id="kmk_badge" class="text-[9px] border px-1.5 py-0.5 rounded inline-block" style="background: var(--bg-deep); color: var(--accent); border-color: var(--border-strong);">Memuat...</span>
+            <span id="kmk_valid_date" class="text-[11px]" style="color: var(--text-main);"></span>
+        </div>
+        <div class="flex items-center space-x-2 w-full sm:w-auto">
+            <div class="relative w-36 sm:w-40 shrink-0">
+                <input type="text" id="search_tax_currency" onkeyup="filterTaxRates()" placeholder="Cari mata uang..." class="dash-input box-border w-full text-[11px] rounded px-2.5 py-1 pl-7 placeholder-slate-500">
+                <svg class="w-3.5 h-3.5 absolute left-2 top-1.5" style="color: var(--text-sub);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            </div>
+            <button id="btn_sync_tax" onclick="syncTaxRates()" class="btn-accent text-[10px] px-2 py-1 rounded transition whitespace-nowrap">Update Kurs</button>
+        </div>
+    </div>
+    </div>
+    <div class="max-h-56 overflow-y-auto no-scrollbar">
+    <table class="w-full text-left text-[13px] dash-table">
+    <thead class="sticky top-0">
+    <tr><th class="p-1.5">Mata Uang</th><th class="p-1.5 text-right">Kurs (IDR)</th><th class="p-1.5 text-center">Ubah</th></tr>
+    </thead>
 <tbody id="tax_rate_tbody" class="divide-y text-[12px]" style="color: var(--text-main);">
 <tr><td colspan="3" class="p-3 text-center" style="color: var(--text-sub);">Memuat data kurs pajak...</td></tr>
 </tbody>
@@ -372,12 +390,11 @@ function updateThemeUI(theme) {
 }
 */
 function toggleTheme() {
-  const cur = document.documentElement.getAttribute('data-theme') || 'dark';
-  const next = cur === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
-  localStorage.setItem('app_theme', next);
-  updateThemeUI(next);
-  rethemeCharts(); // chart ikut berubah warna
+  if (!window.AppTheme) {
+    console.error('[Theme] AppTheme tidak tersedia.');
+    return;
+  }
+  window.AppTheme.toggle();
 }
 
 function updateThemeUI(theme) {
@@ -389,6 +406,13 @@ function updateThemeUI(theme) {
   else { icon.textContent = '☀️'; }
   // Label tidak berubah, tetap "Ganti Tema (Light / Dark)"
 }
+if (window.AppTheme) {
+  window.AppTheme.onChange(function(theme) {
+    updateThemeUI(theme);
+    rethemeCharts();
+  });
+}
+
 function rethemeCharts() {
   const tick = cssVar('--text-sub'), grid = cssVar('--border-soft');
   const acc = cssVar('--accent'), acc2 = cssVar('--accent-2'), sub = cssVar('--text-sub'), main = cssVar('--text-main');

@@ -1,0 +1,1217 @@
+/*
+  Document      : po.js
+  Description   : Purchase Order. Grid utama = daftar PO; klik baris -> panel detail di bawah grid
+                   (item, qty diterima, nilai dalam mata uang PO / anggaran, tombol aksi status).
+                   Add/Edit membuka editor (header + grid item).
+                   MULTI CURRENCY: satu PO = satu mata uang (mis. IDR untuk beli lokal, USD untuk impor).
+                   Anggaran proyek punya mata uang sendiri (mis. USD). Nilai PO dikonversi ke mata uang
+                   anggaran (nilai x kurs PO / kurs anggaran) lalu dibatasi:
+                     - per baris RAB : qty <= kuota, nilai <= sisa nilai RAB
+                     - total proyek  : total PO <= total RAB (dan <= budget proyek bila diisi)
+                   Menerima draft dari Purchase Planning lewat sessionStorage 'po_draft_from_planning'.
+                   Alur status: Draft -> Diajukan -> Disetujui -> Selesai (Dibatalkan dari Draft/Diajukan/Disetujui
+                   selama belum ada GRN). Edit & Delete hanya untuk PO berstatus Draft.
+                   [PPN - TAHAP 1] PPN Masukan (tarif default 11%). Mode per PO: NONE (tanpa PPN) /
+                   EXCL (harga belum termasuk PPN) / INCL (harga sudah termasuk PPN). Kontrol anggaran RAB memakai DPP.
+  Backend       : /proyek/php-crud/poCRD.php   (REMARK: penanda merge conflict git dibersihkan)
+*/
+
+Ext.onReady(function () {
+    Ext.QuickTips.init();
+    document.getElementById("mainHeaderText").innerHTML = "Purchase <em>Order</em>";
+
+    var CRD = main_url + '/php-crud/poCRD.php';
+
+
+    var ACCESS_ADD = 2;      // level akses minimal: buat PO
+    var ACCESS_EDIT = 3;     // ubah / hapus / ganti status PO
+    var EPS = 0.0001;        // toleransi qty
+    var VEPS = 0.01;         // toleransi nilai
+    var PPN_DEFAULT_RATE = 11;   // [PPN] tarif default (%); samakan dengan PPN_DEFAULT_RATE di poCRD.php
+    var PPN_MODE_DATA = [        // [PPN] mode PPN per PO
+        ['NONE', 'Tanpa PPN'],
+        ['EXCL', 'PPN belum termasuk harga (exclude)'],
+        ['INCL', 'PPN sudah termasuk harga (include)']
+    ];
+
+    var dataRecord = null;         // baris PO terpilih di grid utama
+    var editingId = 0;             // 0 = PO baru, >0 = edit PO tsb
+    var hdrForm = null, budForm = null;
+    var fDate, fProject, fSupplier, fCurrency, fRate, fRateInfo, fNotes, fBudRate, fBudInfo;
+    var fPpnMode, fPpnRate, fPpnInfo, ppnForm = null;     // [PPN] field & form PPN di editor
+    var ppnManual = false;         // [PPN] mode PPN diubah manual / dimuat dari PO tersimpan -> jangan ditimpa default supplier
+    var rateManual = false;        // kurs PO diubah manual / dimuat dari PO tersimpan -> jangan ditimpa otomatis
+    var budRateManual = false;     // idem untuk kurs mata uang anggaran
+    var rateReq = 0, budRateReq = 0;   // penanda request terbaru (abaikan respons usang)
+    // Info anggaran proyek terpilih (dari list_rab_items.summary)
+    var budgetInfo = { id: null, code: '', isBase: true, baseCode: 'IDR', totalLimit: 0, totalCommitted: 0, ceiling: null };
+
+    function getFormAccess() {
+        return (typeof formAccess !== 'undefined') ? formAccess : (window.formAccess || 0);
+    }
+
+    function enc(v) { return Ext.util.Format.htmlEncode(v == null ? '' : v); }
+    function fmtQty(v) { return Ext.util.Format.number(v || 0, '0,000.000'); }
+    function fmtAmt(v) { return Ext.util.Format.number(v || 0, '0,000.00'); }
+    function round2(v) { return Math.round((parseFloat(v) || 0) * 100) / 100; }
+    function round3(v) { return Math.round((parseFloat(v) || 0) * 1000) / 1000; }
+
+    // [PPN] helper -----------------------------------------------------------
+    function ppnMode() { return (fPpnMode && fPpnMode.getValue()) || 'NONE'; }
+    function ppnRate() { return ppnMode() === 'NONE' ? 0 : (parseFloat(fPpnRate && fPpnRate.getValue()) || 0); }
+    // Hitung DPP / PPN / total dari subtotal item (rumus sama dengan po_ppn_calc di poCRD.php; server tetap acuan)
+    function ppnCalc(subtotal, mode, rate) {
+        subtotal = round2(subtotal);
+        if (mode === 'NONE' || !(rate > 0)) return { subtotal: subtotal, dpp: subtotal, ppn: 0, total: subtotal };
+        if (mode === 'INCL') {
+            var dpp = round2(subtotal / (1 + rate / 100));
+            return { subtotal: subtotal, dpp: dpp, ppn: round2(subtotal - dpp), total: subtotal };
+        }
+        var ppn = round2(subtotal * rate / 100);
+        return { subtotal: subtotal, dpp: subtotal, ppn: ppn, total: round2(subtotal + ppn) };
+    }
+    // Nilai satu baris tanpa PPN (dasar kontrol anggaran RAB): INCL -> dibagi (1 + tarif)
+    function ppnRowDpp(sub) {
+        return ppnMode() === 'INCL' ? round2(sub / (1 + ppnRate() / 100)) : sub;
+    }
+    function ppnText(mode, rate) {
+        if (mode === 'EXCL') return 'Exclude ' + rate + '%';
+        if (mode === 'INCL') return 'Include ' + rate + '%';
+        return 'Tanpa PPN';
+    }
+    function supplierIsPkp(id) {
+        var r = id ? supplierDs.getById(id) : null;
+        return !!r && r.get('is_pkp') === true;
+    }
+
+    function statusColor(v) {
+        switch (v) {
+            case 'Draft': return '#999999 !important';
+            case 'Diajukan': return '#e6a817 !important';
+            case 'Disetujui': return '#2bc1e2 !important';
+            case 'Selesai': return '#00ff4c !important';
+            case 'Dibatalkan': return '#c0392b !important';
+        }
+        return '#ffffff !important';
+    }
+
+    var ACTION_LABEL = {
+        Diajukan: 'Ajukan', Disetujui: 'Setujui', Draft: 'Kembalikan ke Draft',
+        Selesai: 'Tutup PO (Selesai)', Dibatalkan: 'Batalkan PO'
+    };
+
+    function ajax(params, onOk, onFail) {
+        Ext.Ajax.request({
+            url: CRD,
+            method: 'POST',
+            params: params,
+            success: function (response) {
+                var res;
+                try { res = Ext.util.JSON.decode(response.responseText); }
+                catch (e) { Ext.Msg.alert('Gagal', 'Respons server tidak valid (cek error_log PHP).'); return; }
+                onOk(res);
+            },
+            failure: function () {
+                if (onFail) onFail(); else Ext.Msg.alert('Gagal', 'Gagal menghubungi server.');
+            }
+        });
+    }
+
+    // ------------------------------------------------------------
+    // 0. Panel Detail (di bawah grid utama)
+    // ------------------------------------------------------------
+    var gridContainer = document.getElementById('divMainGrid');
+
+    // [GRID-WRAP 2026-11-17] Override SCOPED untuk seluruh grid di halaman PO (#divMainGrid = daftar PO,
+    // #editorFormGrid = item PO) — tidak menyentuh CSS global. ExtJS 3.4.1 (css/ext-all.css) memasang
+    //   .x-grid3-cell-inner,.x-grid3-hd-inner{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    // sehingga header & sel panjang terpotong "...". Paksa wrap + clip + tinggi baris dinamis.
+    // Angka tetap rata kanan (align ColumnModel dihormati — hanya white-space yang berubah).
+    /* [CSS-UNIFIED] Style dipindahkan ke css/app-theme.css */
+
+    var GridMainHeight = (maxGridHeight(document.getElementById('divMainGrid')));
+    var DtlHeight = Math.round(GridMainHeight-(GridMainHeight * 0.6)-30);
+
+    var dtlDiv = document.createElement('div');
+    dtlDiv.id = 'poDtlContainer';
+    dtlDiv.className = 'detail-panel-container';
+    dtlDiv.style.display = 'none';
+
+dtlDiv.style.maxHeight = DtlHeight;
+dtlDiv.style.overflowY = 'auto';
+
+    if (gridContainer && gridContainer.parentNode) {
+        gridContainer.parentNode.insertBefore(dtlDiv, gridContainer.nextSibling);
+    }
+
+    function loadDetailPanel(id) {
+        ajax({ task: 'load_po', id: id }, function (res) {
+            if (!res.success) {
+                dtlDiv.innerHTML = '<div style="padding:10px">' + enc(res.message || 'Gagal memuat detail PO.') + '</div>';
+                dtlDiv.style.display = 'block';
+                return;
+            }
+            renderDetailPanel(res.data);
+        }, function () {
+            dtlDiv.innerHTML = '<div style="padding:10px">Gagal terhubung ke server.</div>';
+            dtlDiv.style.display = 'block';
+        });
+    }
+
+    function renderDetailPanel(d) {
+        var h = d.header || {}, items = d.items || [], actions = d.allowed_actions || [], grand = 0;
+        var cur = h.currency_code || 'IDR';
+        var bud = h.budget_code || cur;
+        var sameCur = (!h.budget_currency_id) || (h.budget_currency_id === h.currency_id) || (bud === cur);
+        var hasPpn = !!h.ppn_mode && h.ppn_mode !== 'NONE';       // [PPN]
+        var extraTd = sameCur ? '' : '<td></td>';
+
+        var html = '<h3 class="detail-title">Detail PO: ' + enc(h.po_number) +
+                   ' <span >(' + enc(h.status) + ')</span></h3>' +
+                   '<hr class="detail-hr" />' +
+                   '<div style="padding:4px 2px 10px 2px">Tanggal: <b>' + enc(h.po_date) + '</b> &nbsp;|&nbsp; Proyek: <b>' + enc(h.project_name) +
+                   '</b> &nbsp;|&nbsp; Supplier: <b>' + enc(h.supplier_name || '-') + '</b> &nbsp;|&nbsp; Mata uang PO: <b>' + enc(cur) +
+                   '</b> (kurs ' + fmtAmt(h.exch_rate) + ')' +
+                   (sameCur ? '' : ' &nbsp;|&nbsp; Mata uang anggaran: <b>' + enc(bud) + '</b> (kurs ' + fmtAmt(h.budget_exch_rate) + ')') +
+                   ' &nbsp;|&nbsp; PPN: <b>' + enc(ppnText(h.ppn_mode, h.ppn_rate)) + '</b>' +      // [PPN]
+                   (h.notes ? ' &nbsp;|&nbsp; Catatan: ' + enc(h.notes) : '') + '</div>' +
+                   '<table class="detail-table" width="100%" cellSpacing="0" cellPadding="0">' +
+                   '<thead><tr class="header-row">' +
+                   '<th align="left">Material</th>' +
+                   '<th align="right">Qty PO</th>' +
+                   '<th align="right">Qty Diterima</th>' +
+                   '<th align="right">Harga Satuan (' + enc(cur) + ')</th>' +
+                   '<th align="right">Subtotal (' + enc(cur) + ')</th>' +
+                   (sameCur ? '' : '<th align="right">Setara ' + enc(bud) + '</th>') +
+                   '</tr></thead><tbody>';
+
+        if (!items.length) {
+            html += '<tr><td colspan="6" style="padding:15px; text-align:center">Belum ada item.</td></tr>';
+        }
+        Ext.each(items, function (i) {
+            var sub = (parseFloat(i.qty) || 0) * (parseFloat(i.unit_price) || 0);
+            grand += sub;
+            var recvColor = i.qty_received >= i.qty - EPS ? '#2e9e4f' : (i.qty_received > 0 ? '#e6a817' : '#668894');
+            html += '<tr class="data-row">' +
+                    '<td align="left" style="white-space:normal !important; overflow-wrap:break-word; word-wrap:break-word">' + enc(i.description) + ' <span >(' + enc(i.material_code || '') + ')</span></td>' +
+                    '<td align="right">' + fmtQty(i.qty) + ' ' + enc(i.unit || '') + '</td>' +
+                    '<td align="right" >' + fmtQty(i.qty_received) + '</td>' +
+                    '<td align="right">' + fmtAmt(i.unit_price) + '</td>' +
+                    '<td align="right" class="subtotal-val">' + fmtAmt(sub) + '</td>' +
+                    (sameCur ? '' : '<td align="right" >' + fmtAmt(i.amount_budget) + '</td>') +
+                    '</tr>';
+        });
+        html += '<tr class="data-row"><td colspan="4" align="right"><b>' + (hasPpn ? 'Jumlah harga item' + (h.ppn_mode === 'INCL' ? ' (sudah termasuk PPN)' : '') : 'Total') + ' (' + enc(cur) + ')</b></td>' +
+                '<td align="right" class="subtotal-val"><b>' + fmtAmt(grand) + '</b></td>' +
+                (sameCur ? '' : '<td align="right" class="subtotal-val"><b>' + fmtAmt(h.total_budget) + ' ' + enc(bud) + '</b></td>') + '</tr>';
+        if (hasPpn) {                                             // [PPN] baris DPP / PPN / total (angka dari server)
+            html += '<tr class="data-row"><td colspan="4" align="right">DPP (' + enc(cur) + ')</td><td align="right" class="subtotal-val">' + fmtAmt(h.dpp) + '</td>' + extraTd + '</tr>' +
+                    '<tr class="data-row"><td colspan="4" align="right">PPN ' + enc(h.ppn_rate) + '% (' + enc(cur) + ')</td><td align="right" class="subtotal-val">' + fmtAmt(h.ppn_amount) + '</td>' + extraTd + '</tr>' +
+                    '<tr class="data-row"><td colspan="4" align="right"><b>Total + PPN (' + enc(cur) + ')</b></td><td align="right" class="subtotal-val"><b>' + fmtAmt(h.grand_total) + '</b></td>' + extraTd + '</tr>';
+            if (cur !== 'IDR') {
+                html += '<tr class="data-row"><td colspan="4" align="right" >PPN setara IDR (kurs PO ' + fmtAmt(h.exch_rate) + ')</td><td align="right" >' + fmtAmt(h.ppn_idr) + '</td>' + extraTd + '</tr>';
+            }
+        }
+        html += '</tbody></table>' + csBanner;
+
+        // [CLIENT-SUPPLIED F-4.1] banner bila PO memuat baris titipan klien: unit_cost wajib Rp 0
+        // server-side; tidak ada pembelian, hanya penerimaan fisik & mutasi stok Rp 0.
+        var csBanner = '';
+        var csItems = [];
+        Ext.each(items, function (i) {
+            if (String(i.material_source || '').toUpperCase() === 'CLIENT_SUPPLIED') { csItems.push(i.description || i.item_name || ''); }
+        });
+        if (csItems.length) {
+            csBanner = '<div style="margin-top:10px; padding:8px 12px; ; ; font-size:12px">' +
+                       '&#9432; ' + csItems.length + ' item <b>Titipan Klien</b> (' + enc(csItems.slice(0, 3).join(', ')) + (csItems.length > 3 ? ', …' : '') +
+                       '): harga beli Rp 0, tidak ada pembelian; penerimaan fisik & mutasi stok Rp 0 tanpa jurnal.</div>';
+        }
+
+        // [PRERELEASE] Banner validasi real-time sebelum release (Diajukan/Disetujui):
+        // stok & kuota RAB dibaca ulang server saat release; tampilkan kebutuhan bersih
+        // per baris agar user mengerti alasan penolakan bila terjadi.
+        if (actions.length && (h.status === 'Draft' || h.status === 'Diajukan')) {
+            var warn = [];
+            Ext.each(items, function (i) {
+                if (i.qty_to_buy !== undefined && i.qty_to_buy !== null) {
+                    var tb = parseFloat(i.qty_to_buy) || 0;
+                    var qty = parseFloat(i.qty) || 0;
+                    if (qty > tb + 0.0001) {
+                        warn.push(enc(i.description || '') + ': qty PO ' + fmtQty(qty) + ' > kebutuhan bersih ' + fmtQty(tb) + ' ' + enc(i.unit || ''));
+                    }
+                }
+            });
+            if (warn.length) {
+                html += '<div style="margin-top:10px; padding:8px 12px; ; ; font-size:12px">' +
+                        '&#9888; Validasi release akan membaca ulang stok & kuota RAB. Baris berikut melebihi kebutuhan bersih:<br/>' +
+                        warn.join('<br/>') + '</div>';
+            }
+        }
+
+        // Tombol aksi status
+        var actions = d.allowed_actions || [];
+        if (actions.length) {
+            html += '<div style="margin-top:15px; text-align:right">';
+            Ext.each(actions, function (to) {
+                var bg = to === 'Dibatalkan' ? '#8e2b22' : (to === 'Draft' ? '#555555' : '#03615e');
+                html += '<button type="button" class="poActionBtn" data-to="' + enc(to) + '" style="margin-left:8px; padding:8px 16px; background:' + bg +
+                        '; color:#fff; border:none; border-radius:3px; cursor:pointer; font-weight:bold;">' + enc(ACTION_LABEL[to] || to) + '</button>';
+            });
+            html += '</div>';
+        }
+
+        dtlDiv.innerHTML = html;
+        dtlDiv.style.display = 'block';
+
+        var btns = dtlDiv.querySelectorAll('.poActionBtn');
+        for (var i = 0; i < btns.length; i++) {
+            btns[i].onclick = function () { changeStatus(h.id, h.po_number, this.getAttribute('data-to')); };
+        }
+    }
+
+    function changeStatus(id, poNumber, to) {
+        if (getFormAccess() < ACCESS_EDIT) {
+            Ext.Msg.alert('Akses Ditolak', 'Anda tidak memiliki hak akses untuk mengubah status PO.');
+            return;
+        }
+        Ext.Msg.confirm('Ubah Status PO',
+            'Ubah status PO <b>' + enc(poNumber) + '</b> menjadi <b>' + enc(to) + '</b>?',
+            function (btn) {
+                if (btn !== 'yes') return;
+                ajax({ task: 'change_status', id: id, to: to }, function (res) {
+                    Ext.Msg.alert(res.success ? 'Sukses' : 'Gagal', res.message || '');
+                    if (res.success) {
+                        mainDs.load();
+                        if (dataRecord && dataRecord.id === id) dataRecord.status = to;
+                        updateMainButtons();
+                        loadDetailPanel(id);
+                    }
+                });
+            });
+    }
+
+    // ------------------------------------------------------------
+    // 1. Fields & Stores
+    // ------------------------------------------------------------
+    var poField = [
+        { name: 'id' }, { name: 'po_number' }, { name: 'po_date' },
+        { name: 'project_id' }, { name: 'project_name' },
+        { name: 'supplier_id' }, { name: 'supplier_name' },
+        { name: 'currency_id' }, { name: 'currency_code' }, { name: 'exch_rate', type: 'float' },
+        { name: 'status' }, { name: 'notes' },
+        { name: 'item_count', type: 'int' }, { name: 'total_amount', type: 'float' },
+        { name: 'total_budget', type: 'float' }, { name: 'budget_code' },
+        { name: 'ppn_mode' }, { name: 'ppn_rate', type: 'float' }, { name: 'dpp', type: 'float' },    // [PPN]
+        { name: 'ppn_amount', type: 'float' }, { name: 'grand_total', type: 'float' }, { name: 'ppn_idr', type: 'float' }
+    ];
+
+    var projectDs = new Ext.data.Store({
+        url: CRD, baseParams: { task: 'list_project_options' },
+        reader: new Ext.data.JsonReader({ root: 'data', idProperty: 'id' },
+            [{ name: 'id' }, { name: 'name' }, { name: 'budget_currency_id' }, { name: 'budget_code' }, { name: 'budget_is_base' }])
+    });
+    var supplierDs = new Ext.data.Store({
+        url: CRD, baseParams: { task: 'list_suppliers' },
+        reader: new Ext.data.JsonReader({ root: 'data', idProperty: 'id' }, [{ name: 'id' }, { name: 'name' }, { name: 'is_pkp' }, { name: 'npwp_no' }])   // [PPN] is_pkp, npwp_no
+    });
+    var currencyDs = new Ext.data.Store({
+        url: CRD, baseParams: { task: 'list_currencies' },
+        reader: new Ext.data.JsonReader({ root: 'data', idProperty: 'id' }, [{ name: 'id' }, { name: 'init' }, { name: 'name' }, { name: 'is_base' }])
+    });
+
+    // Baris RAB proyek terpilih + sisa kuota qty + sisa nilai (mata uang anggaran)
+    var rabDs = new Ext.data.Store({
+        url: CRD, baseParams: { task: 'list_rab_items' },
+        reader: new Ext.data.JsonReader({ root: 'data', idProperty: 'budget_item_id' }, [
+            { name: 'budget_item_id' }, { name: 'material_id' }, { name: 'material_code' }, { name: 'material_name' },
+            { name: 'unit' }, { name: 'qty_plan', type: 'float' }, { name: 'tolerance_pct', type: 'float' },
+            { name: 'unit_price_plan', type: 'float' }, { name: 'qty_ordered', type: 'float' },
+            { name: 'qty_remaining', type: 'float' }, { name: 'qty_quota', type: 'float' },
+            { name: 'value_plan', type: 'float' }, { name: 'value_limit', type: 'float' },
+            { name: 'value_committed', type: 'float' }, { name: 'value_remaining', type: 'float' },
+            { name: 'qty_on_hand', type: 'float' }, { name: 'qty_to_buy', type: 'float' },  // [INVENTORY] stok tersedia & kebutuhan bersih
+            { name: 'material_source' },                                                    // [CLIENT-SUPPLIED] COMPANY / CLIENT_SUPPLIED
+            { name: 'label', convert: function (v, r) {
+                return r.material_name + ' (' + r.material_code + ') - sisa RAB ' + round3(r.qty_remaining) + ' ' + r.unit;
+            } }
+        ])
+    });
+
+    var itemField = [
+        { name: 'budget_item_id' }, { name: 'material_id' }, { name: 'material_code' }, { name: 'material_name' },
+        { name: 'unit' }, { name: 'qty', type: 'float' }, { name: 'unit_price', type: 'float' },
+        { name: 'subtotal', type: 'float' }, { name: 'amount_budget', type: 'float' },
+        { name: 'quota', type: 'float' }, { name: 'value_remaining', type: 'float' },
+        { name: 'rab_price', type: 'float' }, { name: 'price_manual' }, { name: 'flag' },
+        { name: 'material_source' }                                       // [CLIENT-SUPPLIED] COMPANY / CLIENT_SUPPLIED
+    ];
+    var itemDs = new Ext.data.Store({ reader: new Ext.data.JsonReader({ root: 'data' }, itemField) });
+
+    // PENTING: assignment polos (bukan var/let) -- konvensi search box global.
+    mainDs = new Ext.data.Store({
+        url: CRD,
+        idProperty: 'id',
+        baseParams: { task: 'list_pos' },
+        reader: new Ext.data.JsonReader({ root: 'data', totalProperty: 'totalCount' }, poField)
+    });
+    mainDs.load();
+
+    // ------------------------------------------------------------
+    // 2. Main Grid (Daftar PO)
+    // ------------------------------------------------------------
+    var GridMainHeight = (maxGridHeight(document.getElementById('divMainGrid')));
+    var mainHeight = Math.round(GridMainHeight * 0.6);
+    var gridMain = new Ext.grid.GridPanel({
+        store: mainDs,
+        renderTo: 'divMainGrid',
+        height: mainHeight,
+        columns: [
+            { header: 'No. PO', dataIndex: 'po_number', width: 145 },                                    // [GRID-WRAP] 130 -> 145 (PO-2611-00012)
+            { header: 'Tanggal', dataIndex: 'po_date', width: 95, align: 'center' },                     // [GRID-WRAP] 90 -> 95 (DD/MM/YYYY)
+            { header: 'Proyek', dataIndex: 'project_name', width: 220, renderer: CellWrap },
+            { header: 'Supplier', dataIndex: 'supplier_name', width: 180, renderer: function (v) { return CellWrap(v || '-'); } },
+            { header: 'Mata Uang', dataIndex: 'currency_code', width: 85, align: 'center', renderer: function (v) { return v || 'IDR'; } },   // [GRID-WRAP] 80 -> 85
+            { header: 'Item', dataIndex: 'item_count', width: 50, align: 'center' },
+            { header: 'DPP', dataIndex: 'dpp', width: 130, align: 'right', renderer: function (v) { return fmtAmt(v); } },                        // [GRID-WRAP] 115 -> 130 (nominal panjang)
+            {
+                header: 'PPN', dataIndex: 'ppn_amount', width: 115, align: 'right',                                                               // [GRID-WRAP] 100 -> 115
+                renderer: function (v, meta, rec) { return rec.get('ppn_mode') === 'NONE' ? '-' : fmtAmt(v); }
+            },
+            { header: 'Total', dataIndex: 'grand_total', width: 135, align: 'right', renderer: function (v) { return '<b>' + fmtAmt(v) + '</b>'; } },  // [GRID-WRAP] 120 -> 135
+            {
+                header: 'Setara Anggaran', dataIndex: 'total_budget', width: 170, align: 'right',                                                  // [GRID-WRAP] 150 -> 170
+                renderer: function (v, meta, rec) { return fmtAmt(v) + ' ' + enc(rec.get('budget_code') || ''); }
+            },
+            {
+                header: 'Status', dataIndex: 'status', width: 105, align: 'center',                                                               // [GRID-WRAP] 95 -> 105
+                renderer: function (v) {
+                    return '<span style="font-weight:bold">' + enc(v || '-') + '</span>';
+                }
+            }
+        ],
+        viewConfig: { forceFit: false, scrollOffset: 0 },   // [GRID-WRAP 2026-11-17] true->false (pola js/project.invoice.js)
+        loadMask: true,
+        listeners: {
+            rowclick: function (grid, rowIndex) {
+                var rec = grid.getStore().getAt(rowIndex);
+                if (!rec) return;
+                dataRecord = rec.data;
+                updateMainButtons();
+                loadDetailPanel(dataRecord.id);
+            }
+        }
+    });
+
+    function updateMainButtons() {
+        mainBtnEnable('#addData');
+        if (dataRecord && dataRecord.status === 'Draft') {
+            mainBtnEnable('#editData');
+            mainBtnEnable('#deleteData');
+        } else {
+            mainBtnDisable('#editData');
+            mainBtnDisable('#deleteData');
+        }
+    }
+    editDataDisable();
+    updateMainButtons();
+
+    // ------------------------------------------------------------
+    // 3. Editor PO: header (form) + item grid
+    // ------------------------------------------------------------
+    // [CHANGED] kolom hapus baris memakai ItemDeleter template (ikon trash, sama dengan Purchase Invoice);
+    // kolom custom '&#10005;' sebelumnya terpotong (ellipsis) oleh lebar kolom fixed 32px pada tema gelap.
+    var editorDeleter = new Extensive.grid.ItemDeleter({ header: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#e05353" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>' });   // [CHANGED] ikon trash di header kolom hapus (seperti Pembayaran Termin)
+    itemDs.on('remove', function () { recalcAll(); });                 // [CHANGED] hitung ulang total setelah baris dihapus
+    var itemGrid = new stdGridEditor({
+        selModel: editorDeleter,                                       // [CHANGED]
+        store: itemDs,
+        renderTo: 'editorFormGrid',
+        // [GRID-WRAP 2026-11-17] forceFit dimatikan agar header/nominal tidak terpotong "..." (pola js/project.invoice.js).
+        viewConfig: { forceFit: false, scrollOffset: 0 },
+        height: 300,
+        columns: [
+            {
+                header: 'Material (RAB proyek)', dataIndex: 'budget_item_id', width: 240,
+                editor: new myComboField({
+                    store: rabDs, displayField: 'label', valueField: 'budget_item_id',
+                    mode: 'local', triggerAction: 'all', forceSelection: true,
+                    listeners: {
+                        select: function (combo, record) {
+                            var row = itemGrid.getSelectionModel().getSelected();
+                            if (row) {
+                                row.set('budget_item_id', record.get('budget_item_id'));
+                                row.set('material_id', record.get('material_id'));
+                                row.set('material_code', record.get('material_code'));
+                                row.set('material_name', record.get('material_name'));
+                                row.set('unit', record.get('unit'));
+                                row.set('rab_price', record.get('unit_price_plan'));    // harga RAB (mata uang anggaran)
+                                row.set('price_manual', false);                         // harga default = RAB dikonversi
+                                row.set('quota', record.get('qty_quota'));
+                                // [INVENTORY] default qty = kebutuhan bersih (sisa kuota - stok tersedia proyek sendiri)
+                                if (!(parseFloat(row.get('qty')) > 0)) row.set('qty', record.get('qty_to_buy') || record.get('qty_remaining'));
+                                onRatesChanged();
+                            }
+                        }
+                    }
+                }),
+                renderer: function (v, meta, record) {
+                    if (record && record.get('material_name')) {
+                        return enc(record.get('material_name')) + ' <span >(' + enc(record.get('material_code')) + ')</span>';
+                    }
+                    return '<i>-- pilih material --</i>';
+                }
+            },
+            { header: 'Satuan', dataIndex: 'unit', width: 50, align: 'center' },
+            {
+                header: 'Sisa Kuota Qty', dataIndex: 'quota', width: 100, align: 'right',                 // [GRID-WRAP] 90 -> 100
+                renderer: function (v, meta, record) { return record.get('budget_item_id') ? fmtQty(v) : ''; }
+            },
+            {
+                // [INVENTORY] stok yang tersedia untuk proyek ini (gudang sendiri + gudang bersama)
+                header: 'Stok<br/>Tersedia', dataIndex: 'qty_on_hand', width: 70, align: 'right',
+                renderer: function (v, meta, record) { return record.get('budget_item_id') ? fmtQty(v) : ''; }
+            },
+            {
+                header: 'Perlu<br/>Beli', dataIndex: 'qty_to_buy', width: 70, align: 'right',
+                renderer: function (v, meta, record) { return record.get('budget_item_id') ? fmtQty(v) : ''; }
+            },
+            {
+                // [CLIENT-SUPPLIED F-4.1] penanda sumber material: Titipan Klien -> tidak dibeli via PO (qty_to_buy 0, Rp 0)
+                header: 'Sumber', dataIndex: 'material_source', width: 105, align: 'center',          // [GRID-WRAP] 95 -> 105 ('Perusahaan' / 'Titipan Klien')
+                renderer: function (v, meta, record) {
+                    if (!record.get('budget_item_id')) { return ''; }
+                    var cs = String(v || '').toUpperCase() === 'CLIENT_SUPPLIED';
+                    return cs ? '<span style="font-weight:bold" title="Material titipan klien: tidak dibeli via PO (qty_to_buy = 0, Rp 0)">&#9679; Titipan Klien</span>'
+                              : 'Perusahaan';
+                }
+            },
+            {
+                header: 'Sisa Nilai RAB', dataIndex: 'value_remaining', width: 125, align: 'right',       // [GRID-WRAP] 110 -> 125
+                renderer: function (v, meta, record) { return record.get('budget_item_id') ? fmtAmt(v) : ''; }
+            },
+            {
+                header: 'Qty PO', dataIndex: 'qty', width: 80, align: 'right',
+                editor: new myNumberField({ decimalPrecision: 3 }),
+                renderer: function (v) { return fmtQty(v); }
+            },
+            {
+                header: 'Harga Satuan', dataIndex: 'unit_price', width: 115, align: 'right',               // [GRID-WRAP] 100 -> 115
+                editor: new myNumberField({ decimalPrecision: 2 }),
+                renderer: function (v) { return fmtAmt(v); }
+            },
+            {
+                header: 'Subtotal', dataIndex: 'subtotal', width: 125, align: 'right',                     // [GRID-WRAP] 110 -> 125
+                renderer: function (v) { return '<b>' + fmtAmt(v) + '</b>'; }
+            },
+            {
+                header: 'Setara Anggaran', dataIndex: 'amount_budget', width: 130, align: 'right',
+                renderer: function (v) { return '<span >' + fmtAmt(v) + '</span>'; }
+            },
+            {
+                header: 'Status', dataIndex: 'flag', width: 85, align: 'center',
+                renderer: function (v) {
+                    if (!v) return '';
+                    return '<span style="font-weight:bold">' + enc(v) + '</span>';
+                }
+            },
+            editorDeleter                                                  // [CHANGED] kolom ikon trash
+        ],
+        listeners: {
+            afteredit: function (e) {
+                if (e.field === 'unit_price') e.record.set('price_manual', true);       // harga diubah user -> jangan ditimpa konversi
+                if (e.field === 'qty' || e.field === 'unit_price' || e.field === 'budget_item_id') recalcAll();
+            }
+        }
+    });
+    itemGrid.addClass('x-grid3-gridEditor');
+
+    // Tempat form header + tombol tambah baris + ringkasan total
+    (function injectExtraUI() {
+        var g = document.getElementById('editorFormGrid');
+        if (g && !document.getElementById('poHdrForm')) {
+            var hdr = document.createElement('div');
+            hdr.id = 'poHdrForm';
+            hdr.style.cssText = 'margin-bottom:2px;';
+            g.parentNode.insertBefore(hdr, g);
+
+            var hdr2 = document.createElement('div');
+            hdr2.id = 'poBudForm';
+            hdr2.style.cssText = 'margin-bottom:8px;';
+            g.parentNode.insertBefore(hdr2, g);
+
+            var hdrPpn = document.createElement('div');          // [PPN] baris form PPN (di antara header & baris kurs anggaran)
+            hdrPpn.id = 'poPpnForm';
+            hdrPpn.style.cssText = 'margin-bottom:2px;';
+            g.parentNode.insertBefore(hdrPpn, hdr2);
+
+            var btn = document.createElement('button');
+            btn.id = 'btnAddPoRow';
+            btn.type = 'button';
+            btn.innerHTML = '+ Tambah Material';
+            btn.style.cssText = 'margin-bottom:6px; padding:5px 12px; background:#2e6da4; color:#fff; border:none; border-radius:3px; cursor:pointer;';
+            btn.onclick = addBlankRow;
+            g.parentNode.insertBefore(btn, g);
+
+            var totalsDiv = document.createElement('div');
+            totalsDiv.style.cssText = 'padding:10px 14px; margin-top:8px; font-weight:bold; font-size:14px; text-align:right; background:#1f2d3a; color:#ffffff !important; border-radius:4px;';
+            totalsDiv.innerHTML = '<div>Total PO: <span id="lblPoTotal" >0.00</span></div>' +
+                                  '<div id="lblPoPpn" style="font-size:12px; font-weight:normal; margin-top:4px"></div>' +      // [PPN]
+                                  '<div id="lblPoBudget" style="font-size:12px; font-weight:normal; margin-top:4px"></div>';
+            g.parentNode.insertBefore(totalsDiv, g.nextSibling);
+        }
+    })();
+
+    // Form header dibuat saat editor dibuka pertama kali (container hidden -> lebar kolom 0 bila dirender lebih awal)
+    function ensureHdrForm() {
+        if (hdrForm) { hdrForm.doLayout(); ppnForm.doLayout(); budForm.doLayout(); return; }   // [PPN] ppnForm ikut di-layout
+
+        fDate = new Ext.form.DateField({
+            fieldLabel: 'Tanggal PO', format: 'd/m/Y', value: new Date(), allowBlank: false, width: 130,
+            listeners: {
+                select: function () { onDateChange(); },
+                change: function () { onDateChange(); }
+            }
+        });
+        fProject = new myComboField({
+            fieldLabel: 'Proyek', store: projectDs, displayField: 'name', valueField: 'id',
+            mode: 'local', triggerAction: 'all', forceSelection: true, allowBlank: false, anchor: '95%',
+            listeners: { select: function () { onProjectChange(); } }
+        });
+        fSupplier = new myComboField({
+            fieldLabel: 'Supplier', store: supplierDs, displayField: 'name', valueField: 'id',
+            mode: 'local', triggerAction: 'all', forceSelection: true, anchor: '95%',
+            listeners: { select: function () { onSupplierChange(); } }      // [PPN] default mode PPN dari status PKP supplier
+        });
+        fCurrency = new myComboField({
+            fieldLabel: 'Mata Uang PO', store: currencyDs, displayField: 'init', valueField: 'id',
+            mode: 'local', triggerAction: 'all', forceSelection: true, width: 100,
+            listeners: { select: function () { onCurrencyChange(); } }
+        });
+        fRate = new myNumberField({
+            fieldLabel: 'Kurs PO', decimalPrecision: 4, value: 1, width: 110,
+            listeners: { change: function () { rateManual = true; onRatesChanged(); } }      // diubah user -> jangan ditimpa lagi
+        });
+        fRateInfo = new Ext.form.DisplayField({ fieldLabel: 'Sumber Kurs', value: '-', anchor: '95%' });
+        fNotes = new myTextField({ fieldLabel: 'Catatan', anchor: '95%' });
+
+        var col = function (w, items) {
+            return { columnWidth: w, layout: 'form', border: false, labelWidth: 100, items: items };
+        };
+        hdrForm = new Ext.form.FormPanel({
+            renderTo: 'poHdrForm',
+            border: false,
+            layout: 'column',
+            bodyStyle: 'padding:4px 2px 0 2px',
+            items: [col(0.34, [fDate, fProject]), col(0.34, [fSupplier, fCurrency]), col(0.32, [fRate, fRateInfo, fNotes])]
+        });
+
+        // Baris anggaran: kurs mata uang anggaran (hanya bila diperlukan) + keterangan konversi
+        fBudRate = new myNumberField({
+            fieldLabel: 'Kurs Anggaran', decimalPrecision: 4, value: 1, width: 110,
+            listeners: { change: function () { budRateManual = true; onRatesChanged(); } }
+        });
+        fBudInfo = new Ext.form.DisplayField({ hideLabel: true, value: '', anchor: '98%' });
+        budForm = new Ext.form.FormPanel({
+            renderTo: 'poBudForm',
+            border: false,
+            layout: 'column',
+            bodyStyle: 'padding:0 2px 4px 2px',
+            items: [col(0.34, [fBudRate]), col(0.66, [fBudInfo])]
+        });
+        setBudRateVisible(false);
+
+        // [PPN] baris form PPN: mode, tarif, keterangan
+        fPpnMode = new myComboField({
+            fieldLabel: 'PPN', store: new Ext.data.ArrayStore({ fields: ['v', 't'], data: PPN_MODE_DATA }),
+            displayField: 't', valueField: 'v', mode: 'local', triggerAction: 'all', forceSelection: true,
+            editable: false, value: 'EXCL', anchor: '95%',          // [CHANGED] default EXCL = kena PPN (pilih 'Tanpa PPN' bila tidak kena)
+            listeners: { select: function () { ppnManual = true; onPpnModeChange(); } }
+        });
+        fPpnRate = new myNumberField({
+            fieldLabel: 'Tarif PPN (%)', decimalPrecision: 2, value: PPN_DEFAULT_RATE, width: 80, disabled: false,   // [CHANGED] default tarif aktif
+            listeners: { change: function () { onRatesChanged(); } }
+        });
+        fPpnInfo = new Ext.form.DisplayField({ hideLabel: true, value: '', anchor: '98%' });
+        ppnForm = new Ext.form.FormPanel({
+            renderTo: 'poPpnForm',
+            border: false,
+            layout: 'column',
+            bodyStyle: 'padding:0 2px 0 2px',
+            items: [col(0.34, [fPpnMode]), col(0.22, [fPpnRate]), col(0.44, [fPpnInfo])]
+        });
+    }
+
+    function setBudRateVisible(v) {
+        if (!fBudRate || !fBudRate.getEl()) return;
+        var item = fBudRate.getEl().up('.x-form-item');
+        if (item) item.setDisplayed(v);
+    }
+
+    // ---- Mata uang & kurs --------------------------------------------------
+    // Mata uang dasar dari Pengaturan Sistem (is_base)
+    function baseCurrencyId() {
+        var id = null;
+        currencyDs.each(function (r) { if (id === null && r.get('is_base') === true) id = r.get('id'); });
+        return id;
+    }
+    function baseCurrencyCode() {
+        var c = 'IDR';
+        currencyDs.each(function (r) { if (r.get('is_base') === true) c = r.get('init'); });
+        return c;
+    }
+    function currencyCode(id) {
+        var r = id ? currencyDs.getById(id) : null;
+        return r ? r.get('init') : baseCurrencyCode();
+    }
+    // Mata uang PO yang berlaku (kosong = mata uang dasar)
+    function poCurId() { return Number((fCurrency && fCurrency.getValue()) || baseCurrencyId()) || null; }
+    function isBaseCurrency(id) {
+        var r = id ? currencyDs.getById(id) : null;
+        return !!r && r.get('is_base') === true;
+    }
+    function poRate() { return isBaseCurrency(poCurId()) ? 1 : (parseFloat(fRate.getValue()) || 1); }
+    function needBudRate() {
+        return !!budgetInfo.id && poCurId() !== budgetInfo.id && !budgetInfo.isBase;
+    }
+    function budRate() {
+        if (!budgetInfo.id) return 1;
+        if (poCurId() === budgetInfo.id) return poRate();
+        if (budgetInfo.isBase) return 1;
+        return parseFloat(fBudRate.getValue()) || 0;
+    }
+    // Faktor konversi nilai PO -> mata uang anggaran (0 = belum bisa dihitung)
+    function factor() {
+        if (!budgetInfo.id) return 1;
+        if (poCurId() === budgetInfo.id) return 1;
+        var rb = budRate();
+        return rb > 0 ? poRate() / rb : 0;
+    }
+
+    function applyHeaders() {
+        var cm = itemGrid.getColumnModel();
+        var poCode = currencyCode(poCurId()), budCode = budgetInfo.code || poCode;
+        cm.setColumnHeader(3, 'Sisa Nilai RAB (' + budCode + ')');
+        cm.setColumnHeader(5, 'Harga Satuan (' + poCode + (ppnMode() === 'INCL' ? ', incl. PPN' : '') + ')');   // [PPN]
+        cm.setColumnHeader(6, 'Subtotal (' + poCode + ')');
+        cm.setColumnHeader(7, 'Setara ' + budCode);
+        if (fBudRate && fBudRate.label) fBudRate.label.update('Kurs ' + budCode + ' *');
+    }
+
+    function describeConversion() {
+        if (!budgetInfo.id) { fBudInfo.setValue(''); return; }
+        var poCode = currencyCode(poCurId()), budCode = budgetInfo.code;
+        if (poCurId() === budgetInfo.id) {
+            fBudInfo.setValue('<span >Anggaran proyek dalam <b>' + enc(budCode) + '</b> - sama dengan mata uang PO, tanpa konversi.</span>');
+        } else {
+            var f = factor();
+            fBudInfo.setValue('<span >Anggaran proyek dalam <b>' + enc(budCode) + '</b>. Nilai PO dikonversi: 1 ' + enc(poCode) + ' = ' +
+                              (f > 0 ? Ext.util.Format.number(f, '0,000.000000') : '?') + ' ' + enc(budCode) + '</span>');
+        }
+    }
+
+    // Kurs PO default = KMK pada tanggal PO; belum ada -> kurs terakhir. Tetap bisa diedit.
+    function refreshRate() {
+        var cur = poCurId(), dt = fDate.getValue();
+        if (!cur || !dt) return;
+        var token = ++rateReq;
+        fRateInfo.setValue('<span >memuat kurs...</span>');
+        ajax({ task: 'get_exchange_rate', currency_id: cur, date: dt.format('Y-m-d') }, function (res) {
+            if (token !== rateReq) return;                       // sudah ada permintaan yang lebih baru
+            if (!res.success) {
+                fRateInfo.setValue('<span >' + enc(res.message || 'Gagal memuat kurs.') + '</span>');
+                return;
+            }
+            var d = res.data || {};
+            fRate.setReadOnly(d.source === 'BASE');
+            if (d.rate) fRate.setValue(d.rate);
+            if (d.source === 'BASE') {
+                fRateInfo.setValue('<span >Mata uang dasar (' + enc(d.base_code || '') + ', kurs 1)</span>');
+            } else if (d.source === 'periode') {
+                fRateInfo.setValue('<span >KMK ' + enc(d.kmk_no) + ' (' + enc(d.start_date) + ' - ' + enc(d.end_date) + ')</span>');
+            } else if (d.source === 'terakhir') {
+                fRateInfo.setValue('<span >Belum ada kurs untuk tanggal PO, memakai kurs terakhir: KMK ' +
+                                   enc(d.kmk_no) + ' (' + enc(d.start_date) + ' - ' + enc(d.end_date) + ')</span>');
+            } else {
+                fRateInfo.setValue('<span >Data kurs mata uang ini belum tersedia, isi manual.</span>');
+            }
+            onRatesChanged();
+        });
+    }
+
+    // Kurs mata uang anggaran (hanya bila PO berbeda mata uang dengan anggaran dan anggaran bukan mata uang dasar)
+    function refreshBudRate() {
+        var need = needBudRate();
+        setBudRateVisible(need);
+        applyHeaders();
+        if (!need) { describeConversion(); onRatesChanged(); return; }
+        if (budRateManual) { describeConversion(); onRatesChanged(); return; }
+        var dt = fDate.getValue();
+        if (!dt) return;
+        var token = ++budRateReq;
+        fBudInfo.setValue('<span >memuat kurs ' + enc(budgetInfo.code) + '...</span>');
+        ajax({ task: 'get_exchange_rate', currency_id: budgetInfo.id, date: dt.format('Y-m-d') }, function (res) {
+            if (token !== budRateReq) return;
+            var d = (res && res.data) || {};
+            if (res.success && d.rate) fBudRate.setValue(d.rate);
+            describeConversion();
+            if (res.success && d.source === 'terakhir') {
+                fBudInfo.setValue(fBudInfo.getValue() + ' <span >(kurs terakhir KMK ' + enc(d.kmk_no) + ')</span>');
+            } else if (!res.success || !d.rate) {
+                fBudInfo.setValue(fBudInfo.getValue() + ' <span >Kurs ' + enc(budgetInfo.code) + ' belum tersedia, isi manual.</span>');
+            }
+            onRatesChanged();
+        });
+    }
+
+    function onDateChange() {
+        if (!rateManual) refreshRate();
+        if (!budRateManual) refreshBudRate();
+    }
+
+    function onCurrencyChange() {
+        rateManual = false;
+        budRateManual = false;
+        refreshRate();
+        refreshBudRate();
+    }
+
+    // Kurs / mata uang / material berubah: harga default (RAB dikonversi) dan semua nilai dihitung ulang
+    function onRatesChanged() {
+        describeConversion();
+        repriceDefaults();
+        recalcAll();
+    }
+
+    // Harga satuan default = harga RAB (mata uang anggaran) dikonversi ke mata uang PO; baris yang harganya
+    // sudah diubah manual tidak disentuh.
+    function repriceDefaults() {
+        var f = factor();
+        if (!(f > 0)) return;
+        itemDs.each(function (r) {
+            if (r.get('budget_item_id') && r.get('price_manual') !== true) {
+                // [PPN] mode INCL: harga default = harga RAB (tanpa PPN) dikonversi lalu ditambah PPN
+                r.set('unit_price', round2(((parseFloat(r.get('rab_price')) || 0) / f) * (ppnMode() === 'INCL' ? (1 + ppnRate() / 100) : 1)));
+            }
+        });
+    }
+
+    // [PPN] mode berubah: aktif/nonaktifkan tarif, isi tarif default 11%, hitung ulang
+    function onPpnModeChange() {
+        var m = ppnMode();
+        fPpnRate.setDisabled(m === 'NONE');
+        if (m === 'NONE') fPpnRate.setValue(0);
+        else if (!(parseFloat(fPpnRate.getValue()) > 0)) fPpnRate.setValue(PPN_DEFAULT_RATE);
+        refreshPpnInfo();
+        applyHeaders();
+        onRatesChanged();          // harga default (mode INCL) & seluruh nilai dihitung ulang
+    }
+
+    // [PPN][CHANGED] pilih supplier: default tetap kena PPN (tidak lagi dibedakan PKP / non-PKP); status PKP hanya jadi peringatan
+    function onSupplierChange() {
+        refreshPpnInfo();
+    }
+
+    function refreshPpnInfo() {
+        if (!fPpnInfo) return;
+        var sid = fSupplier && fSupplier.getValue(), m = ppnMode(), msg = '';
+        if (m !== 'NONE' && sid && !supplierIsPkp(sid)) {
+            msg = '<span >Supplier belum berstatus PKP di master supplier - pastikan PPN memang dikenakan.</span>';
+        } else if (m === 'NONE' && sid && supplierIsPkp(sid)) {
+            msg = '<span >Supplier berstatus PKP. Pilih mode PPN bila transaksi ini kena PPN.</span>';
+        } else if (m === 'INCL') {
+            msg = '<span >Harga satuan sudah termasuk PPN; kontrol anggaran RAB memakai DPP.</span>';
+        }
+        fPpnInfo.setValue(msg);
+    }
+
+    function defaultCurrencyId() { return baseCurrencyId(); }
+
+    function resetHdrForm() {
+        fDate.setValue(new Date());
+        fProject.clearValue();
+        fSupplier.clearValue();
+        fNotes.setValue('');
+        var base = defaultCurrencyId();
+        if (base !== null) fCurrency.setValue(base); else fCurrency.clearValue();
+        fRate.setValue(1);
+        fBudRate.setValue(1);
+        ppnManual = false;                                   // [PPN] PO baru
+        fPpnMode.setValue('EXCL');                           // [CHANGED] default: kena PPN (Exclude), tarif default
+        fPpnRate.setValue(PPN_DEFAULT_RATE);
+        fPpnRate.setDisabled(false);
+        refreshPpnInfo();
+        rateManual = false;
+        budRateManual = false;
+        budgetInfo = { id: null, code: '', isBase: true, baseCode: baseCurrencyCode(), totalLimit: 0, totalCommitted: 0, ceiling: null };
+        setBudRateVisible(false);
+        applyHeaders();
+        describeConversion();
+        refreshRate();
+    }
+
+    // Muat baris RAB proyek (komitmen PO yang sedang diedit tidak dihitung) + ringkasan anggaran, lalu panggil cb
+    function loadRab(projectId, cb) {
+        if (!projectId) {
+            rabDs.removeAll();
+            budgetInfo = { id: null, code: '', isBase: true, baseCode: baseCurrencyCode(), totalLimit: 0, totalCommitted: 0, ceiling: null };
+            applyHeaders();
+            if (cb) cb();
+            return;
+        }
+        rabDs.load({
+            params: { project_id: projectId, po_id: editingId || 0 },
+            callback: function () {
+                var sm = (rabDs.reader.jsonData || {}).summary;
+                if (sm) {
+                    budgetInfo = {
+                        id: Number(sm.budget_currency_id) || null, code: sm.budget_code, isBase: !!sm.budget_is_base, baseCode: sm.base_code || baseCurrencyCode(),
+                        totalLimit: parseFloat(sm.total_limit) || 0, totalCommitted: parseFloat(sm.total_committed) || 0,
+                        ceiling: sm.ceiling !== null && sm.ceiling !== undefined ? parseFloat(sm.ceiling) : null
+                    };
+                }
+                applyHeaders();
+                if (cb) cb();
+            }
+        });
+    }
+
+    function onProjectChange() {
+        budRateManual = false;
+        loadRab(fProject.getValue(), function () {
+            itemDs.each(function (r) {      // material yang tidak ada di RAB proyek baru dikosongkan
+                var b = r.get('budget_item_id');
+                if (b && !rabDs.getById(b)) {
+                    r.set('budget_item_id', null); r.set('material_id', null); r.set('material_code', '');
+                    r.set('material_name', ''); r.set('unit', ''); r.set('qty', 0); r.set('unit_price', 0);
+                    r.set('rab_price', 0); r.set('price_manual', false);
+                } else if (b) {
+                    r.set('rab_price', rabDs.getById(b).get('unit_price_plan'));
+                }
+            });
+            refreshBudRate();
+        });
+    }
+
+    // Subtotal, nilai setara anggaran, sisa kuota, flag per baris, dan ringkasan anggaran proyek
+    function recalcAll() {
+        var f = factor();
+        var sumsQty = {}, sumsAmt = {};
+        itemDs.each(function (r) {
+            var b = r.get('budget_item_id');
+            if (!b) return;
+            var q = parseFloat(r.get('qty')) || 0;
+            var amt = round2(ppnRowDpp(round2(q * (parseFloat(r.get('unit_price')) || 0))) * f);   // [PPN] basis DPP
+            sumsQty[b] = (sumsQty[b] || 0) + q;
+            sumsAmt[b] = (sumsAmt[b] || 0) + amt;
+        });
+
+        var total = 0, totalBud = 0;
+        itemDs.each(function (r) {
+            var b = r.get('budget_item_id'), s = b ? rabDs.getById(b) : null;
+            var q = parseFloat(r.get('qty')) || 0;
+            var sub = round2(q * (parseFloat(r.get('unit_price')) || 0));
+            var amt = round2(ppnRowDpp(sub) * f);                 // [PPN] nilai setara anggaran = DPP x faktor
+            r.set('subtotal', sub);
+            r.set('amount_budget', amt);
+            total += sub;
+            totalBud += amt;
+            if (s) {
+                r.set('quota', s.get('qty_quota'));
+                r.set('value_remaining', s.get('value_remaining'));
+                var flag = 'OK';
+                if (sumsQty[b] > s.get('qty_quota') + EPS) flag = 'OVER QTY';
+                else if (sumsAmt[b] > s.get('value_remaining') + VEPS) flag = 'OVER NILAI';
+                r.set('flag', flag);
+            } else {
+                r.set('flag', '');
+            }
+        });
+
+        var poCode = currencyCode(poCurId());
+        var pc = ppnCalc(total, ppnMode(), ppnRate());           // [PPN] DPP / PPN / total
+        var el = document.getElementById('lblPoTotal');
+        if (el) {
+            var html = fmtAmt(pc.total) + ' ' + enc(poCode);      // [PPN] total sudah termasuk PPN
+            if (budgetInfo.id && poCurId() !== budgetInfo.id) {
+                html += ' <span style="font-weight:normal">&asymp; ' + fmtAmt(totalBud) + ' ' + enc(budgetInfo.code) + '</span>';
+            }
+            el.innerHTML = html;
+        }
+        var elp = document.getElementById('lblPoPpn');           // [PPN] rincian DPP / PPN
+        if (elp) {
+            if (ppnMode() === 'NONE') {
+                elp.innerHTML = '';
+            } else {
+                var sp = 'Jumlah item ' + fmtAmt(pc.subtotal) + ' &nbsp;|&nbsp; DPP ' + fmtAmt(pc.dpp) +
+                         ' &nbsp;|&nbsp; PPN ' + ppnRate() + '% ' + fmtAmt(pc.ppn) + ' ' + enc(poCode);
+                if (!isBaseCurrency(poCurId())) sp += ' &nbsp;|&nbsp; PPN setara ' + enc(baseCurrencyCode()) + ' ' + fmtAmt(round2(pc.ppn * poRate()));
+                elp.innerHTML = sp;
+            }
+        }
+        updateBudgetBar(totalBud);
+    }
+
+    // Ringkasan anggaran proyek (mata uang anggaran): batas RAB, terpakai PO lain, PO ini, sisa
+    function updateBudgetBar(totalBud) {
+        var el = document.getElementById('lblPoBudget');
+        if (!el) return;
+        if (!budgetInfo.id || !fProject || !fProject.getValue()) { el.innerHTML = ''; return; }
+        if (!(factor() > 0)) {
+            el.innerHTML = '<span >Isi kurs ' + enc(budgetInfo.code) + ' agar nilai PO dapat dibandingkan dengan anggaran.</span>';
+            return;
+        }
+        var code = enc(budgetInfo.code);
+        var after = budgetInfo.totalCommitted + totalBud;
+        var remain = budgetInfo.totalLimit - after;
+        var overRab = remain < -VEPS;
+        var overCeil = budgetInfo.ceiling !== null && after > budgetInfo.ceiling + VEPS;
+        var color = (overRab || overCeil) ? '#ff6b5e' : '#7fe0a0';
+        el.innerHTML = '<span >Anggaran RAB (' + code + '): batas ' + fmtAmt(budgetInfo.totalLimit) +
+                       ' &nbsp;|&nbsp; PO lain ' + fmtAmt(budgetInfo.totalCommitted) +
+                       ' &nbsp;|&nbsp; PO ini ' + fmtAmt(totalBud) +
+                       ' &nbsp;|&nbsp; sisa ' + fmtAmt(remain) + (overRab ? ' (MELEBIHI RAB)' : '') +
+                       (budgetInfo.ceiling !== null ? ' &nbsp;|&nbsp; budget proyek ' + fmtAmt(budgetInfo.ceiling) + (overCeil ? ' (MELEBIHI)' : '') : '') +
+                       '</span>';
+    }
+
+    function newItemRecord(cfg) {
+        var Rec = itemDs.recordType || Ext.data.Record.create(itemField);
+        return new Rec(Ext.apply({
+            budget_item_id: null, material_id: null, material_code: '', material_name: '', unit: '',
+            qty: 0, unit_price: 0, subtotal: 0, amount_budget: 0, quota: 0, value_remaining: 0,
+            rab_price: 0, price_manual: false, flag: ''
+        }, cfg || {}));
+    }
+
+    function addBlankRow() {
+        itemDs.add(newItemRecord());
+        recalcAll();
+    }
+
+    function showEditor(title) {
+        var addWdw = document.getElementById('addWdw');      // jaga-jaga: window Add bawaan template jangan ikut terbuka
+        if (addWdw) addWdw.style.display = 'none';
+        document.getElementById('editorWdw').style.display = 'block';
+        document.getElementById('editorFormHeaderText').innerHTML = '&nbsp;&nbsp;' + enc(title);
+        ensureHdrForm();
+    }
+
+    // ------------------------------------------------------------
+    // 4. Action Handlers
+    // ------------------------------------------------------------
+    // ADD = PO baru
+    function openNewPo(draft) {
+        editingId = 0;
+        showEditor('Purchase Order Baru');
+        resetHdrForm();
+        itemDs.removeAll();
+        rabDs.removeAll();
+
+        if (draft && draft.project_id) {
+            fProject.setValue(draft.project_id);
+            loadRab(draft.project_id, function () {
+                Ext.each(draft.items || [], function (d) {
+                    var s = rabDs.getById(d.budget_item_id);
+                    if (!s) return;                                   // baris RAB sudah tidak ada
+                    itemDs.add(newItemRecord({
+                        budget_item_id: s.get('budget_item_id'), material_id: s.get('material_id'),
+                        material_code: s.get('material_code'), material_name: s.get('material_name'),
+                        unit: s.get('unit'), qty: parseFloat(d.qty) || 0,
+                        rab_price: s.get('unit_price_plan'), price_manual: false,   // harga = harga RAB dikonversi ke mata uang PO
+                        quota: s.get('qty_quota'), value_remaining: s.get('value_remaining')
+                    }));
+                });
+                if (!itemDs.getCount()) addBlankRow();
+                refreshBudRate();
+            });
+        } else {
+            addBlankRow();
+        }
+    }
+
+    document.getElementById('addData').onclick = function () {
+        if (getFormAccess() < ACCESS_ADD) {
+            Ext.Msg.alert('Akses Ditolak', 'Anda tidak memiliki hak akses untuk membuat PO.');
+            return;
+        }
+        openNewPo(null);
+    };
+
+    // EDIT = ubah PO Draft
+    document.getElementById('editData').onclick = function () {
+        if (!dataRecord) { Ext.Msg.alert('Peringatan', 'Pilih PO terlebih dahulu dari tabel.'); return; }
+        if (dataRecord.status !== 'Draft') { Ext.Msg.alert('Peringatan', 'Hanya PO berstatus Draft yang dapat diubah.'); return; }
+        if (getFormAccess() < ACCESS_EDIT) {
+            Ext.Msg.alert('Akses Ditolak', 'Anda tidak memiliki hak akses untuk mengedit PO.');
+            return;
+        }
+        ajax({ task: 'load_po', id: dataRecord.id }, function (res) {
+            if (!res.success) { Ext.Msg.alert('Gagal', res.message || 'Gagal memuat PO.'); return; }
+            var h = res.data.header;
+            editingId = h.id;
+            showEditor('Edit PO ' + h.po_number);
+
+            fDate.setValue(Date.parseDate(h.po_date, 'Y-m-d') || new Date());
+            fProject.setValue(h.project_id);
+            if (h.supplier_id) fSupplier.setValue(h.supplier_id); else fSupplier.clearValue();
+            if (h.currency_id) fCurrency.setValue(h.currency_id); else fCurrency.clearValue();
+            fRate.setValue(h.exch_rate || 1);
+            fRate.setReadOnly(isBaseCurrency(poCurId()));
+            fBudRate.setValue(h.budget_exch_rate || 1);
+            rateManual = true;                                   // kurs tersimpan di PO tidak ditimpa otomatis
+            budRateManual = true;
+            fRateInfo.setValue('<span >Kurs tersimpan pada PO (ganti mata uang untuk ambil ulang)</span>');
+            fNotes.setValue(h.notes || '');
+            ppnManual = true;                                    // [PPN] mode tersimpan tidak ditimpa default supplier
+            fPpnMode.setValue(h.ppn_mode || 'NONE');
+            fPpnRate.setValue(parseFloat(h.ppn_rate) || 0);
+            fPpnRate.setDisabled(ppnMode() === 'NONE');
+            refreshPpnInfo();
+
+            itemDs.removeAll();
+            loadRab(h.project_id, function () {
+                Ext.each(res.data.items, function (i) {
+                    var s = i.budget_item_id ? rabDs.getById(i.budget_item_id) : null;
+                    itemDs.add(newItemRecord({
+                        budget_item_id: i.budget_item_id, material_id: i.material_id,
+                        material_code: i.material_code || '', material_name: i.description, unit: i.unit || '',
+                        qty: i.qty, unit_price: i.unit_price,
+                        rab_price: s ? s.get('unit_price_plan') : 0, price_manual: true,    // harga tersimpan tidak ditimpa
+                        quota: s ? s.get('qty_quota') : 0, value_remaining: s ? s.get('value_remaining') : 0
+                    }));
+                });
+                if (!itemDs.getCount()) addBlankRow();
+                setBudRateVisible(needBudRate());
+                applyHeaders();
+                describeConversion();
+                recalcAll();
+            });
+        });
+    };
+
+    // SAVE
+    document.getElementById('saveEdit').onclick = function () {
+        if (!fProject || !fProject.getValue()) { Ext.Msg.alert('Peringatan', 'Proyek wajib dipilih.'); return; }
+        if (!fDate.getValue()) { Ext.Msg.alert('Peringatan', 'Tanggal PO wajib diisi.'); return; }
+        if (ppnMode() !== 'NONE' && !(ppnRate() > 0 && ppnRate() <= 100)) {          // [PPN]
+            Ext.Msg.alert('Peringatan', 'Tarif PPN harus lebih dari 0 dan maksimal 100%.');
+            return;
+        }
+        if (needBudRate() && !(parseFloat(fBudRate.getValue()) > 0)) {
+            Ext.Msg.alert('Peringatan', 'Kurs ' + budgetInfo.code + ' (mata uang anggaran) wajib diisi.');
+            return;
+        }
+
+        var arr = [], err = '';
+        itemDs.each(function (r) {
+            var b = r.get('budget_item_id'), q = parseFloat(r.get('qty')) || 0, n = 'Baris ' + (itemDs.indexOf(r) + 1);
+            if (!b && q <= 0) return;                               // baris kosong diabaikan
+            if (!b || q <= 0) { err = err || (n + ': material dan qty (> 0) wajib diisi.'); return; }
+            if (r.get('flag') === 'OVER QTY') { err = err || (n + ': qty melebihi sisa kuota RAB.'); return; }
+            if (r.get('flag') === 'OVER NILAI') { err = err || (n + ': nilai melebihi sisa anggaran RAB baris ini.'); return; }
+            arr.push({ budget_item_id: b, qty: q, unit_price: parseFloat(r.get('unit_price')) || 0 });
+        });
+        if (err) { Ext.Msg.alert('Peringatan', err); return; }
+        if (!arr.length) { Ext.Msg.alert('Peringatan', 'Isi minimal satu material.'); return; }
+
+        // Total proyek (anggaran RAB & budget proyek)
+        var totalBud = 0;
+        itemDs.each(function (r) { totalBud += parseFloat(r.get('amount_budget')) || 0; });
+        var after = budgetInfo.totalCommitted + totalBud;
+        if (after > budgetInfo.totalLimit + VEPS) {
+            Ext.Msg.alert('Peringatan', 'Total PO proyek setara ' + fmtAmt(after) + ' ' + budgetInfo.code + ' melebihi total RAB (' + fmtAmt(budgetInfo.totalLimit) + ' ' + budgetInfo.code + ').');
+            return;
+        }
+        if (budgetInfo.ceiling !== null && after > budgetInfo.ceiling + VEPS) {
+            Ext.Msg.alert('Peringatan', 'Total PO proyek setara ' + fmtAmt(after) + ' ' + budgetInfo.code + ' melebihi budget proyek (' + fmtAmt(budgetInfo.ceiling) + ' ' + budgetInfo.code + ').');
+            return;
+        }
+
+        ajax({
+            task: 'save_po',
+            id: editingId,
+            project_id: fProject.getValue(),
+            supplier_id: fSupplier.getValue() || 0,
+            currency_id: fCurrency.getValue() || 0,
+            exch_rate: poRate(),
+            budget_exch_rate: needBudRate() ? (parseFloat(fBudRate.getValue()) || 0) : 0,
+            po_date: fDate.getValue().format('Y-m-d'),
+            notes: fNotes.getValue(),
+            ppn_mode: ppnMode(),                                    // [PPN]
+            ppn_rate: ppnRate(),                                    // [PPN]
+            items: Ext.util.JSON.encode(arr)
+        }, function (res) {
+            if (res.success) {
+                Ext.Msg.alert('Sukses', res.message || 'PO berhasil disimpan.');
+                mainDs.load();
+                document.getElementById('editorWdw').style.display = 'none';
+                if (res.data && res.data.id) {
+                    dataRecord = { id: res.data.id, status: 'Draft' };
+                    updateMainButtons();
+                    loadDetailPanel(res.data.id);
+                }
+            } else {
+                Ext.Msg.alert('Gagal', res.message || 'Terjadi kesalahan sistem.');
+                loadRab(fProject.getValue(), recalcAll);     // kuota & komitmen anggaran mungkin berubah -> muat ulang
+            }
+        });
+    };
+
+    // DELETE = hapus PO Draft
+    document.getElementById('deleteData').onclick = function () {
+        if (!dataRecord || dataRecord.status !== 'Draft') {
+            Ext.Msg.alert('Peringatan', 'Pilih PO berstatus Draft terlebih dahulu. PO lain dapat dibatalkan dari panel detail.');
+            return;
+        }
+        if (getFormAccess() < ACCESS_EDIT) {
+            Ext.Msg.alert('Akses Ditolak', 'Anda tidak memiliki hak akses untuk menghapus PO.');
+            return;
+        }
+        Ext.Msg.confirm('Hapus PO', 'Hapus PO <b>' + enc(dataRecord.po_number) + '</b>? Tindakan ini tidak dapat dibatalkan.', function (btn) {
+            if (btn !== 'yes') return;
+            ajax({ task: 'delete_po', id: dataRecord.id }, function (res) {
+                Ext.Msg.alert(res.success ? 'Sukses' : 'Gagal', res.message || '');
+                if (res.success) {
+                    dataRecord = null;
+                    dtlDiv.style.display = 'none';
+                    mainDs.load();
+                    updateMainButtons();
+                }
+            });
+        });
+    };
+
+    document.getElementById('popOK').onclick = function () {
+        document.getElementById('popWdw').style.display = 'none';
+        if (document.getElementById('popCancel')) {
+            document.getElementById('popCancel').style.display = 'none';
+        }
+    };
+
+    document.getElementById('editorWdw').style.display = 'none';
+
+    // ------------------------------------------------------------
+    // 5. Draft dari Purchase Planning (sessionStorage) -> langsung buka editor PO baru
+    // ------------------------------------------------------------
+    function checkDraftFromPlanning() {
+        var raw = null;
+        try { raw = sessionStorage.getItem('po_draft_from_planning'); } catch (e) {}
+        if (!raw) return;
+        try { sessionStorage.removeItem('po_draft_from_planning'); } catch (e) {}     // sekali pakai
+        var draft = null;
+        try { draft = Ext.util.JSON.decode(raw); } catch (e) { return; }
+        if (!draft || !draft.project_id || !draft.items || !draft.items.length) return;
+        if (getFormAccess() < ACCESS_ADD) {
+            Ext.Msg.alert('Akses Ditolak', 'Anda tidak memiliki hak akses untuk membuat PO.');
+            return;
+        }
+        openNewPo(draft);
+    }
+
+    // Combo harus sudah terisi sebelum draft dipasang
+    var pendingStores = 3;
+    function storeReady() { if (--pendingStores === 0) checkDraftFromPlanning(); }
+    projectDs.load({ callback: storeReady });
+    supplierDs.load({ callback: storeReady });
+    currencyDs.load({ callback: storeReady });
+});

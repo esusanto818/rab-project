@@ -16,7 +16,7 @@ include __DIR__ . "/../includes/many-template-icn.php";
       
       <title id="page-title">User Role & Access Matrix</title>
       <link rel="stylesheet" type="text/css" href="../ext-3.4.1/resources/css/ext-all.css" />
-        <link rel="stylesheet" type="text/css" href="../css/app-theme.css" />
+        <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
 </head>
     <body>
       <script type="text/javascript" src="/rab-project/dev/js-ext/ux/CheckColumn.js"></script>

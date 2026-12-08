@@ -368,7 +368,7 @@ Ext.onReady(function () {
         Ext.Ajax.request({
             url: CRD,
             method: 'POST',
-            params: { task: 'read_detail', payment_id: paymentId },
+            params: { task: 'read_payment_detail', payment_id: paymentId },
             success: function (response) {
                 var res;
                 try {

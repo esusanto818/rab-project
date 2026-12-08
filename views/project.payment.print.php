@@ -14,7 +14,7 @@ $paymentId = intval($_GET['id'] ?? 0);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Tanda Terima Pembayaran Proyek</title>
     
-    <link rel="stylesheet" type="text/css" href="../css/app-theme.css" />
+    <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
 </head>
 <body>
     <div class="toolbar">

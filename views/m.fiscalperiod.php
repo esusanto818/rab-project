@@ -16,7 +16,7 @@
     <head>
         
         <title id="page-title">Fiscal Period</title>
-    <link rel="stylesheet" type="text/css" href="../css/app-theme.css" />
+    <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
 </head>
     <body>
     </body>

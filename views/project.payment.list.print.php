@@ -9,7 +9,7 @@ include "../php-func/user.valid.php";
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daftar Pembayaran - RAB-Monitor</title>
 
-    <link rel="stylesheet" type="text/css" href="../css/app-theme.css" />
+    <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
 </head>
 <body>
 <div class="toolbar">

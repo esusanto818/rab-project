@@ -88,7 +88,7 @@ $h = $header;
 <meta charset="UTF-8">
 <title>Bukti Pembayaran Supplier - <?= esc($h['payment_no']) ?></title>
 
-    <link rel="stylesheet" type="text/css" href="../css/app-theme.css" />
+    <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
 </head>
 <body>
 

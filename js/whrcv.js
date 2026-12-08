@@ -147,7 +147,7 @@ Ext.onReady(function () {
         renderTo: 'divMainGrid',
         height: mainHeight,
         // [GRID-WRAP 2026-11-17] forceFit:true -> false agar Supplier/Gudang/Item wrap, bukan terpotong "...".
-        viewConfig: { forceFit: false, scrollOffset: 0 },
+        viewConfig: { forceFit: true, scrollOffset: 0 },
         columns: [
             { header: 'No. WH Rcv', dataIndex: 'ref_no', width: 120, renderer: CellWrap },
             { header: 'No. GRN', dataIndex: 'grn_ref_no', width: 120, renderer: CellWrap },

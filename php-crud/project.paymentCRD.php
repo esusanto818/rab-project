@@ -631,7 +631,19 @@ try {
             $total  = round((float)($_POST['total_amount'] ?? 0), 2);
             $ref    = trim((string)($_POST['reference_no'] ?? '')) ?: null;
             $notes  = trim((string)($_POST['notes'] ?? '')) ?: null;
-            $items  = json_decode($_POST['items'] ?? '[]', true);
+            $items  = json_decode((string)($_POST['items'] ?? '[]'), true);
+            // [MASS-001/002 PATCH] Validasi struktur ketat: items harus array of array dengan
+            // kunci invoice_id (int) & amount_paid (numerik); tipe lain ditolak sebelum dipakai.
+            if (!is_array($items)) {
+                sendJsonResponse(false, [], 'Format data alokasi (items) tidak valid.');
+            }
+            foreach ($items as $n => $it) {
+                if (!is_array($it)
+                    || !isset($it['invoice_id']) || !is_numeric($it['invoice_id'])
+                    || !isset($it['amount_paid']) || !is_numeric($it['amount_paid'])) {
+                    sendJsonResponse(false, [], 'Baris ' . ((int)$n + 1) . ': struktur alokasi tidak valid (invoice_id & amount_paid wajib numerik).');
+                }
+            }
             $curIn  = (int)($_POST['currency_id'] ?? 0) ?: null;
             $rateIn = (float)($_POST['exch_rate'] ?? 1);
             $depIn  = round((float)($_POST['deposit_apply'] ?? 0), 2);      // [DEPOSIT] deposit client yang dipakai (IDR)
@@ -684,6 +696,8 @@ try {
                         $stInv->execute([':id' => $invId]);
                         $inv = $stInv->fetch(PDO::FETCH_ASSOC);
                         if (!$inv) throw new PpBusinessError("{$no}: termin tidak ditemukan.");
+                        // [MASS-002 PATCH] Kepemilikan invoice diverifikasi via JOIN projects (parameterized):
+                        // hanya termin milik client_id pada pembayaran ini yang boleh dialokasikan (anti-IDOR).
                         if ((int)$inv['client_id'] !== $clientId) throw new PpBusinessError("{$no}: termin {$inv['inv_no']} ({$inv['project_name']}) bukan milik client ini.");
                         if ((string)$inv['release_status'] !== 'released') {                                  // [RELEASE-LAYER] hanya tagihan resmi yang boleh dibayar
                             throw new PpBusinessError("{$no}: termin {$inv['inv_no']} ({$inv['project_name']}) belum diterbitkan (status draft)." .
@@ -951,8 +965,8 @@ try {
     }
 } catch (PDOException $e) {
     error_log('[project.paymentCRD] ' . $e->getMessage());
-    sendJsonResponse(false, [], 'Database Error: ' . $e->getMessage());
+    sendJsonResponse(false, [], 'Terjadi kesalahan pada database. Detail sudah dicatat di log server.');
 } catch (Throwable $e) {
     error_log('[project.paymentCRD] ' . $e->getMessage());
-    sendJsonResponse(false, [], 'System Error: ' . $e->getMessage());
+    sendJsonResponse(false, [], 'Terjadi kesalahan sistem. Detail sudah dicatat di log server.');
 }

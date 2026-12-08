@@ -1,18 +1,36 @@
 ---
-description: Menambal daftar gap/temuan yang sudah disetujui developer secara bertahap (maksimal 3 finding per batch) dengan verifikasi penuh.
+description: Patch hanya finding ID yang secara eksplisit disetujui pengguna, maksimal 3 per batch.
+argument-hint: "[finding-id ...]"
 ---
 
-Tambal temuan/gap berdasarkan daftar pada: **$ARGUMENTS** (default: file temuan terbaru di `docs/`).
+## CSS-FIRST PROJECT PHASE GATE (MANDATORY)
 
-Gunakan agent `fullstack-patcher` bersama skill `token-budget-guard`, `extjs-341-patterns`, dan `rbac-endpoint-guard`.
+Fase proyek saat ini adalah CSS-FIRST. Sampai pengguna secara
+eksplisit menyatakan bahwa seluruh pekerjaan CSS telah selesai:
 
-ATURAN EKSEKUSI BERTAHAP:
-1. Kelompokkan temuan berdasarkan prioritas (`CRITICAL` -> `HIGH` -> `MEDIUM`).
-2. Kerjakan maksimal **3 Finding ID per batch** agar tidak melebihi batas konteks model.
-3. Sebelum edit file `> 300` baris, buat salinan `.bak-YYYYMMDDHHMM`.
-4. Setelah setiap batch:
-   - Jalankan `php -l` / `node --check`.
-   - Verifikasi kontrak API (`rg`) dan pendaftaran `$endpointAliases` di `user.valid.php`.
-   - Uji skenario pada `proyekGMN_test`.
-   - Update status Finding ID menjadi `VERIFIED` di file laporan `docs/` dan catat di `AUDIT_CHANGELOG.md`.
-5. Jika masih ada batch berikutnya dan konteks sudah panjang, sarankan `/compact` lalu lanjutkan batch selanjutnya.
+- Audit dan patch hanya boleh membahas CSS, theme, layout, grid,
+  button, responsive, dan regresi visual.
+- DILARANG memulai audit atau patch business logic, PHP, JavaScript
+  fungsional, CRUD, endpoint, SQL, database, RBAC, security,
+  accounting, atau integrasi backend.
+- Command/agent yang tugasnya berada di luar fase CSS harus berhenti
+  pada pemeriksaan ini, menjelaskan bahwa tugas ditunda, dan tidak
+  menjalankan audit tersebut.
+- Jika masalah CSS tampak membutuhkan perubahan non-CSS, catat bukti
+  dan minta izin eksplisit. Jangan mengubah file non-CSS.
+- Jangan menganggap approval patch sebagai pernyataan bahwa fase CSS
+  telah selesai.
+- Pernyataan selesai harus datang secara eksplisit dari pengguna.
+- DEV-only, backup, scope approval, dan verifikasi tetap wajib.
+- Baca CLAUDE.md dan checkpoint CSS sebelum pekerjaan; jangan
+  mengulang audit yang sudah memiliki bukti memadai.
+
+
+Terapkan patch hanya untuk finding ID berikut: `$ARGUMENTS`.
+
+1. Jangan gunakan default file temuan terbaru. Jika tidak ada ID eksplisit, berhenti dan minta pengguna menyebut ID.
+2. Verifikasi setiap ID masih OPEN dan approval pengguna mencakup file serta perilaku yang akan diubah. Status OPEN bukan approval.
+3. Jalankan DEV preflight dan baca dependency serta bukti finding.
+4. Patch maksimal 3 finding per batch, satu file per siklus, backup setiap file dengan `scripts/backup_file.sh`, verifikasi dengan `scripts/verify_patch_diff.sh`, lalu regression test.
+5. Jangan mengeksekusi DDL/DML/migrasi, commit, push, deploy, atau menulis ke LIVE.
+6. Jangan tandai VERIFIED tanpa test penutup yang berhasil. Jika test gagal, hentikan batch.

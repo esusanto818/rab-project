@@ -12,7 +12,7 @@ include "../includes/many-template-icn.php";
 <head>
 <meta charset="UTF-8">
 <link rel="stylesheet" type="text/css" href="../ext-3.4.1/resources/css/ext-all.css" />
-        <link rel="stylesheet" type="text/css" href="../css/app-theme.css" />
+        <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
 <script type="text/javascript">
 window.UserCurrId = <?php echo intval($_SESSION["user_id"] ?? 0); ?>;
 </script>

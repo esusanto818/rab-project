@@ -253,7 +253,11 @@ try {
          * STEP 1: SAVE INVOICE (Create/Update)
          * ------------------------------------------------------------------ */
         case 'save_invoice':
+            // SQLI-002 fix: validasi $id sebagai integer positif sebelum dipakai di query.
             $id = (int)($_POST['id'] ?? 0);
+            if ($id < 0) {
+                throw new ScInvError('ID invoice tidak valid.');
+            }
             $contractId = (int)($_POST['contract_id'] ?? 0);
             $progressId = (int)($_POST['progress_id'] ?? 0) ?: null;
             $invoiceDate = (string)($_POST['invoice_date'] ?? '');
@@ -304,10 +308,15 @@ try {
                         ':ddate' => $dueDate, ':amt' => $totalAmount, ':ref' => $referenceNo,
                         ':notes' => $notes, ':id' => $id]);
                     
-                    $invNo = $db->query("SELECT invoice_no FROM subcon_invoices WHERE id = {$id}")->fetchColumn();
+                    // SQLI-002 fix: parameterized query (sebelumnya interpolasi langsung $id).
+                    $stmtNo = $db->prepare("SELECT invoice_no FROM subcon_invoices WHERE id = :id");
+                    $stmtNo->execute([':id' => $id]);
+                    $invNo = $stmtNo->fetchColumn();
                 } else {
-                    if (!function_exists('CreateRefNo')) throw new Exception('CreateRefNo() tidak tersedia.');
-                    $invNo = CreateRefNo('subcon_invoices', 'invoice_no', 'INV-SC');
+                    // [GAP-GEN-01] nomor invoice via CreateRefNoDb (advisory xact lock + pola seri valid)
+                    // di dalam transaksi yang sudah dibuka -> tidak bisa nomor ganda saat insert bersamaan.
+                    if (!function_exists('CreateRefNoDb')) throw new Exception('CreateRefNoDb() tidak tersedia.');
+                    $invNo = CreateRefNoDb($db, 'subcon_invoices', 'invoice_no', 'INV-SC');
                     
                     $stmt = $db->prepare("INSERT INTO subcon_invoices (invoice_no, contract_id, progress_id, invoice_date, due_date,
                         total_amount, paid_amount, status, reference_no, notes, created_by)
@@ -508,8 +517,9 @@ try {
                     throw new ScInvError('Jumlah pembayaran melebihi sisa hutang invoice (sisa: ' . number_format($remaining, 2) . ').');
                 }
                 
-                if (!function_exists('CreateRefNo')) throw new Exception('CreateRefNo() tidak tersedia.');
-                $payNo = CreateRefNo('subcon_invoice_payments', 'payment_no', 'PAY-SC');
+                // [GAP-GEN-01] nomor pembayaran via CreateRefNoDb (advisory xact lock) dalam transaksi aktif.
+                if (!function_exists('CreateRefNoDb')) throw new Exception('CreateRefNoDb() tidak tersedia.');
+                $payNo = CreateRefNoDb($db, 'subcon_invoice_payments', 'payment_no', 'PAY-SC');
                 
                 $stmt = $db->prepare("INSERT INTO subcon_invoice_payments (payment_no, invoice_id, contract_id, payment_date,
                     account_id, payment_method, amount, reference_no, notes, status, created_by)

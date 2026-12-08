@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <title>Customer Payment Entry</title>
-  <link rel="stylesheet" href="../../css/ui.components.css">
+  <link rel="stylesheet" href="../../css/components.css">
   <script src="../../js/app.core.js"></script>
 </head>
 <body>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/css/ext-all.css">
+<link rel="stylesheet" href="/css/app-theme.css">
+<style>
+  /* simulasi struktur DOM ExtJS 3.4.1 grid */
+  .x-grid3 { width: 700px; border: 1px solid #334155; }
+  .x-grid3-viewport { }
+  .x-grid3-scroller { }
+  .x-grid3-body { }
+  table.x-grid3-row-table { width: 100%; border-collapse: collapse; }
+  .x-grid3-row { }
+  td.x-grid3-col { border: 1px solid #334155; padding: 6px; }
+  .x-grid3-cell { }
+  .x-grid3-cell-inner { padding: 4px; }
+</style>
+</head>
+<body>
+<div class="x-grid3" id="grid1">
+  <div class="x-grid3-viewport">
+    <div class="x-grid3-scroller">
+      <div class="x-grid3-body" id="body1">
+        <div class="x-grid3-row" id="r1"><table class="x-grid3-row-table"><tr><td class="x-grid3-col x-grid3-cell"><div class="x-grid3-cell-inner">Baris 1 (normal)</div></td><td class="x-grid3-col x-grid3-cell"><div class="x-grid3-cell-inner">100</div></td></tr></table></div>
+        <div class="x-grid3-row x-grid3-row-alt" id="r2"><table class="x-grid3-row-table"><tr><td class="x-grid3-col x-grid3-cell"><div class="x-grid3-cell-inner">Baris 2 (zebra)</div></td><td class="x-grid3-col x-grid3-cell"><div class="x-grid3-cell-inner">200</div></td></tr></table></div>
+        <div class="x-grid3-row" id="r3"><table class="x-grid3-row-table"><tr><td class="x-grid3-col x-grid3-cell"><div class="x-grid3-cell-inner">Baris 3 (target hover)</div></td><td class="x-grid3-col x-grid3-cell"><div class="x-grid3-cell-inner">300</div></td></tr></table></div>
+        <div class="x-grid3-row x-grid3-row-selected" id="r4"><table class="x-grid3-row-table"><tr><td class="x-grid3-col x-grid3-cell"><div class="x-grid3-cell-inner">Baris 4 (selected)</div></td><td class="x-grid3-col x-grid3-cell"><div class="x-grid3-cell-inner">400</div></td></tr></table></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/js-func/theme.global.js"></script>
+</body>
+</html>

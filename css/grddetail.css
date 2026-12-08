@@ -75,29 +75,34 @@ body .x-grid3-row-alt .x-grid3-cell-inner {
     background-color: #ffffff10 !important;   /* Dark-blue zebra stripe */
 }
 
-/* 4. Hover Condition (Tanpa Box Border, Murni Accent Dark Blue) */
+/* 4. Hover Condition — warna diseragamkan ke SSOT app-theme.css (var --grid-hover-*):
+   hijau gelap transparan nuansa badge "Diterima Penuh" (#18352c / rgba(52,211,153,.14)).
+   Selector di sini sengaja TANPA !important pada background-color agar blok SSOT
+   (yang dimuat belakangan dan memakai !important) selalu menang. */
 body .x-grid3-row-over,
 body .x-grid3-row-over td,
 body .x-grid3-row-over .x-grid3-cell,
 body .x-grid3-row-over .x-grid3-cell-inner {
-    background-color: #082138 ;
+    background-color: var(--grid-hover-bg, #18352C);
     background-image: none !important;
-    color: #38bdf8 !important;
+    color: var(--grid-hover-text, #6EE7B7) !important;
     border-top: none !important;
     border-bottom: 1px solid #07192b !important;
     border-left: none !important;
     border-right: none !important;
     outline: none !important;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-/* 5. Selection Condition (Gaya Kurs Pajak - Soft Dark Blue Active) */
+/* 5. Selection Condition — nuansa badge "BELUM BAYAR" (#3b1d26 / rgba(248,113,113,.18)),
+   teks #FCA5A5, indikator inset kiri #F87171 (SSOT di app-theme.css yang menentukan warna akhir). */
 body .x-grid3-row-selected,
 body .x-grid3-row-selected td,
 body .x-grid3-row-selected .x-grid3-cell,
 body .x-grid3-row-selected .x-grid3-cell-inner {
-    background-color: #0a2d4a ;   /* Dark Blue Selection */
+    background-color: var(--grid-selected-bg, #3B1D26);
     background-image: none !important;
-    color: #ffffff !important;
+    color: var(--grid-selected-text, #FCA5A5) !important;
     border-top: none !important;
     border-bottom: 1px solid #0d3b61 !important;
     border-left: none !important;
@@ -109,8 +114,16 @@ body .x-grid3-row-selected *,
 body .x-grid3-row-selected .x-grid3-cell-inner,
 body .x-grid3-row-selected .x-grid3-cell-inner span,
 body .x-grid3-row-selected .x-grid3-cell-inner a {
-    color: #ffffff !important;
+    color: var(--grid-selected-text, #FCA5A5) !important;
     font-weight: 600 !important;
+}
+
+/* Hover + selected bersamaan: versi selected sedikit lebih terang */
+body .x-grid3-row-over.x-grid3-row-selected,
+body .x-grid3-row-over.x-grid3-row-selected td,
+body .x-grid3-row-over.x-grid3-row-selected .x-grid3-cell,
+body .x-grid3-row-over.x-grid3-row-selected .x-grid3-cell-inner {
+    background-color: var(--grid-hover-selected-bg, rgba(248, 113, 113, 0.25));
 }
 
 /* 6. Panel Detail / Rincian (Gradient Blue) */
@@ -216,9 +229,9 @@ html[data-theme="light"] body .x-grid3-row-alt .x-grid3-cell-inner {
 html[data-theme="light"] body .x-grid3-row-selected,
 html[data-theme="light"] body .x-grid3-row-selected td,
 html[data-theme="light"] body .x-grid3-row-selected .x-grid3-cell-inner {
-  background: #DBEAFE !important;
-  background-color: #DBEAFE !important;
-  color: #1E3A8A !important;
+  background: var(--grid-selected-bg, #F6DCDC) !important;
+  background-color: var(--grid-selected-bg, #F6DCDC) !important;
+  color: var(--grid-selected-text, #7F1D1D) !important;
 }
 
 
@@ -348,46 +361,48 @@ html body .x-grid3-row-selected .x-grid3-cell-inner {
   border-bottom: none !important;
 }
 
-/* Warna Hover yang jelas & kontras pada Light Theme dan Dark Theme */
+/* Warna Hover yang jelas & kontras pada Light Theme dan Dark Theme.
+   Semua warna kini dari variabel SSOT (--grid-hover-*) agar seragam dengan
+   grid lain: dark = #18352C + teks #6EE7B7; light = hijau terang + teks #14532D. */
 html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected),
 html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) td,
 html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell,
 html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
-  background-color: #BAE6FD !important;
-  color: #0369A1 !important;
+  background-color: var(--grid-hover-bg, #D9EFE3) !important;
+  color: var(--grid-hover-text, #14532D) !important;
 }
 
 html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected),
 html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) td,
 html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell,
 html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
-  background-color: #16324A !important;
-  color: #38BDF8 !important;
+  background-color: var(--grid-hover-bg, #18352C) !important;
+  color: var(--grid-hover-text, #6EE7B7) !important;
 }
 
 /* Pastikan warna latar hover & selected penuh 100% tinggi baris (tidak naik-turun mengikuti tinggi teks cell-inner) */
 html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected),
 html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) table.x-grid3-row-table,
 html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) td.x-grid3-col {
-  background-color: #BAE6FD !important;
+  background-color: var(--grid-hover-bg, #D9EFE3) !important;
   vertical-align: middle !important;
 }
 html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell,
 html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
   background-color: transparent !important;
-  color: #0369A1 !important;
+  color: var(--grid-hover-text, #14532D) !important;
 }
 
 html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected),
 html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) table.x-grid3-row-table,
 html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) td.x-grid3-col {
-  background-color: #16324A !important;
+  background-color: var(--grid-hover-bg, #18352C) !important;
   vertical-align: middle !important;
 }
 html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell,
 html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
   background-color: transparent !important;
-  color: #38BDF8 !important;
+  color: var(--grid-hover-text, #6EE7B7) !important;
 }
 
 /* Pastikan warna hover muncul penuh di seluruh <td> dan posisi teks tidak bergeser (tetap top) */
@@ -395,22 +410,22 @@ html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected),
 html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) table.x-grid3-row-table,
 html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) td,
 html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell {
-  background-color: #BAE6FD !important;
+  background-color: var(--grid-hover-bg, #D9EFE3) !important;
   vertical-align: top !important;
 }
 html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
   background-color: transparent !important;
-  color: #0369A1 !important;
+  color: var(--grid-hover-text, #14532D) !important;
 }
 
 html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected),
 html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) table.x-grid3-row-table,
 html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) td,
 html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell {
-  background-color: #16324A !important;
+  background-color: var(--grid-hover-bg, #18352C) !important;
   vertical-align: top !important;
 }
 html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
   background-color: transparent !important;
-  color: #38BDF8 !important;
+  color: var(--grid-hover-text, #6EE7B7) !important;
 }

@@ -12,7 +12,7 @@ Jangan membaca file `tests/run_e2e_*.php` lama hanya untuk menyalin boilerplate.
    - Web Server Uji: `$base = getenv('RAB_BASE_URL') ?: 'http://127.0.0.1:8098';` lalu endpoint `$base . '/php-crud/<endpoint>.php'` via cURL dengan cookie jar sementara (`/tmp/e2e_cookie.txt`).
    - PASTIKAN `RAB_BASE_URL` menunjuk instance yang sama dengan yang dibuka user di browser (folder dan port yang sama). Tes lulus di instance lain tidak membuktikan apa pun.
 2. **Isolasi & Cleanup Wajib:**
-   - Gunakan awalan unik untuk data uji (misalnya `E2E-<KODE>-`) dan bungkus eksekusi dengan `try { ... } finally { ... }` untuk menghapus seluruh data uji (`DELETE`) serta mengembalikan flag master (`active = true`, `is_closed = false`) meskipun ada assertion yang gagal.
+   - Gunakan awalan/UUID unik untuk data uji dan catat primary key yang benar-benar dibuat oleh test. Utamakan transaksi dan `ROLLBACK`. Jika rollback tidak mungkin, cleanup hanya boleh menghapus primary key yang tercatat dibuat oleh test tersebut setelah ownership diverifikasi; jangan menjalankan DELETE berdasarkan prefix saja dan jangan mengubah flag master/shared fixture. Bila ownership ambigu, hentikan cleanup dan laporkan record yang perlu ditinjau manual.
    - Selalu sinkronkan sequence jika menyisipkan ID eksplisit: `SELECT setval(pg_get_serial_sequence('<table>', 'id'), COALESCE((SELECT MAX(id) FROM <table>), 1));`.
 3. **Format Output:**
    - Cetak `[PASS] TC-XXX ...` atau `[FAIL] TC-XXX ...` per kasus, lalu akhiri dengan ringkasan `Hasil Keseluruhan: PASS=X FAIL=Y` dan keluar dengan kode `exit($fail > 0 ? 1 : 0);`.

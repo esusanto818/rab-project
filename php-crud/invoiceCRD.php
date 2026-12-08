@@ -251,6 +251,10 @@ switch ($task) {
             exit;
         }
         $id = intval($_POST['id'] ?? 0);
+        if ($id <= 0) {
+            echo json_encode(['success' => false, 'message' => 'ID invoice tidak valid.']);
+            exit;
+        }
 
         $stmtChk = $db->prepare("SELECT status FROM proyekoices WHERE id = :id");
         $stmtChk->execute(['id' => $id]);
@@ -260,8 +264,11 @@ switch ($task) {
             exit;
         }
 
-        $db->query("DELETE FROM proyekoice_items WHERE proyekoice_id = {$id}");
-        $db->query("DELETE FROM proyekoices WHERE id = {$id}");
+        // SQLI-001 fix: parameterized DELETE, $id sudah divalidasi sebagai integer positif di atas.
+        $stmtDelItems = $db->prepare("DELETE FROM proyekoice_items WHERE proyekoice_id = :id");
+        $stmtDelItems->execute(['id' => $id]);
+        $stmtDelHdr = $db->prepare("DELETE FROM proyekoices WHERE id = :id");
+        $stmtDelHdr->execute(['id' => $id]);
         echo json_encode(['success' => true, 'message' => 'Invoice berhasil dihapus.']);
         break;
 
@@ -336,8 +343,11 @@ function saveInvoice($db, $id, $post) {
         if ($newId) insertItems($db, $newId, $validItems);
         echo json_encode(['success' => true, 'message' => "Invoice {$proyekoiceNo} berhasil disimpan."]);
     } else {
-        $db->update('proyekoices', $headerData, "id = {$id}");
-        $db->query("DELETE FROM proyekoice_items WHERE proyekoice_id = {$id}");
+        $stmtUpdHdr = $db->prepare("UPDATE proyekoices SET so_id = :so_id, customer_id = :customer_id, proyekoice_date = CAST(:pdate AS date), due_date = CAST(:ddate AS date), total_amount = :total WHERE id = :id");
+        $stmtUpdHdr->execute(['so_id' => $soId, 'customer_id' => $customerId, 'pdate' => $proyekDate, 'ddate' => $dueDate, 'total' => $totalAmount, 'id' => $id]);
+        // SQLI-001 fix: parameterized DELETE (sebelumnya interpolasi langsung).
+        $stmtDel = $db->prepare("DELETE FROM proyekoice_items WHERE proyekoice_id = :id");
+        $stmtDel->execute(['id' => $id]);
         insertItems($db, $id, $validItems);
         echo json_encode(['success' => true, 'message' => 'Invoice berhasil diperbarui.']);
     }

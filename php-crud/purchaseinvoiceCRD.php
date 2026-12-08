@@ -625,5 +625,8 @@ PiPostJournal($db, (int)$r['id'], $r['inv_no'], (string)$r['supplier_invoice_no'
     if (function_exists('pg_query')) {
         @pg_query("ROLLBACK");
     }
-    echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    // [ERROR-002 PATCH] Detail exception (bisa memuat pesan asli Postgres / struktur tabel)
+    // hanya dicatat ke log server; klien menerima pesan generik agar tidak membocorkan detail internal.
+    error_log('[purchaseinvoiceCRD] ' . $e->getMessage());
+    echo json_encode(['success' => false, 'message' => 'Terjadi kesalahan saat memproses purchase invoice. Detail sudah dicatat di log server.']);
 }

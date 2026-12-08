@@ -1,7 +1,12 @@
 <?php
 // [CLEAN] Versi bersih function.all.php: satu salinan tiap fungsi, fragmen SQL yatim dihapus,
 //         RecalcGrnStatus() & SetPgAppUser() diperbaiki. Tidak ada closing tag di akhir file.
+// [DEBUG-01 PATCH] Error tetap dicatat penuh ke log server, tetapi tidak pernah
+// ditampilkan ke output HTTP (mencegah kebocoran detail teknis/DB ke klien).
 error_reporting(E_ALL & ~E_NOTICE);
+ini_set('display_errors', '0');
+ini_set('display_startup_errors', '0');
+ini_set('log_errors', '1');
 if (!isset($_SESSION)) { session_start(); }
 
 // Database credentials wajib disediakan melalui environment server, bukan source repository.
@@ -921,8 +926,13 @@ function mpCallChatGPT($prompt, $timeout = 30) {
 }
 
 function CreateRefNoDb($db, $table, $column, $prefix) {
+    // [GAP-GEN-01] tambah tabel invoice & pembayaran: subcon_invoices, subcon_invoice_payments,
+    // project_invoices. Kolom & prefix divalidasi tetap (allowlist) supaya tidak bisa dipakai
+    // sebagai vektor injeksi nama tabel/kolom.
     $allowed = ['wh_receiving_hdr'=>'ref_no', 'supplier_payments'=>'payment_no',
-                'purchase_orders'=>'po_number', 'grn_hdr'=>'ref_no', 'purchase_invoice_hdr'=>'inv_no'];
+                'purchase_orders'=>'po_number', 'grn_hdr'=>'ref_no', 'purchase_invoice_hdr'=>'inv_no',
+                'subcon_invoices'=>'invoice_no', 'subcon_invoice_payments'=>'payment_no',
+                'project_invoices'=>'inv_no'];
     if (!isset($allowed[$table]) || $allowed[$table] !== $column) throw new Exception('CreateRefNoDb: tabel/kolom tidak diizinkan.');
     $prefix = preg_replace('/[^A-Z0-9]/', '', strtoupper((string)$prefix));
     if ($prefix === '') throw new Exception('CreateRefNoDb: prefix tidak valid.');

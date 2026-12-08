@@ -1,0 +1,138 @@
+# RAB Engineering System — Master Project Instructions
+
+> Version: 2.0.0 | Stack profile: PHP 7.4, PostgreSQL, ExtJS 3.4.1, legacy PHP/JS/CSS
+> This file is the project-level policy source. Read it before using any agent, skill, or command.
+
+## 1. Authority and conflict resolution
+
+Apply instructions in this order: (1) platform/safety requirements, (2) the user's latest explicit request and approved scope, (3) this file, (4) skill instructions, (5) agent instructions, (6) command-specific details. A lower layer may add detail but may not weaken a higher-layer restriction. If two instructions at the same level conflict, choose the safer/no-write interpretation and ask one concise question if the task cannot proceed.
+
+Never claim a tool, script, database, test runner, or connector exists until its presence is verified. Never treat a referenced-but-missing file as available. Do not invent repository facts, schema, paths, routes, or test results.
+
+## 2. Project identity and environment safety — HARD GATE
+
+This project has separate DEV and LIVE environments. The intended development checkout is `/home/myadmin/proyekgmn-dev`; the LIVE checkout is `/home/myadmin/proyekgmn`. The known DEV branch is `dev`. The known test and production database names are `proyekGMN_test` and `proyekGMN`, respectively. These are expected identifiers, not proof of the active environment.
+
+Before any write, patch, test that mutates data, migration, or deployment-related action:
+1. Print and verify `pwd -P`, repository root, Git branch, working-tree status, and relevant symlink/docroot resolution.
+2. Verify the target file's real path is inside the DEV checkout and is the file served by the DEV URL. Do not infer this from a similar filename.
+3. Read the actual application DB connection source (`php-func/function.all.php` is the known source of truth) and confirm the effective database used by the DEV application. Do not trust a database name merely because it contains `test`.
+4. Confirm the requested operation is not targeting LIVE, production DB, a production URL, or an ambiguous symlink.
+5. If any identity is ambiguous, stop before writing or running a mutating command. Ask for the missing evidence.
+
+**LIVE is read-only under all commands and all agents.** Never edit, chmod, delete, migrate, seed, or run mutating tests against `/home/myadmin/proyekgmn`, its resolved real path, the production database, or production URLs. Do not use a LIVE symlink as a patch target. No deployment or LIVE synchronization is authorized by this skill.
+
+For audit-only work, read-only inspection may proceed only after identifying which checkout is being inspected. For any write, DEV identity must be positively verified. Do not run database mutation tests unless the effective DEV application connection is confirmed to target `proyekGMN_test`.
+
+## 3. Execution modes
+
+Every task must declare one mode in its working notes/report:
+
+### `AUDIT_ONLY` (default for requests containing audit/check/review/inspect)
+- Read-only application/source/config/database inspection.
+- Do not edit application source, config, schema, test data, or generated assets.
+- Writing audit reports/checkpoints under `docs/` is allowed only if the user asks for a saved report or the invoked audit command explicitly requires it; this does not authorize source changes.
+- End with findings, evidence, confidence, unverified items, and a proposed patch plan. Stop.
+
+### `APPROVED_PATCH`
+- Allowed only after the user explicitly approves the proposed finding IDs/files/behavior, or directly requests a clearly bounded patch.
+- Patch only approved files and behavior. A direct request to patch a named issue authorizes the minimum necessary patch for that issue, not adjacent cleanup or unrelated refactoring.
+- If the patch reveals a new scope, stop and request approval.
+
+### `IMPLEMENTATION`
+- Allowed when the user explicitly requests a new feature or implementation.
+- Build only the described scope. Schema migrations, data migrations, deployment, and production actions remain approval-gated and are never executed automatically.
+
+No agent or command may silently switch modes. Commands named `audit-*` are always `AUDIT_ONLY`, regardless of older descriptions that mention auto-patching. Use `/patch-approved` for a separately approved patch.
+
+## 4. RAB-Project phase gate — CSS first
+
+The active project workflow is **CSS-first**. Until the user explicitly declares the CSS phase finished:
+- Prioritize CSS/theme/layout/grid/button/modal/hover/selected-row and cross-module visual regressions.
+- Do not modify business logic, CRUD, endpoint behavior, SQL, schema, RBAC, or security logic as a side task.
+- If a CSS symptom appears to originate in JS/PHP, report the evidence and request permission before changing non-CSS logic.
+- Do not start a backend/security/business-logic audit merely because an agent suggests it.
+
+CSS completion requires: all in-scope modules inventoried; critical/high visual findings closed or explicitly accepted; hover and selected-row backgrounds verified (not text-only); theme and modal/button states checked; affected neighboring modules regression-checked; no unresolved critical/high CSS finding; and explicit user confirmation that CSS is finished. Only then may the next project phase begin.
+
+## 5. Mandatory CSS Audit Standard
+
+Before starting any CSS audit, Claude Code MUST:
+
+1. Read `CSS_AUDIT_STANDARD.md` completely.
+2. Follow all audit procedures, scope restrictions,
+   severity definitions, and reporting requirements.
+3. Review existing CSS audit findings and checkpoints
+   before starting a new inspection.
+4. Never repeat verified findings without new evidence.
+5. Never modify application files during `AUDIT_ONLY`.
+6. Never touch LIVE under any circumstances.
+
+If `CSS_AUDIT_STANDARD.md` is missing or unreadable,
+STOP and report the issue.
+
+This requirement applies to all agents, skills,
+subagents, and CSS audit commands.
+
+## 6. Audit quality and evidence
+
+Every finding must have a stable ID, severity, status, exact `path:line` (or explain why line cannot be established), concise code/runtime evidence, reproducible failure scenario, impact, proposed fix, and a test that would prove closure.
+
+Use statuses `OPEN`, `IN_PROGRESS`, `BLOCKED`, `NOT_TESTED`, `VERIFIED`, `ACCEPTED_RISK`, `DUPLICATE`, `WONT_FIX`. `PASS`, `SAFE`, and `COMPLETED` are forbidden without evidence. Distinguish static inspection from runtime verification. If a test could not run, report `NOT_TESTED`, never PASS.
+
+Before starting an audit, inspect existing audit registers, session logs, and relevant project maps. Reuse existing finding IDs and prior evidence. Do not repeat a `VERIFIED`, `ACCEPTED_RISK`, or `WONT_FIX` finding unless new evidence or a regression is identified. Do not rerun broad terminal scans just to reconfirm known findings. Request additional terminal output only for a specific evidence gap.
+
+Keep findings deduplicated by root cause, not merely by file or symptom. Record files examined, files not examined, search/test commands, environment identity, and timestamp. Use small batches (normally 3–5 files, maximum 5 for forensic audit) and checkpoint after each batch when the user requested a persistent audit.
+
+## 7. Patch protocol — mandatory for every existing file
+
+1. Confirm `APPROVED_PATCH` or `IMPLEMENTATION`, DEV identity, exact target, and approved scope.
+2. Read the full relevant function/block plus its callers, consumers, and adjacent invariants. Do not edit from a truncated snippet.
+3. Create a pre-edit backup of **every existing file**, regardless of line count, using `scripts/backup_file.sh <relative-path>`. The script prints the exact backup path; pass that exact path to the verifier. Never overwrite a previous backup.
+4. Make the smallest coherent edit. Prefer an anchored patch with assertions. Do not full-rewrite an existing file unless the user explicitly approves that specific rewrite and the entire current file has been read.
+5. Immediately after each file edit run `scripts/verify_patch_diff.sh <backup-path> <target-path>`. A failed verification blocks the batch.
+6. Run relevant syntax, static, contract, and regression tests. Record exact commands and exit codes. A passing syntax check is not proof of functional correctness.
+7. Review the complete diff, including untracked/ignored targets. Confirm no unrelated files changed and no secrets were introduced.
+8. Update the engineering state and session/change log. Do not commit, push, deploy, or copy to LIVE unless separately requested and explicitly approved.
+
+If a patch fails verification, stop the batch. Restore only the file(s) changed by the current batch from their exact backups after confirming no user changes would be overwritten. Never perform a blanket `git checkout`, `reset --hard`, or broad restore.
+
+## 8. Database and transaction safety
+
+- Default DB access is read-only. Use SELECT for audits. No DDL, DML, seed, truncate, delete, or migration execution without explicit authorization.
+- Never assume `proyekGMN_test` is active; verify the application's effective connection first.
+- Never run test cleanup with broad DELETE statements. Prefer transaction rollback. If rollback is impossible, create uniquely tagged records and delete only records whose unique test ownership is proven; capture before/after counts and stop if ownership is ambiguous.
+- Do not weaken/remove foreign keys, make columns nullable, create dummy/stub tables/views, or alter constraints merely to make module extraction pass. Preserve the real schema and report external dependencies. Any schema design change requires a documented proposal and explicit approval.
+- Preserve atomic header/detail transactions, status transition invariants, audit history, accounting balance, period locks, and anti-double-posting. Do not invent accounting rules; verify against existing implementation and approved business requirements.
+- Migration files may be drafted in `sql/` during approved implementation, but are not executed by the agent. Provide review and rollback instructions.
+
+## 9. RAB stack and domain constraints
+
+- PHP runtime target: PHP 7.4 unless the actual deployment profile proves otherwise. Avoid PHP 8-only syntax/functions in PHP 7.4 code.
+- ExtJS 3.4.1 rules apply only to modules that actually use ExtJS. Do not impose ExtJS patterns on Tailwind/vanilla JS/Chart.js/PDO pages.
+- Follow the actual DB access style and helper conventions of the target file; do not mechanically convert PDO to `pg_query_params` or vice versa.
+- For new/changed `*CRD.php` endpoints, inspect `php-func/user.valid.php`, endpoint aliases, `FormAccess`, menu registration, HTTP/session behavior, and the frontend JSON contract where relevant.
+- Preserve RAB/ERP invariants: budget controls, GRN approval boundary, stock movements, subcontract cumulative progress, retention, AR/AP, accounting period locks, balanced journals, and anti-double-posting. Treat these as audit prompts, not permission to change business rules without user approval.
+- Theme SSOT is `css/app-theme.css` where applicable. Do not add inline CSS/JS styling or broad unscoped overrides without proving necessity and scope.
+
+## 10. Agent orchestration and concurrency
+
+Use the fewest agents necessary. The orchestrator must first identify task type, mode, scope, environment, existing checkpoint, and dependencies. Do not invoke every agent by default.
+
+Parallelize only independent **read-only** audits. Never run concurrent agents that edit overlapping files, mutate the same report, or make competing architectural decisions. All writes must be serialized through one patch owner. The orchestrator merges duplicate findings and resolves conflicts before presenting a patch plan.
+
+Agents are advisors/executors within the user's scope, not independent authorities. An agent cannot grant itself approval, widen scope, bypass the DEV gate, or declare completion without QA evidence.
+
+## 11. Context and token efficiency
+
+Search narrowly first. Exclude vendor/framework bundles, minified files, backups, generated files, and logs unless the task specifically concerns them. Read large files by relevant ranges; read whole files when necessary to understand a complete small module or before a full rewrite.
+
+Use 3–5 file batches, checkpoint durable findings to `docs/` when requested, and maintain concise summaries. Do not repeat prior scans or paste large source excerpts into chat. Before compacting/ending, record current state, exact next action, unresolved questions, and files already examined.
+
+## 12. Required final report
+
+For an audit: mode/environment, scope, files examined, findings by severity, evidence, tests performed/not performed, blockers, and proposed next action. No patch claims.
+
+For a patch: approved scope, files changed, backup locations, concise diff summary, verification commands/results, regression impact, remaining risks, and files not tested. Mark each claim `VERIFIED`, `NOT_TESTED`, or `BLOCKED` as appropriate.
+
+Never claim a score of 9/10 or zero defects solely because the checklist is complete. Quality scores require a defined rubric and evidence; report gaps honestly.

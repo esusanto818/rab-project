@@ -1,0 +1,109 @@
+--- a/css/app-theme.css
++++ b/css/app-theme.css
+@@ -1674,8 +1674,9 @@
+ .red-form-button:hover {background-color: #E5393A !important; opacity: .8 !important;}
+ 
+ /*.green-form-button {background-color: #02ccba !important;}*/
+-.green-form-button {background-color: #666666 !important;}
+-.green-form-button:hover {background-color: #02ccba !important; opacity: .8 !important;}
++.green-form-button:not(#addSaveEdit) {background-color: #666666 !important;}
++.green-form-button:hover:not(#addSaveEdit) {background-color: #02ccba !important; opacity: .8 !important;}
++#addForm #addSaveEdit.green-form-button {background-color: #1D6788;}
+ 
+ .orange-form-button {background-color: #ff7235 !important;}
+ .orange-form-button:hover {background-color: #ff7235 !important; opacity: .8 !important;}
+@@ -6850,83 +6851,6 @@
+     border-color: #94a3b8 !important;
+ }
+ 
+-/* ==========================================================================
+-   [OVERRIDE MAXIMUM SPECIFICITY] MODAL HEADER SAVE / DISCARD / CLOSE X
+-   ========================================================================== */
+-#editorForm #editorFormHeader,
+-#addForm #addFormHeader {
+-    display: flex !important;
+-    align-items: center !important;
+-    justify-content: space-between !important;
+-    padding: 0 38px 0 16px !important;
+-    height: 64px !important;
+-    position: relative !important;
+-}
+-#editorForm #editorFormHeaderText,
+-#addForm #addFormHeaderText {
+-    float: none !important;
+-    flex: 1 1 auto !important;
+-    width: auto !important;
+-    padding: 0 !important;
+-    text-align: center !important;
+-}
+-#editorForm #editorFormHeaderMenu,
+-#addForm #addFormHeaderMenu {
+-    float: none !important;
+-    flex: 0 0 auto !important;
+-    width: auto !important;
+-    padding: 0 !important;
+-    display: flex !important;
+-    align-items: center !important;
+-}
+-#editorForm #menuForm,
+-#addForm #menuForm {
+-    display: flex !important;
+-    flex-direction: row-reverse !important;
+-    align-items: center !important;
+-    gap: 10px !important;
+-    width: auto !important;
+-    overflow: visible !important;
+-}
+-#editorForm #menuForm a,
+-#addForm #menuForm a,
+-#editorForm a#saveEdit,
+-#editorForm a#discardEdit,
+-#addForm a#saveAdd,
+-#addForm a#discardAdd {
+-    float: none !important;
+-    width: auto !important;
+-    min-width: 92px !important;
+-    height: 32px !important;
+-    padding: 0 16px !important;
+-    margin: 0 !important;
+-    display: inline-flex !important;
+-    align-items: center !important;
+-    justify-content: center !important;
+-    font-size: 12px !important;
+-    font-weight: 700 !important;
+-    line-height: 1 !important;
+-    box-sizing: border-box !important;
+-}
+-#editorForm .form-close-x,
+-#addForm .form-close-x,
+-.form-close-x {
+-    position: absolute !important;
+-    top: 8px !important;
+-    right: 8px !important;
+-    float: none !important;
+-    margin: 0 !important;
+-    width: 24px !important;
+-    height: 24px !important;
+-    background: rgba(148, 163, 184, 0.2) !important;
+-    color: #cbd5e1 !important;
+-    border: 1px solid rgba(148, 163, 184, 0.4) !important;
+-    border-radius: 4px !important;
+-    display: inline-flex !important;
+-    align-items: center !important;
+-    justify-content: center !important;
+-}
+-
+ /* [OVERRIDE MAXIMUM SPECIFICITY] MODAL HEADER SAVE / DISCARD / CLOSE X */
+ #editorForm #editorFormHeader,
+ #addForm #addFormHeader {
+@@ -6968,8 +6892,8 @@
+ #addForm #menuForm a,
+ #editorForm a#saveEdit,
+ #editorForm a#discardEdit,
+-#addForm a#saveAdd,
+-#addForm a#discardAdd {
++#addForm #menuForm button#addSaveEdit,
++#addForm #menuForm button#addDiscardEdit {
+     float: none !important;
+     width: auto !important;
+     min-width: 92px !important;

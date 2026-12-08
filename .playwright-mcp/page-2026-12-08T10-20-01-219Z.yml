@@ -1,0 +1,22 @@
+- generic [ref=f1e2]:
+  - generic [ref=f1e3]:
+    - generic [ref=f1e4]: R
+    - generic [ref=f1e5]: RAB-PROJECT
+    - generic [ref=f1e6]: "Smart ERP for Contractors: Zero-Manual Accounting, AI-Driven Insights"
+  - generic [ref=f1e7]:
+    - generic [ref=f1e8]:
+      - generic [ref=f1e9]: ✕
+      - generic [ref=f1e10]: Username atau Password salah!
+    - generic [ref=f1e11]:
+      - generic [ref=f1e12]:
+        - generic [ref=f1e13]: Username
+        - textbox "Masukkan username" [active] [ref=f1e15]: admin
+      - generic [ref=f1e16]:
+        - generic [ref=f1e17]: Password
+        - generic [ref=f1e18]:
+          - textbox "Masukkan password" [ref=f1e19]
+          - button "Tampilkan password" [ref=f1e20] [cursor=pointer]
+      - button "Masuk ke Sistem" [ref=f1e24] [cursor=pointer]
+    - link "Kembali ke Halaman Produk" [ref=f1e26] [cursor=pointer]:
+      - /url: index.php
+  - generic [ref=f1e29]: © 2026 RAB-PROJECT. All rights reserved.

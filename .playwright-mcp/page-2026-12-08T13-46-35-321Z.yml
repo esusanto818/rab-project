@@ -1,0 +1,41 @@
+- generic [ref=f5e2]:
+  - generic [ref=f5e3]:
+    - generic [ref=f5e4]:
+      - generic [ref=f5e6]:
+        - link "Links all_inclusive" [ref=f5e7] [cursor=pointer]:
+          - /url: javascript:void(0);
+          - generic [ref=f5e8]: Links
+          - generic [ref=f5e9]: all_inclusive
+        - link "Printing print" [ref=f5e10] [cursor=pointer]:
+          - /url: javascript:void(0);
+          - generic [ref=f5e11]: Printing
+          - generic [ref=f5e12]: print
+        - link "Delete delete_forever":
+          - /url: javascript:void(0);
+          - generic: Delete
+          - generic: delete_forever
+        - link "Edit mode_edit":
+          - /url: javascript:void(0);
+          - generic: Edit
+          - generic: mode_edit
+        - link "Add note_add" [ref=f5e13] [cursor=pointer]:
+          - /url: javascript:void(0);
+          - generic [ref=f5e14]: Add
+          - generic [ref=f5e15]: note_add
+      - textbox "Search..." [ref=f5e17]
+      - generic [ref=f5e18]:
+        - text: Master
+        - emphasis [ref=f5e19]: Material
+    - generic [ref=f5e25]:
+      - table [ref=f5e29]:
+        - rowgroup [ref=f5e30]:
+          - row [ref=f5e31]:
+            - cell "Kode Material" [ref=f5e32]
+            - cell "Nama Material" [ref=f5e34]
+            - cell "Satuan" [ref=f5e36]
+            - cell "Estimasi Harga" [ref=f5e38]
+            - cell "Status" [ref=f5e40]
+      - link [ref=f5e44] [cursor=pointer]:
+        - /url: "#"
+    - text: Select Picture ✓
+  - text: backspace

@@ -110,8 +110,11 @@ Ext.onReady(function () {
         var sc = document.getElementById('planDtlScroll');
         if (!sc) return;
         var top = sc.getBoundingClientRect().top;
-        var footer = 80;                                   // ruang tombol + padding panel
-        sc.style.maxHeight = Math.max(160, window.innerHeight - top - footer) + 'px';
+        var footer = 70;
+        var avail = Math.max(150, window.innerHeight - top - footer);
+        sc.style.maxHeight = avail + 'px';
+        sc.style.overflowY = 'auto';
+        sc.style.overflowX = 'auto';
     }
     window.addEventListener('resize', fitPlanDtl);
 
@@ -186,9 +189,11 @@ Ext.onReady(function () {
         var html = '<h3 class="detail-title">Sisa Perlu Dibeli: ' +
                    Ext.util.Format.htmlEncode(projectName || '') + '</h3>' +
                    '<hr class="detail-hr" />' + dupNotice + stockNotice + csNotice +
-                   '<div id="planDtlScroll">' +
+
+                   
+                   '<div id="planDtlScroll" style="overflow-y:auto; overflow-x:auto; width:100%; border:1px solid var(--border-soft, #d1d5db);">' +
                    '<table id="planTable" class="detail-table" width="100%" cellSpacing="0" cellPadding="0">' +
-                   '<thead>' +
+                   '<thead style="position:sticky; top:0; z-index:2;">' +
                    '<tr class="header-row">' +
                    '<th width="30" align="center"></th>' +
                    '<th align="left">Material</th>' +
@@ -221,7 +226,7 @@ Ext.onReady(function () {
                     ? '<span style="font-weight:bold" title="Material titipan klien: tidak dibeli via PO (qty_to_buy = 0, Rp 0)">&#9679; Titipan Klien</span>'
                     : '<span >Perusahaan</span>';
 
-                var chkHtml = (isDone || noNeed || isClient) ? '' : '<input type="checkbox" class="planChk" data-rab-id="' + r.rab_material_id + '" />';
+                var chkHtml = (isDone || noNeed || isClient) ? '' : '<input type="checkbox" class="planChk" data-rab-id="' + r.rab_material_id + '" style="appearance:auto; -webkit-appearance:checkbox; width:15px; height:15px; cursor:pointer; display:inline-block;" />';
 
                 html += '<tr class="data-row" data-rab-id="' + r.rab_material_id + '">' +
                         '<td align="center">' + chkHtml + '</td>' +
@@ -249,8 +254,12 @@ Ext.onReady(function () {
                 '</div>';
 
         planDtlDiv.innerHTML = html;
-        planDtlDiv.style.display = 'block';
-        fitPlanDtl();
+        /* planDtlDiv.style.display = 'block'; */
+
+        planDtlDiv.style.display = 'flex';
+        planDtlDiv.style.flexDirection = 'column';
+
+        setTimeout(fitPlanDtl, 0);
 
         // Wire checkbox listeners
         var checkboxes = planDtlDiv.querySelectorAll('.planChk');

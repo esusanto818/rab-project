@@ -242,7 +242,7 @@ switch ($task) {
         $method     = trim($_POST['payment_method'] ?? 'BANK_TRANSFER');
         $refNo      = trim($_POST['reference_no'] ?? '');
         $notes      = trim($_POST['notes'] ?? '');
-        $items      = json_decode($_POST['arrItems'] ?? '[]', true);
+        $items      = json_decode((string)($_POST['arrItems'] ?? '[]'), true);
 
         if ($supplierId <= 0 || empty($payDate) || ($totalPaid <= 0 && $depositApplied <= 0)) {
             echo json_encode(['success' => false, 'message' => 'Lengkapi data pembayaran. Total dibayar atau saldo deposit yang dipakai harus > 0.']);
@@ -357,7 +357,10 @@ switch ($task) {
             if ($db->inTransaction()) {
                 try { $db->rollBack(); } catch (Exception $ex) {}
             }
-            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+            // [ERROR-001 PATCH] Detail exception (bisa memuat pesan asli Postgres) hanya ke log server;
+            // klien menerima pesan generik agar tidak membocorkan struktur internal/DB.
+            error_log('[supplier.paymentCRD][create] ' . $e->getMessage());
+            echo json_encode(['success' => false, 'message' => 'Terjadi kesalahan saat menyimpan pembayaran. Detail sudah dicatat di log server.']);
             exit;
         }
         break;
@@ -379,7 +382,7 @@ switch ($task) {
         $method      = trim($_POST['payment_method'] ?? 'BANK_TRANSFER');
         $refNo       = trim($_POST['reference_no'] ?? '');
         $notes       = trim($_POST['notes'] ?? '');
-        $items       = json_decode($_POST['arrItems'] ?? '[]', true);
+        $items       = json_decode((string)($_POST['arrItems'] ?? '[]'), true);
 
         $rawTotal  = str_replace(',', '', $_POST['total_amount'] ?? '0');
         $totalPaid = round(floatval($rawTotal), 2);
@@ -495,7 +498,9 @@ switch ($task) {
             if ($db->inTransaction()) {
                 try { $db->rollBack(); } catch (Exception $ex) {}
             }
-            echo json_encode(['success' => false, 'message' => 'ERROR UPDATE: ' . $e->getMessage()]);
+            // [ERROR-001 PATCH] Detail exception hanya ke log server; klien menerima pesan generik.
+            error_log('[supplier.paymentCRD][update] ' . $e->getMessage());
+            echo json_encode(['success' => false, 'message' => 'Terjadi kesalahan saat memperbarui pembayaran. Detail sudah dicatat di log server.']);
             exit;
         }
         break;
@@ -560,7 +565,9 @@ switch ($task) {
             if ($db->inTransaction()) {
                 try { $db->rollBack(); } catch (Exception $ex) {}
             }
-            echo json_encode(['success' => false, 'message' => 'ERROR DELETE: ' . $e->getMessage()]);
+            // [ERROR-001 PATCH] Detail exception hanya ke log server; klien menerima pesan generik.
+            error_log('[supplier.paymentCRD][delete] ' . $e->getMessage());
+            echo json_encode(['success' => false, 'message' => 'Terjadi kesalahan saat menghapus pembayaran. Detail sudah dicatat di log server.']);
             exit;
         }
         break;
@@ -695,10 +702,19 @@ function SpLockSupplier($db, $supplierId) {
 /** Baris items dari browser -> [invoice_id => nominal]. Baris kosong dilewati; invoice dobel ditolak. */
 function SpNormalizeItems($items) {
     $alloc = [];
-    if (!is_array($items)) { return $alloc; }
-    foreach ($items as $it) {
-        $invId = intval($it['invoice_id'] ?? 0);
-        $amt   = round(floatval($it['amount_paid'] ?? 0), 2);
+    // [MASS-001/002 PATCH] Validasi struktur ketat: elemen harus array dengan kunci
+    // invoice_id & amount_paid numerik; tipe/skema lain ditolak sebelum dipakai.
+    if (!is_array($items)) {
+        throw new Exception('Format data alokasi invoice (arrItems) tidak valid.');
+    }
+    foreach ($items as $n => $it) {
+        if (!is_array($it)
+            || !isset($it['invoice_id']) || !is_numeric($it['invoice_id'])
+            || !isset($it['amount_paid']) || !is_numeric($it['amount_paid'])) {
+            throw new Exception('Baris ' . ((int)$n + 1) . ': struktur alokasi tidak valid (invoice_id & amount_paid wajib numerik).');
+        }
+        $invId = intval($it['invoice_id']);
+        $amt   = round(floatval($it['amount_paid']), 2);
         if ($invId <= 0 || $amt <= 0) { continue; }
         if (isset($alloc[$invId])) {
             throw new Exception('Invoice yang sama tidak boleh muncul dua kali dalam satu pembayaran.');
@@ -708,14 +724,20 @@ function SpNormalizeItems($items) {
     return $alloc;
 }
 
-/** Kunci baris invoice (urut id). */
-function SpLockInvoices($db, array $ids) {
+/** Kunci baris invoice (urut id). Bila $supplierId > 0, hanya invoice milik supplier tsb yang dikunci (anti-IDOR). */
+function SpLockInvoices($db, array $ids, $supplierId = 0) {
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
     if (empty($ids)) { return; }
     sort($ids);
     $params = [];
     $in = SpInList($ids, 'l', $params);
-    $st = $db->prepare("SELECT id FROM purchase_invoice_hdr WHERE id IN ($in) ORDER BY id FOR UPDATE");
+    $sql = "SELECT id FROM purchase_invoice_hdr WHERE id IN ($in)";
+    if (intval($supplierId) > 0) {
+        $sql .= " AND supplier_id = :lsid";
+        $params['lsid'] = intval($supplierId);
+    }
+    $sql .= " ORDER BY id FOR UPDATE";
+    $st = $db->prepare($sql);
     $st->execute($params);
 }
 
@@ -726,17 +748,21 @@ function SpLockInvoices($db, array $ids) {
  */
 function SpValidateAllocations($db, $supplierId, array $alloc) {
     if (empty($alloc)) { return; }
+    $supplierId = intval($supplierId);
     $ids = array_keys($alloc);
-    SpLockInvoices($db, $ids);
+    // Kunci HANYA invoice milik supplier yang dipilih agar user tidak bisa
+    // mengunci/mengalokasikan invoice milik supplier lain (anti-IDOR).
+    SpLockInvoices($db, $ids, $supplierId);
 
     $params = [];
     $in = SpInList($ids, 'v', $params);
+    $params['vsid'] = $supplierId;
     $st = $db->prepare("
         SELECT inv.id, inv.inv_no, inv.supplier_id,
                COALESCE(inv.total_amount, 0) AS total_amount,
                COALESCE((SELECT SUM(i.amount_paid) FROM supplier_payment_items i WHERE i.invoice_id = inv.id), 0) AS paid_now
         FROM purchase_invoice_hdr inv
-        WHERE inv.id IN ($in)
+        WHERE inv.id IN ($in) AND inv.supplier_id = :vsid
     ");
     $st->execute($params);
     $map = [];
@@ -744,7 +770,7 @@ function SpValidateAllocations($db, $supplierId, array $alloc) {
 
     foreach ($alloc as $invId => $amt) {
         if (!isset($map[$invId])) {
-            throw new Exception("Invoice (id {$invId}) tidak ditemukan.");
+            throw new Exception("Invoice (id {$invId}) tidak ditemukan untuk supplier yang dipilih.");
         }
         $r = $map[$invId];
         if (intval($r['supplier_id']) !== intval($supplierId)) {

@@ -85,11 +85,14 @@ td.x-grid3-hd {
   font-weight: 600;
 }
 
-/* Grid cells and alternating rows */
+/* Grid cells and alternating rows.
+   Warna state baris (normal/zebra/hover/selected) dikelola penuh oleh
+   css/app-theme.css blok "GRID ROW STATE SYSTEM — SSOT" yang dimuat
+   belakangan; di sini hanya border & teks dasar agar tidak menimpa
+   background-color state dari SSOT. */
 .x-grid3-row,
 .x-grid3-row td,
 .x-grid3-row .x-grid3-cell-inner {
-  background-color: var(--app-surface);
   color: var(--app-text);
   border-color: var(--app-border);
 }
@@ -97,27 +100,58 @@ td.x-grid3-hd {
 .x-grid3-row-alt,
 .x-grid3-row-alt td,
 .x-grid3-row-alt .x-grid3-cell-inner {
-  background-color: var(--app-elevated);
+  color: var(--app-text);
 }
 
 .x-grid3-row-over,
+.x-grid3-row-over table.x-grid3-row-table,
 .x-grid3-row-over td,
+.x-grid3-row-over .x-grid3-cell,
 .x-grid3-row-over .x-grid3-cell-inner {
-  background-color: var(--app-deeper) !important;
-  color: var(--app-text) !important;
+  /* Ikut SSOT app-theme.css: var(--grid-hover-*). Fallback var(--app-elevated) lama dipertahankan. */
+  background-color: var(--grid-hover-bg, var(--app-elevated)) !important;
+  background-image: none !important;
+  color: var(--grid-hover-text, var(--app-text)) !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 /* Selected rows must style every cell, not only the row wrapper. */
 .x-grid3-row-selected,
+.x-grid3-row-selected table.x-grid3-row-table,
 .x-grid3-row-selected td,
 .x-grid3-row-selected .x-grid3-cell,
-.x-grid3-row-selected .x-grid3-cell-inner {
-  background-color: var(--app-selected) !important;
+.x-grid3-row-selected .x-grid3-cell-inner,
+.x-grid3-row-over.x-grid3-row-selected,
+.x-grid3-row-over.x-grid3-row-selected td,
+.x-grid3-row-over.x-grid3-row-selected .x-grid3-cell,
+.x-grid3-row-over.x-grid3-row-selected .x-grid3-cell-inner {
+  /* Ikut SSOT app-theme.css: var(--grid-selected-*). Hover+selected memakai versi lebih terang. */
+  background-color: var(--grid-selected-bg, var(--app-selected)) !important;
   background-image: none !important;
-  color: var(--app-selected-text) !important;
+  color: var(--grid-selected-text, var(--app-selected-text)) !important;
   border-top-color: transparent !important;
   border-bottom-color: transparent !important;
   text-decoration: none !important;
+}
+
+.x-grid3-row-over.x-grid3-row-selected,
+.x-grid3-row-over.x-grid3-row-selected table.x-grid3-row-table,
+.x-grid3-row-over.x-grid3-row-selected td,
+.x-grid3-row-over.x-grid3-row-selected .x-grid3-cell,
+.x-grid3-row-over.x-grid3-row-selected .x-grid3-cell-inner {
+  background-color: var(--grid-hover-selected-bg, var(--grid-selected-bg, var(--app-selected))) !important;
+  color: var(--grid-selected-text, var(--app-selected-text)) !important;
+}
+
+.x-grid3-row-over:not(.x-grid3-row-selected) td:first-child,
+.x-grid3-row-selected td:first-child,
+.x-grid3-row-over.x-grid3-row-selected td:first-child {
+  border-left: 3px solid var(--grid-hover-border, var(--grid-selected-border, #34D399)) !important;
+}
+.x-grid3-row-selected td:first-child,
+.x-grid3-row-over.x-grid3-row-selected td:first-child {
+  box-shadow: inset 3px 0 0 var(--grid-selected-border, #F87171) !important;
+  border-left-color: var(--grid-selected-border, #F87171) !important;
 }
 
 /* ExtJS grids are fixed-layout by default; allow wrapping without changing widths. */

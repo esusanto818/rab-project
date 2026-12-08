@@ -1,12 +1,36 @@
-/* DASHBOARD SCROLL PRIORITY */
-html, body.dashboard-scope { overflow-y: auto !important; overflow-x: hidden !important; height: auto !important; min-height: 100vh !important; }
+/* ============================================================================
+   RAB-MONITOR — APPLICATION THEME
+   Reconstructed from kode_proyek_bersih(3).txt
 
+   Scope:
+   - Legacy application layout and typography
+   - ExtJS 3.4.1 grids, forms, windows, and controls
+   - Application themes and theme switcher
+   - Dashboard, navigation, and shared components
+   - Module-specific styles
+   - Unified buttons and modal header controls
+
+   Maintenance notes:
+   - Rule order is intentionally preserved to retain the existing cascade.
+   - Confirmed truncated JavaScript fragments and extraction debris were removed.
+   - No PHP, JavaScript, or application behavior was changed.
+   ============================================================================ */
+
+/* DASHBOARD SCROLL PRIORITY */
+html.dashboard-scope,
+body.dashboard-scope {
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    height: auto !important;
+    min-height: 100vh !important;
+    max-height: none !important;
+}
 
 
 /* ==========================================================
    CORE LEGACY LAYOUT & TOOLBAR RESTORATION
    ========================================================== */
-@import url('https://googleapis.com');
+
 
 /* --- Layout Base from css/mainCSS.css --- */
 html, body {margin: 0; height: 100%;}
@@ -234,7 +258,7 @@ input[type="checkbox"] {
 	left: 4px;
 	top: 4px;
 }
-.X-form-radio-group .x-form-field {margin: 0 5;}
+.X-form-radio-group .x-form-field {margin: 0 5px;}
 .X-form-radio-group .x-form-check-wrap {line-height: normal; height: auto;}
 
 .x-grid3-check-col {
@@ -248,7 +272,7 @@ input[type="checkbox"] {
   background-size: 18px 18px !important;
 }
 .x-grid3-check-col, .x-grid3-check-col-on {padding-top: 4px;}
-.x-grid3-body .x-grid3-check-col-td .x-grid3-cell-inner {padding: 8px 0 !important;}
+.x-grid3-body .x-grid3-check-col-td .x-grid3-cell-inner {padding: var(--grid-cell-h-px, 12px) 6px; text-align: center;}
 
 /*end of disable all button image*/
 .x-grid3-hd-row td, .x-grid3-header-offset, .x-grid3-header {
@@ -258,10 +282,10 @@ input[type="checkbox"] {
 	padding: 0 0 0 0 !important;
 }
 .x-grid3-header { background-image: none; }
-.x-grid3-hd-inner {padding: 12px 10px !important; border: none !important;}
+.x-grid3-hd-inner {padding: var(--grid-cell-px, 12px); border: none !important;}
 .x-grid3-scroller, .x-grid3-row {border: none !important;}
 .x-grid3-row td {font-family: sans-serif;}
-.x-grid3-cell-inner {padding: 12px 10px !important; border: none !important;}
+.x-grid3-cell-inner {padding: var(--grid-cell-h-px, 12px) var(--grid-cell-px, 12px); border: none !important;}
 .x-grid3-hd.x-grid3-cell {border-bottom: none;}
 .x-panel-body, .x-grid3 {background-color: rgba(0, 0, 0, .0);}
 .x-grid3-header-offset {background-color: rgba(0, 0, 0, .0) !important;}
@@ -284,7 +308,7 @@ td.x-grid3-hd-over .x-grid3-hd-inner, td.sort-desc .x-grid3-hd-inner, td.sort-as
     background-color: transparent;
     background-image: none;
 }
-.x-grid3-row td {color: #FFF; font-size: .7rem; }
+.x-grid3-row td {color: #FFF; font-size: var(--grid-font-size, 13.5px); }
 .x-grid3-row-alt {background-color: rgba(0, 0, 0, .1); }
 .x-grid3-cell-selected {
     background-color: rgba(112,194,178,.3)!important;
@@ -292,12 +316,12 @@ td.x-grid3-hd-over .x-grid3-hd-inner, td.sort-desc .x-grid3-hd-inner, td.sort-as
 }
 .x-grid3-col.x-grid3-cell {border: none !important}
 .x-grid3-col.x-grid3-cell {border: 1px solid transparent;}
+/* [SSOT] Warna latar .x-grid3-row-over & .x-grid3-row-selected diatur secara terpusat
+   oleh blok "GRID ROW STATE SYSTEM — SSOT" di akhir file ini (var --grid-hover-bg /
+   --grid-selected-bg per tema). Rule lama hard-coded dihilangkan agar tidak menimpa. */
 .x-grid3-row-over {background-image: none;}
-.x-grid3-row-over .x-grid3-cell {background-color: rgba(85, 92, 105, .7) !important; color: #fff !important;}
 .x-grid3-row-over .x-grid3-cell {border: none !important;}
 .x-grid3-row-over .x-grid3-cell {border: 1px solid transparent;}
-.x-grid3-row-selected {background-color: rgba(0, 0, 0, .5) !important;}
-.x-grid3-row-selected .x-grid3-cell {background-color: rgba(153, 112, 33, 0.2) !important; color: #fff !important;}
 .x-grid3-row-selected .x-grid3-cell {border: none !important;}
 .x-grid3-row-selected .x-grid3-cell {border: 1px solid transparent;}
 .x-panel-bbar .x-toolbar, .x-panel-tbar .x-toolbar {background-color: rgba(0, 0, 0, .2);}
@@ -380,7 +404,7 @@ td.x-grid3-hd-over .x-grid3-hd-inner, td.sort-desc .x-grid3-hd-inner, td.sort-as
 .x-grid3-hd-row-user-2092ee .x-grid3-scroller, .x-grid3-hd-row-user-2092ee .x-grid3-row {background-color: #fff; border: none !important; color: #073455 !important;}
 .x-grid3-hd-row-user-2092ee .x-grid3-row-alt {background-color:#e8f4fd; color: #073455 !important;}
 
-.x-grid3-hd-row-user-2092ee .x-grid3-row-over .x-grid3-cell {background-color: #0b558b !important; color: #fff !important; border-left: 1px solid #0a4a79 !important; border-right: 1px solid #0b558b !important; border-bottom: 1px solid #0b558b !important;}
+.x-grid3-hd-row-user-2092ee .x-grid3-row-over .x-grid3-cell {background-color: var(--grid-hover-bg, #0b558b) !important; color: var(--grid-hover-text, #fff) !important; border-left: 1px solid #0a4a79 !important; border-right: 1px solid #0b558b !important; border-bottom: 1px solid #0b558b !important;}
 /****************/
 .x-grid3-hd-row-user-FA9939 .x-grid3-hd-row td, .x-grid3-hd-row-user-FA9939 .x-grid3-header-offset, .x-grid3-hd-row-user-FA9939 .x-grid3-header, .x-grid3-hd-row-user-FA9939 .x-grid3-header-inner {font-size: 13px !important; background-color: #7d2328 !important; color: #FFF;}
 .x-grid3-hd-row-user-FA9939 .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-FA9939 .x-panel-tbar .x-toolbar {background-color: #7d2328;}
@@ -388,7 +412,7 @@ td.x-grid3-hd-over .x-grid3-hd-inner, td.sort-desc .x-grid3-hd-inner, td.sort-as
 .x-grid3-hd-row-user-FA9939 .x-tbar-page-number {background-color: #7d2328 !important;}
 .x-grid3-hd-row-user-FA9939 .x-grid3-scroller, .x-grid3-hd-row-user-FA9939 .x-grid3-row {background-color: #fef9f3; border: none;}
 .x-grid3-hd-row-user-FA9939 .x-grid3-row-alt {background-color: rgba(129, 149, 162, .1);}
-.x-grid3-hd-row-user-FA9939 .x-grid3-row-selected .x-grid3-cell {color: #000 !important;}
+.x-grid3-hd-row-user-FA9939 .x-grid3-row-selected .x-grid3-cell {color: var(--grid-selected-text, #000) !important;}
 /****************/
 .x-grid3-hd-row-user-48B66A .x-grid3-hd-row td, .x-grid3-hd-row-user-48B66A .x-grid3-header-offset, .x-grid3-hd-row-user-48B66A .x-grid3-header, .x-grid3-hd-row-user-48B66A .x-grid3-header-inner {font-size: 13px !important; background-color: #1b3e42 !important; color: #fff;}
 .x-grid3-hd-row-user-48B66A .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-48B66A .x-panel-tbar .x-toolbar {background-color: #1b3e42;}
@@ -437,11 +461,9 @@ td.x-grid3-hd-over .x-grid3-hd-inner, td.sort-desc .x-grid3-hd-inner, td.sort-as
 .x-grid3-hd-row-user-dTeal .x-grid3-row-alt {background-color:#192025; }
 .x-grid3-hd-row-user-dTeal .x-grid3-col.x-grid3-cell {border-left: 1px solid #212a30; border-right: 1px solid #192025; border-bottom: 1px solid #212a30;}
 .x-grid3-hd-row-user-dTeal .x-grid3-row td {color: #FFF;}
-.x-grid3-hd-row-user-dTeal .x-grid3-row-over .x-grid3-cell {background-color: #80b246 !important; color: #000 !important;}
-.x-grid3-hd-row-user-dTeal .x-grid3-row-over .x-grid3-cell {border-left: 1px solid #80b246 !important; border-right: 1px solid #628835 !important; border-bottom: 1px solid #80b246!important;}
-
-.x-grid3-hd-row-user-dTeal .x-grid3-row-selected .x-grid3-cell {background-color: #ff4b45 !important; color: #fff !important;}
-.x-grid3-hd-row-user-dTeal .x-grid3-row-selected .x-grid3-cell {border-left: 1px solid #ff4b45 !important; border-right: 1px solid #f60800 !important; border-bottom: 1px solid #ff4b45 !important;}
+/* [SSOT] Override per-grid dTeal (#80b246 hover / #ff4b45 selected) DIHAPUS agar
+   warna state konsisten tema via blok "GRID ROW STATE SYSTEM — SSOT" di akhir file.
+   Grid ini (m.supplier) tetap memakai class header kustom; hanya warna baris yang diseragamkan. */
 /* standart dTeal*/
 /* standart dBlue*/
 /*.x-grid3-hd-row-user-dBlue .x-grid3-hd-row td, .x-grid3-hd-row-user-dBlue .x-grid3-header-offset, .x-grid3-hd-row-user-dBlue .x-grid3-header, .x-grid3-hd-row-user-dBlue .x-grid3-header-inner {font-size: 13px !important; background-color: #271eda !important; color: #fff;}
@@ -455,10 +477,10 @@ td.x-grid3-hd-over .x-grid3-hd-inner, td.sort-desc .x-grid3-hd-inner, td.sort-as
 .x-grid3-hd-row-user-dBlue .x-grid3-row-alt {background-color:#192025; }
 .x-grid3-hd-row-user-dBlue .x-grid3-col.x-grid3-cell {border-left: 1px solid #02020b; border-right: 1px solid #192025; border-bottom: 1px solid #02020b;}
 .x-grid3-hd-row-user-dBlue .x-grid3-row td {color: #FFF;}
-.x-grid3-hd-row-user-dBlue .x-grid3-row-over .x-grid3-cell {background-color: #80b246 !important; color: #000 !important;}
+.x-grid3-hd-row-user-dBlue .x-grid3-row-over .x-grid3-cell {background-color: var(--grid-hover-bg, #80b246) !important; color: var(--grid-hover-text, #000) !important;}
 .x-grid3-hd-row-user-dBlue .x-grid3-row-over .x-grid3-cell {border-left: 1px solid #80b246 !important; border-right: 1px solid #628835 !important; border-bottom: 1px solid #80b246 !important;}
 
-.x-grid3-hd-row-user-dBlue .x-grid3-row-selected .x-grid3-cell {background-color: #ff4b45 !important; color: #fff !important;}
+.x-grid3-hd-row-user-dBlue .x-grid3-row-selected .x-grid3-cell {background-color: var(--grid-selected-bg, #ff4b45) !important; color: var(--grid-selected-text, #fff) !important;}
 .x-grid3-hd-row-user-dBlue .x-grid3-row-selected .x-grid3-cell {border-left: 1px solid #ff4b45 !important; border-right: 1px solid #f60800 !important; border-bottom: 1px solid #ff4b45 !important;}
 /* standart dBlue*/
 /* standart dRed*/
@@ -471,10 +493,10 @@ td.x-grid3-hd-over .x-grid3-hd-inner, td.sort-desc .x-grid3-hd-inner, td.sort-as
 .x-grid3-hd-row-user-dRed .x-grid3-row-alt {background-color:#75065a;}
 .x-grid3-hd-row-user-dRed .x-grid3-col.x-grid3-cell {border-left: 1px solid #770354; border-right: 1px solid #2b011e; border-bottom: 1px solid #770354;}
 .x-grid3-hd-row-user-dRed .x-grid3-row td {color: #fff;}
-.x-grid3-hd-row-user-dRed .x-grid3-row-over .x-grid3-cell {background-color: #000 !important; color: #fff !important;}
+.x-grid3-hd-row-user-dRed .x-grid3-row-over .x-grid3-cell {background-color: var(--grid-hover-bg, #000) !important; color: var(--grid-hover-text, #fff) !important;}
 .x-grid3-hd-row-user-dRed .x-grid3-row-over .x-grid3-cell {border-left: 1px solid #222 !important; border-right: 1px solid #0b0208 !important; border-bottom: 1px solid #000 !important;}
 
-.x-grid3-hd-row-user-dRed .x-grid3-row-selected .x-grid3-cell {background-color: #e7002b !important; color: #fff !important;}
+.x-grid3-hd-row-user-dRed .x-grid3-row-selected .x-grid3-cell {background-color: var(--grid-selected-bg, #e7002b) !important; color: var(--grid-selected-text, #fff) !important;}
 .x-grid3-hd-row-user-dRed .x-grid3-row-selected .x-grid3-cell {border-left: 1px solid #ff0f3c !important; border-right: 1px solid #c00024 !important; border-bottom: 1px solid #e7002b !important;}
 /* standart dRed*/
 
@@ -495,10 +517,10 @@ img.header-icon-grid {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 22;
+  width: 22px;
   height: 22px;
-  margin-top: -10;
-  margin-left: -10;
+  margin-top: -10px;
+  margin-left: -10px;
 }
 /****************/
 .x-form-field-wrap .x-form-trigger {
@@ -535,7 +557,7 @@ img.header-icon-grid {
   top: 6px;
   opacity: 1;
 }
-.x-form-field-wrap .x-form-trigger:click {
+.x-form-field-wrap .x-form-trigger:active {
   background-image: url(../img/icon/btn_combo_black.png) !important;
   background-repeat: no-repeat;
   background-size: 9px 6px !important;
@@ -565,7 +587,7 @@ img.header-icon-grid {
   background-size     : 17px 17px !important;
 }
 
-.x-form-field-wrap .x-form-date-trigger:click {
+.x-form-field-wrap .x-form-date-trigger:active {
   background-image : url(../img/icon/date_black.png) !important;
   background-size     : 17px 17px !important;
 }
@@ -576,7 +598,7 @@ img.header-icon-grid {
   font-style  : normal;
   font-size   : .8rem;
   font-family : FelbridgeR;
-  margin      : 0 0 0 5;
+  margin      : 0 0 0 5px;
 }
 checkbox.x-form-check-wrap {margin-top: 12px;}
 .x-form-text, textarea.x-form-field {background-color: #FFF;}
@@ -742,7 +764,7 @@ textarea.x-form-field {
 		border: none !important;
 		/*font: bolder 18px Bri;*/
     font: 18px Bri;
-		padding: 5 15 5 15;
+		padding: 5px 15px;
 }
 
 .x-date-mp-ok {
@@ -840,7 +862,7 @@ td.x-date-mp-month a:hover, td.x-date-mp-year a:hover {
 		font-family: Bri !important;
 		/*font-weight: bolder !important;*/
 		background-image: none !important;
-		padding: 2 2;
+		padding: 2px;
 		border: none !important;
 }
 .x-btn-tl, .x-btn-tr, .x-btn-tc, .x-btn-ml, .x-btn-mr, .x-btn-mc, .x-btn-bl, .x-btn-br, .x-btn-bc{
@@ -1337,7 +1359,7 @@ td.x-date-mp-month a:hover, td.x-date-mp-year a:hover {
   width: 25%;
   border: none;
   display: inline-block;
-  padding: 3 0 0 0;
+  padding: 3px 0 0 0;
 }
 
 #uploadFormHeaderMenu {width: 50%;}
@@ -1644,7 +1666,7 @@ label.my-label-styleB{
 
 .form-button {
   border: none !important;
-  padding: 8 10 8 10;
+  padding: 8px 10px;
   margin-top: 20px !important;
   border-radius: 1px !important;
   color: #fff;
@@ -2157,104 +2179,35 @@ body.x-body-masked .x-window-plain .x-window-mc {background-color: #000;}
    ========================================================================== */
 
 /* Selected row - light theme: sage solid + teks putih */
+/* [SSOT] Blok selected hard-coded light #5f7d6b / dark #728E7E (termasuk varian
+   td.x-grid3-col-0..9) DIHAPUS. Warna & teks selected kini var(--grid-selected-bg /
+   --grid-selected-text) tema via blok SSOT di akhir file; border-bottom/top: none
+   tetap dipertahankan agar tinggi baris tidak berubah. */
 html[data-theme="light"] .x-grid3-row-selected,
 html[data-theme="light"] .x-grid3-row-selected .x-grid3-cell,
 html[data-theme="light"] .x-grid3-row-selected .x-grid3-cell-inner,
-html[data-theme="light"] .x-grid3-row-selected td {
-  background-color: #5f7d6b !important;
-  background-image: none !important;
-  color: #ffffff !important;
-  font-weight: 600 !important;
-  border-bottom: none !important;
-  border-top: none !important;
-}
-
-/* Selected row - dark theme: sage terang + teks putih */
+html[data-theme="light"] .x-grid3-row-selected td,
 html[data-theme="dark"] .x-grid3-row-selected,
 html[data-theme="dark"] .x-grid3-row-selected .x-grid3-cell,
 html[data-theme="dark"] .x-grid3-row-selected .x-grid3-cell-inner,
-html[data-theme="dark"] .x-grid3-row-selected td {
-  background-color: #728E7E !important;
-  background-image: none !important;
-  color: #ffffff !important;
-  font-weight: 600 !important;
-  border-bottom: none !important;
-  border-top: none !important;
-}
-
-/* Override untuk kolom spesifik (col-0 sampai col-9) */
+html[data-theme="dark"] .x-grid3-row-selected td,
 html[data-theme="light"] .x-grid3-row-selected td.x-grid3-col,
-html[data-theme="light"] .x-grid3-row-selected td.x-grid3-col-0,
-html[data-theme="light"] .x-grid3-row-selected td.x-grid3-col-1,
-html[data-theme="light"] .x-grid3-row-selected td.x-grid3-col-2,
-html[data-theme="light"] .x-grid3-row-selected td.x-grid3-col-3,
-html[data-theme="light"] .x-grid3-row-selected td.x-grid3-col-4,
-html[data-theme="light"] .x-grid3-row-selected td.x-grid3-col-5,
-html[data-theme="light"] .x-grid3-row-selected td.x-grid3-col-6,
-html[data-theme="light"] .x-grid3-row-selected td.x-grid3-col-7,
-html[data-theme="light"] .x-grid3-row-selected td.x-grid3-col-8,
-html[data-theme="light"] .x-grid3-row-selected td.x-grid3-col-9 {
-  background-color: #5f7d6b !important;
-  color: #ffffff !important;
-  border-bottom: none !important;
-}
-
 html[data-theme="dark"] .x-grid3-row-selected td.x-grid3-col,
-html[data-theme="dark"] .x-grid3-row-selected td.x-grid3-col-0,
-html[data-theme="dark"] .x-grid3-row-selected td.x-grid3-col-1,
-html[data-theme="dark"] .x-grid3-row-selected td.x-grid3-col-2,
-html[data-theme="dark"] .x-grid3-row-selected td.x-grid3-col-3,
-html[data-theme="dark"] .x-grid3-row-selected td.x-grid3-col-4,
-html[data-theme="dark"] .x-grid3-row-selected td.x-grid3-col-5,
-html[data-theme="dark"] .x-grid3-row-selected td.x-grid3-col-6,
-html[data-theme="dark"] .x-grid3-row-selected td.x-grid3-col-7,
-html[data-theme="dark"] .x-grid3-row-selected td.x-grid3-col-8,
-html[data-theme="dark"] .x-grid3-row-selected td.x-grid3-col-9 {
-  background-color: #728E7E !important;
-  color: #ffffff !important;
-  border-bottom: none !important;
-}
-
-/* Hapus garis bawah tebal */
 html[data-theme="light"] .x-grid3-row-selected .x-grid3-row,
-html[data-theme="light"] .x-grid3-row-selected .x-grid3-row td {
-  border-bottom: none !important;
-  border-top: none !important;
-}
-
+html[data-theme="light"] .x-grid3-row-selected .x-grid3-row td,
 html[data-theme="dark"] .x-grid3-row-selected .x-grid3-row,
 html[data-theme="dark"] .x-grid3-row-selected .x-grid3-row td {
+  background-image: none !important;
   border-bottom: none !important;
   border-top: none !important;
 }
 
 /* ==========================================================================
-   [PATCH] Light Green untuk Selected Row
+   [SSOT] Blok "Light Green untuk Selected Row" (#A8D5A2) tanpa selector tema
+   DIHAPUS: warna selected kini diatur terpusat oleh blok
+   "GRID ROW STATE SYSTEM — SSOT" di akhir file (var(--grid-selected-bg)
+   per tema light/dark) agar tidak menimpa selected pada tema lain.
    ========================================================================== */
-.x-grid3-row-selected {
-  background-color: #A8D5A2 !important;
-  background-image: none !important;
-}
-
-.x-grid3-row-selected .x-grid3-cell {
-  background-color: #A8D5A2 !important;
-  color: #1a3a1a !important;
-}
-
-.x-grid3-row-selected .x-grid3-cell-inner {
-  color: #1a3a1a !important;
-  font-weight: 600 !important;
-}
-
-.x-grid3-row-selected td {
-  background-color: #A8D5A2 !important;
-  color: #1a3a1a !important;
-}
-
-/* Hover effect untuk selected row */
-.x-grid3-row-selected:hover {
-  background-color: #95C78F !important;
-}
 
 
 /* --- Layout Base from css/header.black.css --- */
@@ -2460,10 +2413,10 @@ body .x-grid3-cell-inner {
     background-image: none !important;
     color: #89b3d9 !important;
     border-top: none !important;
-    border-bottom: 1px solid #07192b !important;
+    border-bottom: 1px solid var(--grid-border-color, #07192b) !important;
     border-left: none !important;
     border-right: none !important;
-    font-size: 12px !important;
+    font-size: var(--grid-font-size, 13.5px) !important;
     outline: none !important;
 }
 
@@ -2473,14 +2426,15 @@ body .x-grid3-row-alt .x-grid3-cell-inner {
     background-color: #ffffff10 !important;   /* Dark-blue zebra stripe */
 }
 
-/* 4. Hover Condition (Tanpa Box Border, Murni Accent Dark Blue) */
+/* 4 & 5. [SSOT] Hover (#082138) & Selected (#0a2d4a) hard-coded tanpa tema DIHAPUS.
+   Warna & border kini diatur terpusat oleh blok "GRID ROW STATE SYSTEM — SSOT"
+   di akhir file (var(--grid-hover-bg/--grid-selected-bg, --grid-*-text) per tema).
+   Border-bottom tetap dipertahankan agar tidak mengubah tinggi baris. */
 body .x-grid3-row-over,
 body .x-grid3-row-over td,
 body .x-grid3-row-over .x-grid3-cell,
 body .x-grid3-row-over .x-grid3-cell-inner {
-    background-color: #082138 ;
     background-image: none !important;
-    color: #38bdf8 !important;
     border-top: none !important;
     border-bottom: 1px solid #07192b !important;
     border-left: none !important;
@@ -2488,14 +2442,11 @@ body .x-grid3-row-over .x-grid3-cell-inner {
     outline: none !important;
 }
 
-/* 5. Selection Condition (Gaya Kurs Pajak - Soft Dark Blue Active) */
 body .x-grid3-row-selected,
 body .x-grid3-row-selected td,
 body .x-grid3-row-selected .x-grid3-cell,
 body .x-grid3-row-selected .x-grid3-cell-inner {
-    background-color: #0a2d4a ;   /* Dark Blue Selection */
     background-image: none !important;
-    color: #ffffff !important;
     border-top: none !important;
     border-bottom: 1px solid #0d3b61 !important;
     border-left: none !important;
@@ -2507,7 +2458,6 @@ body .x-grid3-row-selected *,
 body .x-grid3-row-selected .x-grid3-cell-inner,
 body .x-grid3-row-selected .x-grid3-cell-inner span,
 body .x-grid3-row-selected .x-grid3-cell-inner a {
-    color: #ffffff !important;
     font-weight: 600 !important;
 }
 
@@ -2704,13 +2654,8 @@ html[data-theme="light"] body .x-grid3-row-alt .x-grid3-cell-inner {
   background-color: #EDF2F7 !important;
   color: #0F172A !important;
 }
-html[data-theme="light"] body .x-grid3-row-selected,
-html[data-theme="light"] body .x-grid3-row-selected td,
-html[data-theme="light"] body .x-grid3-row-selected .x-grid3-cell-inner {
-  background: #DBEAFE !important;
-  background-color: #DBEAFE !important;
-  color: #1E3A8A !important;
-}
+/* [SSOT] Selected light #DBEAFE hard-coded DIHAPUS — warna dari var(--grid-selected-bg)
+   tema via blok SSOT di akhir file. */
 
 
 /* ==========================================================================
@@ -2839,72 +2784,11 @@ html body .x-grid3-row-selected .x-grid3-cell-inner {
   border-bottom: none !important;
 }
 
-/* Warna Hover yang jelas & kontras pada Light Theme dan Dark Theme */
-html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected),
-html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) td,
-html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell,
-html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
-  background-color: #BAE6FD !important;
-  color: #0369A1 !important;
-}
-
-html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected),
-html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) td,
-html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell,
-html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
-  background-color: #16324A !important;
-  color: #38BDF8 !important;
-}
-
-/* Pastikan warna latar hover & selected penuh 100% tinggi baris (tidak naik-turun mengikuti tinggi teks cell-inner) */
-html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected),
-html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) table.x-grid3-row-table,
-html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) td.x-grid3-col {
-  background-color: #BAE6FD !important;
-  vertical-align: middle !important;
-}
-html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell,
-html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
-  background-color: transparent !important;
-  color: #0369A1 !important;
-}
-
-html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected),
-html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) table.x-grid3-row-table,
-html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) td.x-grid3-col {
-  background-color: #16324A !important;
-  vertical-align: middle !important;
-}
-html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell,
-html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
-  background-color: transparent !important;
-  color: #38BDF8 !important;
-}
-
-/* Pastikan warna hover muncul penuh di seluruh <td> dan posisi teks tidak bergeser (tetap top) */
-html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected),
-html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) table.x-grid3-row-table,
-html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) td,
-html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell {
-  background-color: #BAE6FD !important;
-  vertical-align: top !important;
-}
-html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
-  background-color: transparent !important;
-  color: #0369A1 !important;
-}
-
-html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected),
-html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) table.x-grid3-row-table,
-html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) td,
-html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell {
-  background-color: #16324A !important;
-  vertical-align: top !important;
-}
-html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
-  background-color: transparent !important;
-  color: #38BDF8 !important;
-}
+/* [SSOT] Seluruh blok hover hard-coded light #BAE6FD / dark #16324A (termasuk varian
+   table.x-grid3-row-table, td.x-grid3-col, td, .x-grid3-cell, .x-grid3-cell-inner,
+   dan pengaturan vertical-align) DIHAPUS. Warna & teks hover kini sepenuhnya dari
+   var(--grid-hover-bg / --grid-hover-text) tema melalui blok SSOT di akhir file,
+   yang juga mencakup semua level row/table/td/cell/cell-inner. */
 
 
 /* --- Layout Base from css/frm.css --- */
@@ -2915,7 +2799,7 @@ html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-gri
 
 /* 1. ELIMINASI KEBOCORAN BACKGROUND PUTIH / KREM */
 body {
-   background: none; 
+   background: none;
 }
 
 .x-window,
@@ -2939,9 +2823,9 @@ body {
 .x-panel-bbar,
 .x-panel-fbar,
 .x-toolbar,
-#editorWdw, 
-#popWdw, 
-#editorForm, 
+#editorWdw,
+#popWdw,
+#editorForm,
 #addForm,
 #editorFormMain,
 #editorFormHeader,
@@ -3028,18 +2912,16 @@ img.x-form-date-trigger {
     background-color: #1d4c6d !important;
 }
 
-/* 3. TOMBOL SAVE & DISCARD (PILL OUTLINE) */
+/* 3. UNIFIED BUTTON - SAVE / DISCARD */
 #saveEdit,
-.btn-save,
-button#saveEdit,
-#popCancel,
 #discardEdit,
-.btn-discard,
-button#popCancel {
+#popCancel,
+#saveEdit.btn-save,
+#discardEdit.btn-discard {
     background: transparent !important;
     background-image: none !important;
     font-size: 11px !important;
-    font-weight: 400 !important;
+    font-weight: 600 !important;
     border-radius: 5px !important;
     padding: 9px 24px !important;
     height: auto !important;
@@ -3051,33 +2933,32 @@ button#popCancel {
     display: inline-block !important;
 }
 
+/* SAVE - GREEN */
 #saveEdit,
-.btn-save,
-button#saveEdit {
-    border: 1px solid #ef4444 !important;
-    color: #f87171 !important;
-}
-
-#saveEdit:hover,
-button#saveEdit:hover,
-.btn-save:hover {
-    background: rgba(239, 68, 68, 0.30) !important;
-    color: #fecaca !important;
-}
-
-#popCancel,
-#discardEdit,
-.btn-discard,
-button#popCancel {
+#saveEdit.btn-save {
     border: 1px solid #10b981 !important;
     color: #34d399 !important;
 }
 
-#popCancel:hover,
-button#popCancel:hover,
-.btn-discard:hover {
+#saveEdit:hover,
+#saveEdit.btn-save:hover {
     background: rgba(16, 185, 129, 0.30) !important;
     color: #a7f3d0 !important;
+}
+
+/* DISCARD / CANCEL - RED */
+#discardEdit,
+#popCancel,
+#discardEdit.btn-discard {
+    border: 1px solid #ef4444 !important;
+    color: #f87171 !important;
+}
+
+#discardEdit:hover,
+#popCancel:hover,
+#discardEdit.btn-discard:hover {
+    background: rgba(239, 68, 68, 0.30) !important;
+    color: #fecaca !important;
 }
 
 /* 4. GRID HEADER & SCROLLBAR */
@@ -3119,7 +3000,7 @@ body .x-combo-list .x-combo-list-item:hover {
 .x-window-header,
 .x-window-header-text,
 #editorFormHeader,
-#editorFormHeaderText, 
+#editorFormHeaderText,
 #addFormHeaderText {
     background: #091a29 !important;
     background-color: #091a29 !important;
@@ -3270,33 +3151,19 @@ body .x-combo-list .x-combo-list-item:hover {
     border-color: #1d4c6d !important;          /* [NEW] */
 }
 
-/* tombol OK : pill outline biru (serasi dengan Cancel hijau & Save merah di section 3) */
+/* POPUP OK - mengikuti unified button */
 #popWdw #popOK {
-    background: transparent !important;        /* [NEW] sebelumnya #cbcbcb dari .white-form-button */
-    background-image: none !important;
-    border: 1px solid #38bdf8 !important;      /* [NEW] */
-    color: #38bdf8 !important;                 /* [NEW] menimpa color:#000 !important */
-    font-size: 11px !important;
-    font-weight: 400 !important;
-    border-radius: 18px !important;
-    padding: 9px 24px !important;
-    height: auto !important;
-    min-height: 0 !important;
-    line-height: 1.2 !important;
-    text-transform: uppercase !important;
-    box-shadow: none !important;
-    cursor: pointer !important;
-    display: inline-block !important;
+    border: 1px solid #38bdf8 !important;
+    color: #38bdf8 !important;
 }
+
 #popWdw #popOK:hover {
-    background: rgba(56, 189, 248, 0.30) !important;   /* [NEW] */
+    background: rgba(56, 189, 248, 0.30) !important;
     color: #e0f2fe !important;
 }
 
-/* [REVISI] Rule penyembunyi #popCancel dihapus: tombol Cancel/Close di notifikasi kembali tampil
-   (section 3 memberi display:inline-block !important). Style-nya ikut tema: pill outline hijau. */
 #popWdw #popCancel {
-    margin-right: 10px !important;             /* [NEW] jarak ke tombol OK */
+    margin-right: 10px !important;
 }
 
 /* ====================================================================
@@ -3547,10 +3414,16 @@ body .x-combo-list .x-combo-list-item:hover {
   --grid-header-bg: #F4DB96;
   --grid-header-text: #243958;
   --grid-row-bg: #FFFFFF;
-  --grid-row-alt: #FCF7EF;
+  --grid-row-alt: #E8F1F5;
   --grid-cell-text: #243958;
-  --grid-selected-bg: #7FC8D6;
-  --grid-selected-text: #243958;
+  --grid-hover-bg: #D1FAE5;            /* palet badge terang: hover hijau mint */
+  --grid-hover-text: #065F46;
+  --grid-hover-border: #10B981;
+  --grid-selected-bg: #FEE2E2;         /* palet badge terang: selected merah muda */
+  --grid-selected-text: #991B1B;
+  --grid-selected-border: #EF4444;
+  --grid-hover-selected-bg: #FECACA;   /* hover+selected pada tema terang */
+  --grid-hover-selected-text: #7F1D1D;
   --input-bg: #FFFFFF;
   --input-text: #243958;
   --input-border: #7FC8D6;
@@ -3574,8 +3447,14 @@ html[data-theme="dark"] {
   --grid-row-bg: #2D4354;
   --grid-row-alt: #253746;
   --grid-cell-text: #FED7A5;
-  --grid-selected-bg: #9E6752;
-  --grid-selected-text: #FFFFFF;
+  --grid-hover-bg: #18352C;            /* nuansa badge "Diterima Penuh" */
+  --grid-hover-text: #6EE7B7;
+  --grid-hover-border: #34D399;
+  --grid-selected-bg: #3B1D26;         /* nuansa badge "BELUM BAYAR" */
+  --grid-selected-text: #F87171;
+  --grid-selected-border: #EF4444;
+  --grid-hover-selected-bg: #4C2330;   /* hover+selected: merah marun sedikit lebih terang */
+  --grid-hover-selected-text: #FCA5A5;
   --input-bg: #202128;
   --input-text: #FED7A5;
   --input-border: #73766A;
@@ -3599,8 +3478,14 @@ html[data-theme="light"] {
   --grid-row-bg: #E4EED9;
   --grid-row-alt: #D6E4C7;
   --grid-cell-text: #263D32;
-  --grid-selected-bg: #729E7E;
-  --grid-selected-text: #FFFFFF;
+  --grid-hover-bg: #D1FAE5;            /* palet badge light: hover hijau mint, kontras di atas sage */
+  --grid-hover-text: #065F46;
+  --grid-hover-border: #10B981;
+  --grid-selected-bg: #FEE2E2;         /* palet badge light: selected merah muda */
+  --grid-selected-text: #991B1B;
+  --grid-selected-border: #EF4444;
+  --grid-hover-selected-bg: #FECACA;   /* hover+selected pada tema terang */
+  --grid-hover-selected-text: #7F1D1D;
   --input-bg: #E9F2E1;
   --input-text: #263D32;
   --input-border: #91A4A8;
@@ -3856,7 +3741,6 @@ input.x-form-field {
 }
 
 /* Akhir file css/app-theme.css */
-
 
 
 /* ==========================================================================
@@ -4170,25 +4054,16 @@ html[data-theme="light"] .x-grid3-hd-inner {
   color: #0F172A !important;
   font-weight: 700 !important;
 }
+/* [SSOT] Warna hard-coded light (.x-grid3-row #F8FAFC, row-alt #EDF2F7,
+   row-over #E0F2FE, row-selected #DBEAFE) DIHAPUS — warna kini dari
+   var(--grid-*) tema via blok SSOT di akhir file. */
 html[data-theme="light"] .x-grid3-row {
-  background-color: #F8FAFC !important;
   border-color: #E2E8F0 !important;
-}
-html[data-theme="light"] .x-grid3-row-alt {
-  background-color: #EDF2F7 !important;
-}
-html[data-theme="light"] .x-grid3-row-over {
-  background-color: #E0F2FE !important;
-}
-html[data-theme="light"] .x-grid3-row-selected {
-  background-color: #DBEAFE !important;
-  border-color: #93C5FD !important;
 }
 html[data-theme="light"] .x-grid3-cell-inner {
   color: #0F172A !important;
 }
 html[data-theme="light"] .x-grid3-row-selected .x-grid3-cell-inner {
-  color: #1E3A8A !important;
   font-weight: 600 !important;
 }
 
@@ -4309,15 +4184,9 @@ html[data-theme="light"] body:not(.dashboard-scope) #divMainGrid .x-grid3-row-al
 html[data-theme="light"] body:not(.dashboard-scope) #editorFormGrid .x-grid3-row-alt {
   background-color: #EDF2F7 !important;
 }
-html[data-theme="light"] body:not(.dashboard-scope) #divMainGrid .x-grid3-row-over,
-html[data-theme="light"] body:not(.dashboard-scope) #editorFormGrid .x-grid3-row-over {
-  background-color: #E0F2FE !important;
-}
-html[data-theme="light"] body:not(.dashboard-scope) #divMainGrid .x-grid3-row-selected,
-html[data-theme="light"] body:not(.dashboard-scope) #editorFormGrid .x-grid3-row-selected,
-html[data-theme="light"] body:not(.dashboard-scope) #divMainGrid .x-grid3-row-selected .x-grid3-row-table {
-  background-color: #DBEAFE !important;
-}
+/* [SSOT] Warna hard-coded hover #E0F2FE & selected #DBEAFE pada blok
+   #divMainGrid/#editorFormGrid (ID-level, specificity tinggi) DIHAPUS.
+   Warna state kini dari var(--grid-hover-bg/--grid-selected-bg) via blok SSOT di akhir file. */
 html[data-theme="light"] body:not(.dashboard-scope) #divMainGrid .x-grid3-cell-inner,
 html[data-theme="light"] body:not(.dashboard-scope) #editorFormGrid .x-grid3-cell-inner {
   color: #0F172A !important;
@@ -4378,17 +4247,12 @@ html[data-theme="light"] body:not(.dashboard-scope) .x-grid3-body .x-grid3-row-a
   background: #EDF2F7 !important;
   background-color: #EDF2F7 !important;
 }
-html[data-theme="light"] body:not(.dashboard-scope) .x-grid3-body .x-grid3-row-over,
+/* [SSOT] Warna hard-coded hover #E0F2FE & selected #DBEAFE pada blok
+   body:not(.dashboard-scope) .x-grid3-body DIHAPUS (specificity tinggi, kalah vs SSOT).
+   Warna state kini dari var(--grid-hover-bg/--grid-selected-bg) tema via blok SSOT. */
 html[data-theme="light"] body:not(.dashboard-scope) .x-grid3-body .x-grid3-row-over .x-grid3-row-table,
-html[data-theme="light"] body:not(.dashboard-scope) .x-grid3-body .x-grid3-row-over td {
-  background: #E0F2FE !important;
-  background-color: #E0F2FE !important;
-}
-html[data-theme="light"] body:not(.dashboard-scope) .x-grid3-body .x-grid3-row-selected,
-html[data-theme="light"] body:not(.dashboard-scope) .x-grid3-body .x-grid3-row-selected .x-grid3-row-table,
-html[data-theme="light"] body:not(.dashboard-scope) .x-grid3-body .x-grid3-row-selected td {
-  background: #DBEAFE !important;
-  background-color: #DBEAFE !important;
+html[data-theme="light"] body:not(.dashboard-scope) .x-grid3-body .x-grid3-row-selected .x-grid3-row-table {
+  background-image: none !important;
 }
 html[data-theme="light"] body:not(.dashboard-scope) .x-grid3-body .x-grid3-cell-inner,
 html[data-theme="light"] body:not(.dashboard-scope) .x-grid3-body .x-grid3-cell-inner * {
@@ -4457,12 +4321,8 @@ html[data-theme="light"] body:not(.dashboard-scope) div.x-grid3 div.x-grid3-body
   background-color: #EDF2F7 !important;
 }
 
-html[data-theme="light"] body:not(.dashboard-scope) div.x-grid3 div.x-grid3-body div.x-grid3-row-selected,
-html[data-theme="light"] body:not(.dashboard-scope) div.x-grid3 div.x-grid3-body div.x-grid3-row-selected table.x-grid3-row-table,
-html[data-theme="light"] body:not(.dashboard-scope) div.x-grid3 div.x-grid3-body div.x-grid3-row-selected td.x-grid3-col {
-  background: #DBEAFE !important;
-  background-color: #DBEAFE !important;
-}
+/* [SSOT] Selected #DBEAFE hard-coded pada blok div.x-grid3 … row-selected DIHAPUS —
+   warna dari var(--grid-selected-bg) tema via blok SSOT. */
 
 /* ==========================================================================
    ID-LEVEL SPECIFICITY OVERRIDE UNTUK BARIS GANJIL & DETAIL TABLE (LIGHT THEME)
@@ -4503,17 +4363,8 @@ html[data-theme="light"] .x-window .x-grid3-row-alt td {
   background-color: #EDF2F7 !important;
 }
 
-html[data-theme="light"] #content .x-grid3-row-selected,
-html[data-theme="light"] #content .x-grid3-row-selected .x-grid3-row-table,
-html[data-theme="light"] #content .x-grid3-row-selected td,
-html[data-theme="light"] #divMainGrid .x-grid3-row-selected,
-html[data-theme="light"] #divMainGrid .x-grid3-row-selected .x-grid3-row-table,
-html[data-theme="light"] #divMainGrid .x-grid3-row-selected td,
-html[data-theme="light"] .x-window .x-grid3-row-selected,
-html[data-theme="light"] .x-window .x-grid3-row-selected td {
-  background: #DBEAFE !important;
-  background-color: #DBEAFE !important;
-}
+/* [SSOT] Selected #DBEAFE hard-coded pada blok #content/#divMainGrid/.x-window DIHAPUS.
+   Warna selected kini var(--grid-selected-bg) tema via blok SSOT di akhir file. */
 
 /* 2. Header Tabel HTML di Panel Detail Bawah (Nama Sub-Task WBS, PO Detail, dll.) */
 html[data-theme="light"] #content table thead,
@@ -4526,37 +4377,9 @@ html[data-theme="light"] #content table th {
 }
 
 /* Hover ID-Level Specificity & Konsistensi Vertical-Align Middle (Tidak Naik-Turun) */
-html[data-theme="light"] #content .x-grid3-row-over:not(.x-grid3-row-selected),
-html[data-theme="light"] #content .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-row-table,
-html[data-theme="light"] #content .x-grid3-row-over:not(.x-grid3-row-selected) td,
-html[data-theme="light"] #divMainGrid .x-grid3-row-over:not(.x-grid3-row-selected),
-html[data-theme="light"] #divMainGrid .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-row-table,
-html[data-theme="light"] #divMainGrid .x-grid3-row-over:not(.x-grid3-row-selected) td {
-  background: #BAE6FD !important;
-  background-color: #BAE6FD !important;
-  vertical-align: middle !important;
-}
-html[data-theme="light"] #content .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner,
-html[data-theme="light"] #divMainGrid .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
-  background-color: transparent !important;
-  color: #0369A1 !important;
-}
-
-html[data-theme="dark"] #content .x-grid3-row-over:not(.x-grid3-row-selected),
-html[data-theme="dark"] #content .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-row-table,
-html[data-theme="dark"] #content .x-grid3-row-over:not(.x-grid3-row-selected) td,
-html[data-theme="dark"] #divMainGrid .x-grid3-row-over:not(.x-grid3-row-selected),
-html[data-theme="dark"] #divMainGrid .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-row-table,
-html[data-theme="dark"] #divMainGrid .x-grid3-row-over:not(.x-grid3-row-selected) td {
-  background: #16324A !important;
-  background-color: #16324A !important;
-  vertical-align: middle !important;
-}
-html[data-theme="dark"] #content .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner,
-html[data-theme="dark"] #divMainGrid .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
-  background-color: transparent !important;
-  color: #38BDF8 !important;
-}
+/* [SSOT] Hover hard-coded light #BAE6FD & dark #16324A pada blok #content/#divMainGrid
+   (ID-level) DIHAPUS. Warna & teks hover kini var(--grid-hover-bg/--grid-hover-text)
+   via blok SSOT di akhir file; vertical-align & warna teks cell-inner tetap diatur di sana. */
 
 /* Sinkronisasi DatePicker Kalender Popup di Light Theme */
 html[data-theme="light"] .x-date-picker,
@@ -4698,7 +4521,7 @@ html[data-theme="light"] #addFormHeaderText {
   color: #F8FAFC !important;
 }
 
-/* 2. Tombol Save / Update (Hijau Tegas) & Discard / Cancel (Merah Tegas) */
+/* 2. LIGHT THEME - unified outline geometry */
 html[data-theme="light"] a.green-form-button,
 html[data-theme="light"] #saveEdit,
 html[data-theme="light"] #formEditorTabSave {
@@ -4884,6 +4707,13 @@ input[type="reset"] {
     vertical-align: middle !important;
 }
 
+/* FIX: Elemen internal ExtJS tidak memakai padding tombol HTML */
+.x-btn button,
+.x-btn-mc button {
+    padding: 0 !important;
+    border-radius: 0 !important;
+}
+
 /* 2. Ukuran kecil (untuk tombol secondary/icon) */
 .btn-sm, .btn-xs, button.btn-sm {
     padding: 5px 12px !important;
@@ -4926,16 +4756,6 @@ input[type="reset"] {
     margin-right: 8px !important;
 }
 
-/* 6. Tombol di header form (SAVE, DISCARD, dll) */
-#saveEdit, #discardEdit, #popCancel,
-.btnSave, .btnDiscard,
-button#saveEdit, button#popCancel {
-    padding: 8px 24px !important;
-    border-radius: 6px !important;          /* ← ubah dari 18px (pill) ke 6px (standar) */
-    font-size: 13px !important;
-    font-weight: 600 !important;
-    min-width: 100px !important;            /* ← lebar minimal agar seragam */
-}
 .x-btn {
   border-radius: var(--btn-radius) !important;
   overflow: hidden;
@@ -5002,30 +4822,6 @@ button#saveEdit, button#popCancel {
 }
 .btn-danger button { color: #ffffff !important; }
 .btn-danger.x-btn-over .x-btn-mc { background-color: var(--danger-700) !important; }
-
-/* Kompatibilitas Tombol HTML / Non-ExtJS */
-.app-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 14px;
-  font-size: 12px;
-  font-weight: 600;
-  border-radius: var(--btn-radius);
-  border: 1px solid #cbd5e1;
-  background-color: var(--slate-100);
-  color: var(--slate-800);
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-.app-btn:hover { background-color: var(--slate-200); }
-.app-btn-primary { background-color: var(--amber-500); border-color: var(--amber-600); color: #fff; }
-.app-btn-primary:hover { background-color: var(--amber-600); }
-.app-btn-dark { background-color: var(--slate-800); border-color: var(--slate-900); color: #f8fafc; }
-.app-btn-danger { background-color: var(--danger-600); border-color: var(--danger-700); color: #fff; }
-
 
 /* ==========================================================================
    UNIFIED BUTTON SYSTEM (SSOT) — SERAGAM BENTUK & WARNA DI SEMUA THEME
@@ -5300,9 +5096,6 @@ color: var(--hover-text) !important;
 section h2 { font-size: 1.25rem !important; }
 .tab-btn { padding: 6px 12px; font-size: 13px; }
 }
-.is-mobile-hw .desktop-menu { display: none !important; }
-.is-mobile-hw #header_logout { display: none !important; }
-.is-mobile-hw #hamburger_btn { display: flex !important; }
 /* ===== SCROLLBAR ===== */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: var(--bg-deep); }
@@ -5377,13 +5170,6 @@ section h2 { font-size: 1.25rem !important; }
 .btn-termin-action { margin-left:8px; padding:7px 18px; color:#fff; border:none; border-radius:3px; cursor:pointer; font-weight:bold; }
 
 /* --- Extracted from js/ap.aging.js --- */
-;
-
-#divMainGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
-#divMainGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
-#divMainGrid .x-grid3-header-offset { height:auto !important; }
-
-/* --- Extracted from js/ap.aging.js --- */
 .ap-tabs{display:flex;gap:4px;border-bottom:1px solid #123049;padding:0 4px;background:#020d1f;}
 .ap-tab{display:flex;align-items:center;gap:10px;padding:10px 20px 9px 14px;cursor:pointer;border-bottom:3px solid transparent;color:#6b869a;user-select:none;}
 .ap-tab:hover{background:rgba(43,193,226,.06);}
@@ -5405,13 +5191,6 @@ section h2 { font-size: 1.25rem !important; }
 .ap-panel{padding:0 8px 8px 8px;}
 .x-grid3-row-ap-zero .x-grid3-cell-inner{color:#5d7488;}
 #divMainGrid .x-grid3-row-ap-old .x-grid3-cell-inner{color:#ff8d7e;}
-
-/* --- Extracted from js/ar.aging.js --- */
-;
-
-#divMainGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
-#divMainGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
-#divMainGrid .x-grid3-header-offset { height:auto !important; }
 
 /* --- Extracted from js/ar.aging.js --- */
 .ar-tabs{display:flex;gap:4px;border-bottom:1px solid #123049;padding:0 4px;background:#020d1f;}
@@ -5436,14 +5215,6 @@ section h2 { font-size: 1.25rem !important; }
 .x-grid3-row-ar-zero .x-grid3-cell-inner{color:#5d7488;}
 #divMainGrid .x-grid3-row-ar-old .x-grid3-cell-inner{color:#ff8d7e;}
 
-/* --- Extracted from js/bin.location.js --- */
-;
-    }
-
-#divMainGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
-#divMainGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
-#divMainGrid .x-grid3-header-offset { height:auto !important; }
-
 /* --- Extracted inline from js/inventory.recon.js --- */
 #irPanes .x-grid3-cell-inner { font-size:15px !important; } #irPanes .x-grid3-hd-inner { font-size:14px !important; }
 
@@ -5454,19 +5225,6 @@ section h2 { font-size: 1.25rem !important; }
 #editorForm .x-form-item.fsa-label, .fsa-label .x-form-label { background:transparent !important; border:none !important; box-shadow:none !important; }
 
 /* --- Extracted from js/material.leftover.js --- */
-, params: params,
-            success: function (r) {
-                try { o = Ext.decode(r.responseText); } catch (e) { showErr(
-;
-        if (res && res.message) { m = res.message; } else if (res && res.status) { m += 
-; }
-        showErr(m);
-    }
-    function jsonStore(task, fields) {
-        return new Ext.data.JsonStore({ url: CRD, baseParams: { task: task }, root: 
-, fields: fields,
-                                         listeners: { exception: storeError } });
-    }
 .lo-tabs{display:flex;gap:4px;border-bottom:1px solid #123049;padding:0 4px;background:#020d1f;}
 .lo-tab{display:flex;align-items:center;gap:10px;padding:10px 20px 9px 14px;cursor:pointer;border-bottom:3px solid transparent;color:#6b869a;user-select:none;}
 .lo-tab:hover{background:rgba(43,193,226,.06);}
@@ -5480,45 +5238,12 @@ section h2 { font-size: 1.25rem !important; }
 .lo-panel{padding:0 8px 8px 8px;}
 
 /* --- Extracted from js/po.js --- */
-); }
-    function round2(v) { return Math.round((parseFloat(v) || 0) * 100) / 100; }
-    function round3(v) { return Math.round((parseFloat(v) || 0) * 1000) / 1000; }
-
-    function ppnMode() { return (fPpnMode && fPpnMode.getValue()) || 
- || !(rate > 0)) return { subtotal: subtotal, dpp: subtotal, ppn: 0, total: subtotal };
-        if (mode === 
-) {
-            return { subtotal: subtotal, dpp: dpp, ppn: round2(subtotal - dpp), total: subtotal };
-        }
-        return { subtotal: subtotal, dpp: subtotal, ppn: ppn, total: round2(subtotal + ppn) };
-    }
-    function ppnRowDpp(sub) {
-        return ppnMode() === 
-,
-            params: params,
-            success: function (response) {
-                try { res = Ext.util.JSON.decode(response.responseText); }
-                catch (e) { Ext.Msg.alert(
-);
 
 #divMainGrid .x-grid3-hd, #editorFormGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
 #divMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
 #divMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset { height:auto !important; }
 
 /* --- Extracted from js/ppn.report.js --- */
-;
-        if (res && res.message) { m = res.message; }
-        else if (res && res.status) { m += 
-; }
-        showErr(m);
-    }
-    function jsonStore(task, fields, extra) {
-            url: CRD, baseParams: { task: task }, root: 
-, fields: fields,
-            listeners: { exception: storeError }
-        };
-        return new Ext.data.JsonStore(Ext.apply(cfg, extra || {}));
-    }
 
 .ppn-tabs{display:flex;gap:4px;border-bottom:1px solid #123049;padding:0 4px;background:#020d1f;}
 .ppn-tab{display:flex;align-items:center;gap:10px;padding:10px 20px 9px 14px;cursor:pointer;border-bottom:3px solid transparent;color:#6b869a;user-select:none;}
@@ -5541,16 +5266,6 @@ section h2 { font-size: 1.25rem !important; }
 .ppn-panel{padding:0 8px 8px 8px;}
 
 /* --- Extracted from js/project.invoice.js --- */
-); }
-    function round2(v) { return Math.round((parseFloat(v) || 0) * 100) / 100; }
-    function showErr(msg) { Ext.Msg.show({ title: 
-, params: params,
-            success: function (response) {
-                try { res = Ext.util.JSON.decode(response.responseText); }
-                catch (e) { showErr(
-;
-        if (res && res.message) { m = res.message; }
-        else if (res && res.status) { m += 
 .ti-cards{display:flex;gap:10px;flex-wrap:wrap;padding:8px 10px 4px 10px;}
 .ti-card{flex:1 1 150px;background:#031126;border:1px solid #123049;border-radius:4px;padding:8px 12px;min-width:150px;}
 .ti-card .lb{font:11px arial;color:#6b869a;text-transform:uppercase;letter-spacing:.4px;}
@@ -5560,108 +5275,20 @@ section h2 { font-size: 1.25rem !important; }
 .ti-filter select{background:#031126;border:1px solid #1d4a6b;color:#e6f1f8;height:26px;padding:0 8px;font:13px arial;border-radius:2px;min-width:170px;}
 .ti-filter .btn{padding:5px 14px;border:none;border-radius:3px;cursor:pointer;color:#fff;font:bold 12px arial;background:#03615e;}
 .ti-filter .btn.warn{background:#8a6d1f;} .ti-filter .btn.danger{background:#800020;}
-#divMainGrid .x-grid3-hd-inner{vertical-align:middle !important;padding:4px 5px !important;}
-#divMainGrid .x-grid3-cell-inner{padding:3px 5px !important;}
+/* [GAP-AR-01] baris retensi pada panel detail invoice proyek (dibedakan dari baris nominal lain) */
+.detail-table .retention-row td{color:#e6a817;font-style:italic;}
+/* [ROW-SPACING 2026-12-08] Override lama #divMainGrid padding 3px/5px DIHAPUS —
+   kini mengikuti SSOT var(--grid-cell-px/h-px) di blok GRID ROW SPACING SYSTEM.
+   Sengaja tidak diberi !important agar tidak mengalahkan rule tema lain. */
+#divMainGrid .x-grid3-hd-inner{vertical-align:middle;}
+#divMainGrid .x-grid3-cell-inner{vertical-align:middle;}
 
 /* --- Extracted from js/project.payment.js --- */
-;
-, project_id: projectId }, function (res) {
-            Ext.MessageBox.hide();
-            if (res.success) {
-                renderAiResultPanel(res.data);
-            } else {
-                Ext.Msg.show({
-                    title: 
-;
-        });
-            ? 
-;
-    }
-
-    function loadSavedAiResults(items) {
-        Ext.each(items || [], function (item) {
- + projectId);
-            }
-        });
-        for (var id in byProject) {
-            if (Object.prototype.hasOwnProperty.call(byProject, id)) ids.push(id);
-        }
-
-;
-            if (savedResults.length) {
-                savedResults.sort(function (a, b) { return a.order - b.order; });
-                Ext.each(savedResults, function (saved, index) {
-                    renderAiResultPanel(saved.data, saved.projectName, index > 0);
-                });
-            } else if (failedCount) {
-                currentTarget.innerHTML = 
-, project_id: projectId }, function (res) {
-                if (res && res.success && res.data) {
-                    savedResults.push({
-                        order: index,
-                        projectId: projectId,
-                        projectName: byProject[projectId],
-                        data: res.data
-                    });
-                } else if (res && res.message && String(res.message).toLowerCase().indexOf(
-) === -1) {
-                    failedCount++;
-                }
-                finishOne();
-            }, function () {
-                failedCount++;
-                finishOne();
-            });
-        });
-    }
-
-    function enc(v) { return Ext.util.Format.htmlEncode(v == null ? 
-); }
-    function round2(v) { return Math.round((parseFloat(v) || 0) * 100) / 100; }
-
-,
-            params: params,
-            success: function (response) {
-                try { res = Ext.util.JSON.decode(response.responseText); }
-                catch (e) { Ext.Msg.alert(
-); });
-        return id;
-    }
-    function curId() { return Number((fCurrency && fCurrency.getValue()) || baseCurrencyId()) || null; }
-    function isBaseCur(id) { var r = id ? currencyDs.getById(id) : null; return !r || r.get(
-) === true; }
-    function curCode() { return currencyCode(curId()); }
-    function curRate() { return isBaseCur(curId()) ? 1 : (parseFloat(fRate.getValue()) || 0); }
-    function rateTol() { return 0.005 * curRate() + VEPS; }
-    function toIdr(pay, remaining) {
-        if (Math.abs(idr - remaining) <= rateTol()) idr = round2(remaining);
-        return idr;
-    }
-    function maxPay(remaining) { var r = curRate(); return r > 0 ? round2(remaining / r) : 0; }
-
-;
-        st.appendChild(document.createTextNode(
 .ppMainGrid .x-grid3-hd, #editorFormGrid .x-grid3-hd, .ppDepGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
 .ppMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td, .ppDepGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
 .ppMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset, .ppDepGrid .x-grid3-header-offset { height:auto !important; }
 
 /* --- Extracted from js/project.payment.print.js --- */
-);
-    }
-    function num(value) {
-        return isFinite(n) ? n : 0;
-    }
-    function money(value) {
-        return num(value).toLocaleString(
-, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-    function dateId(value) {
-        if (!value) return 
-);
-        xhr.onreadystatechange = function () {
-            if (xhr.readyState !== 4) return;
-            try { response = JSON.parse(xhr.responseText); }
-            catch (e) { callback(new Error(
 .ai-project-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;color:#075e58;font-size:14px}
 .ai-risk{font-weight:bold;border:1px solid currentColor;padding:3px 8px;border-radius:3px;white-space:nowrap}
 .ai-summary{font-size:12px;line-height:1.55;margin-bottom:12px}
@@ -5672,7 +5299,6 @@ section h2 { font-size: 1.25rem !important; }
 .ai-project{margin:12px 0;padding:10px 0;border-bottom:1px solid #d8e0e3}
 
 /* --- Extracted from js/project.progress.js --- */
-)) { return; }
 .whDarkWin .x-window-body, .whDarkWin .x-panel-body { background:#0d2233 !important; color:#e6f1f5 !important; }
 .whDarkWin .x-form-item label { color:#9fc3d1 !important; }
 .whDarkWin .x-form-field { background:#14324a !important; color:#ffffff !important; border-color:#2b5d7a !important; }
@@ -5684,7 +5310,6 @@ section h2 { font-size: 1.25rem !important; }
 .whDarkWin .x-btn-mc button{padding:7px 18px !important;height:auto !important;line-height:18px !important;font-size:13px !important;}
 
 /* --- Extracted from js/project.progress.js --- */
-)) { return; }
 .btn-act-icon svg { display: block; }
 .btn-verify { background-color: #03615e !important; color: #ffffff !important; }
 .btn-verify:hover { background-color: #048a86 !important; transform: scale(1.08); }
@@ -5694,7 +5319,6 @@ section h2 { font-size: 1.25rem !important; }
 .btn-cancel:hover { background-color: #718096 !important; transform: scale(1.08); }
 
 /* --- Extracted from js/purchase.order.js --- */
-;
 #divMainGrid .x-grid3-hd, #editorFormGrid .x-grid3-hd, #addFormGrid .x-grid3-hd, #divDetailGrid .x-grid3-hd, #logFormMain .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
 #divMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td, #addFormGrid .x-grid3-row td, #divDetailGrid .x-grid3-row td, #logFormMain .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
 #divMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset, #addFormGrid .x-grid3-header-offset, #divDetailGrid .x-grid3-header-offset, #logFormMain .x-grid3-header-offset { height:auto !important; }
@@ -5753,17 +5377,14 @@ img.x-grid3-sort-icon{display:none !important;}
 .doc-preview .sign { text-align: right; font-size: 12px; margin-top: 10px; } .doc-preview .foot { border-top: 1px solid #bbb; margin-top: 16px; padding-top: 6px; font-size: 10px; color: #666; }
 
 /* --- Extracted from js/stock.card.js --- */
-;
-    }
 
 #divMainGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
 #divMainGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
 #divMainGrid .x-grid3-header-offset { height:auto !important; }
 
 /* --- Extracted from js/stock.opname.js --- */
-;
 
-#divMainGrid .x-grid3-hd, #editorFormGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
+
 #divMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
 #divMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset { height:auto !important; }
 
@@ -5772,27 +5393,15 @@ img.x-grid3-sort-icon{display:none !important;}
 .x-window-header { background: #0d2137 !important; }
 .scInvActBtn { font-weight: bold !important; }
 
-/* --- Extracted from js/warehouse.issuing.js --- */
-)) { return; }
-.whDarkWin .x-window-body, .whDarkWin .x-panel-body { background:#0d2233 !important; color:#e6f1f5 !important; }
-.whDarkWin .x-form-item label { color:#9fc3d1 !important; }
-.whDarkWin .x-form-field { background:#14324a !important; color:#ffffff !important; border-color:#2b5d7a !important; }
-.whDarkWin .x-form-display-field{color:#e2e8f0 !important;}
-.whDarkWin .x-btn button{color:#ffffff !important;font-weight:bold !important;opacity:1 !important;}
-.whDarkWin .x-btn-bl,.whDarkWin .x-btn-br,.whDarkWin .x-btn-bc{background:none !important;background-image:none !important;}
-.whDarkWin .x-btn-mc{background-color:#2e7dd1 !important;background-image:none !important;border-radius:4px;}
-.whDarkWin .x-btn-over .x-btn-mc{background-color:#4695e6 !important;}
-.whDarkWin .x-btn-mc button{padding:7px 18px !important;height:auto !important;line-height:18px !important;font-size:13px !important;}
 
 /* --- Extracted from js/warehouse.issuing.js --- */
-#divMainGrid .x-grid3-hd, #editorFormGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
+
 #divMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
 #divMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset { height:auto !important; }
 
 /* --- Extracted from js/whrcv.js --- */
-;
 
-#divMainGrid .x-grid3-hd, #editorFormGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
+
 #divMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
 #divMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset { height:auto !important; }
 
@@ -5814,9 +5423,9 @@ img.x-grid3-sort-icon{display:none !important;}
     align-items: center;
     justify-content: center;
     gap: 6px;
-    padding: 6px 14px;
+    padding: 8px 20px;
     font-family: 'Inter', sans-serif;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
     line-height: 1.4;
     border-radius: 6px;
@@ -5909,25 +5518,22 @@ img.x-grid3-sort-icon{display:none !important;}
 /* Referensi Ekstraksi UAT v3 */
 
 
+  /* .btn mengikuti ukuran Unified Button System (SSOT) */
   .btn {
-    padding: 7px 14px;
-    border-radius: 5px;
     border: 1px solid transparent;
-    font-size: 12px;
-    font-weight: 600;
     cursor: pointer;
     transition: background-color 0.15s ease;
   }
 
 
   .btn-primary {
-    background-color: var(--accent-primary);
+    background-color: var(--accent-primary, #0d9488);
     color: #ffffff;
   }
 
 
   .btn-primary:hover {
-    background-color: var(--accent-hover);
+    background-color: var(--accent-primary-hover, #0f766e);
   }
 
 
@@ -6157,9 +5763,6 @@ color: var(--hover-text) !important;
 section h2 { font-size: 1.25rem !important; }
 .tab-btn { padding: 6px 12px; font-size: 13px; }
 }
-.is-mobile-hw .desktop-menu { display: none !important; }
-.is-mobile-hw #header_logout { display: none !important; }
-.is-mobile-hw #hamburger_btn { display: flex !important; }
 /* ===== SCROLLBAR ===== */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: var(--bg-deep); }
@@ -6412,9 +6015,6 @@ color: var(--hover-text) !important;
 section h2 { font-size: 1.25rem !important; }
 .tab-btn { padding: 6px 12px; font-size: 13px; }
 }
-.is-mobile-hw .desktop-menu { display: none !important; }
-.is-mobile-hw #header_logout { display: none !important; }
-.is-mobile-hw #hamburger_btn { display: flex !important; }
 /* ===== SCROLLBAR ===== */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: var(--bg-deep); }
@@ -6486,243 +6086,23 @@ html, body.dashboard-scope {
     min-height: 100vh !important;
 }
 
-}
-}
-}
-
-
 /* ==========================================================
    SAFE AST-EXTRACTED MODULE & BUTTON STYLES
    ========================================================== */
 .u-lbl-muted   { color: #9fc3d1 !important; }
 .u-row-highlight { background-color: rgba(114, 142, 126, 0.16) !important; }
 
-/* --- From js/ap.aging.js --- */
-#divMainGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
-#divMainGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
-#divMainGrid .x-grid3-header-offset { height:auto !important; }
-
-/* --- From js/ap.aging.js --- */
-.ap-tabs{display:flex;gap:4px;border-bottom:1px solid #123049;padding:0 4px;background:#020d1f;}
-.ap-tab{display:flex;align-items:center;gap:10px;padding:10px 20px 9px 14px;cursor:pointer;border-bottom:3px solid transparent;color:#6b869a;user-select:none;}
-.ap-tab:hover{background:rgba(43,193,226,.06);}
-.ap-tab svg{width:24px;height:24px;stroke:#6b869a;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;}
-.ap-tab .tt{display:block;font:bold 13px arial;color:#aebfcc;}
-.ap-tab .st{display:block;font:11px arial;color:#6b869a;margin-top:1px;}
-.ap-tab.active{background:linear-gradient(180deg,rgba(43,193,226,.04),rgba(43,193,226,.16));border-bottom-color:#2bc1e2;}
-.ap-tab.active svg{stroke:#2bc1e2;}
-.ap-tab.active .tt{color:#2bc1e2;}
-.ap-tab.active .st{color:#7fa3b8;}
-.ap-filter{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 8px;color:#9fc3d1;font:13px arial;}
-.ap-filter select,.ap-filter input{background:#031126;border:1px solid #1d4a6b;color:#e6f1f8;height:26px;padding:0 8px;font:13px arial;border-radius:2px;}
-.ap-filter input[type=number]{width:80px;}
-.ap-filter select#apSupplier{min-width:240px;}
-.ap-filter .btn{padding:5px 14px;border:none;border-radius:3px;cursor:pointer;color:#fff;font:bold 12px arial;}
-.ap-filter .btn.go{background:#03615e;}
-.ap-filter .btn.exp{background:#2e6da4;margin-left:auto;}
-.ap-totals{padding:8px 10px;font:13px arial;color:#9fc3d1;background:#031126;border:1px solid #123049;border-radius:3px;margin:0 8px 8px 8px;}
-.ap-panel{padding:0 8px 8px 8px;}
-.x-grid3-row-ap-zero .x-grid3-cell-inner{color:#5d7488;}
-#divMainGrid .x-grid3-row-ap-old .x-grid3-cell-inner{color:#ff8d7e;}
-
-/* --- From js/ar.aging.js --- */
-#divMainGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
-#divMainGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
-#divMainGrid .x-grid3-header-offset { height:auto !important; }
-
-/* --- From js/ar.aging.js --- */
-.ar-tabs{display:flex;gap:4px;border-bottom:1px solid #123049;padding:0 4px;background:#020d1f;}
-.ar-tab{display:flex;align-items:center;gap:10px;padding:10px 20px 9px 14px;cursor:pointer;border-bottom:3px solid transparent;color:#6b869a;user-select:none;}
-.ar-tab:hover{background:rgba(43,193,226,.06);}
-.ar-tab svg{width:24px;height:24px;stroke:#6b869a;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;}
-.ar-tab .tt{display:block;font:bold 13px arial;color:#aebfcc;}
-.ar-tab .st{display:block;font:11px arial;color:#6b869a;margin-top:1px;}
-.ar-tab.active{background:linear-gradient(180deg,rgba(43,193,226,.04),rgba(43,193,226,.16));border-bottom-color:#2bc1e2;}
-.ar-tab.active svg{stroke:#2bc1e2;}
-.ar-tab.active .tt{color:#2bc1e2;}
-.ar-tab.active .st{color:#7fa3b8;}
-.ar-filter{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 8px;color:#9fc3d1;font:13px arial;}
-.ar-filter select,.ar-filter input{background:#031126;border:1px solid #1d4a6b;color:#e6f1f8;height:26px;padding:0 8px;font:13px arial;border-radius:2px;}
-.ar-filter input[type=number]{width:80px;}
-.ar-filter select#arClient{min-width:240px;}
-.ar-filter .btn{padding:5px 14px;border:none;border-radius:3px;cursor:pointer;color:#fff;font:bold 12px arial;}
-.ar-filter .btn.go{background:#03615e;}
-.ar-filter .btn.exp{background:#2e6da4;margin-left:auto;}
-.ar-totals{padding:8px 10px;font:13px arial;color:#9fc3d1;background:#031126;border:1px solid #123049;border-radius:3px;margin:0 8px 8px 8px;}
-.ar-panel{padding:0 8px 8px 8px;}
-.x-grid3-row-ar-zero .x-grid3-cell-inner{color:#5d7488;}
-#divMainGrid .x-grid3-row-ar-old .x-grid3-cell-inner{color:#ff8d7e;}
-
 /* --- From js/bin.location.js --- */
 #divMainGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
 #divMainGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
 #divMainGrid .x-grid3-header-offset { height:auto !important; }
 
-/* --- From js/m.user.system.js --- */
-.x-grid3-gridEditor .x-grid3-hd, .x-grid3-gridAddItem .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
-#gridEditor .x-grid3-row td, #addFormGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
-#gridEditor .x-grid3-header-offset, #addFormGrid .x-grid3-header-offset { height:auto !important; }
-#editorForm .x-form-item.fsa-label, .fsa-label .x-form-label { background:transparent !important; border:none !important; box-shadow:none !important; }
-
-/* --- From js/material.leftover.js --- */
-.lo-tabs{display:flex;gap:4px;border-bottom:1px solid #123049;padding:0 4px;background:#020d1f;}
-.lo-tab{display:flex;align-items:center;gap:10px;padding:10px 20px 9px 14px;cursor:pointer;border-bottom:3px solid transparent;color:#6b869a;user-select:none;}
-.lo-tab:hover{background:rgba(43,193,226,.06);}
-.lo-tab svg{width:24px;height:24px;stroke:#6b869a;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;}
-.lo-tab .tt{display:block;font:bold 13px arial;color:#aebfcc;} .lo-tab .st{display:block;font:11px arial;color:#6b869a;margin-top:1px;}
-.lo-tab.active{background:linear-gradient(180deg,rgba(43,193,226,.04),rgba(43,193,226,.16));border-bottom-color:#2bc1e2;}
-.lo-tab.active svg{stroke:#2bc1e2;} .lo-tab.active .tt{color:#2bc1e2;} .lo-tab.active .st{color:#7fa3b8;}
-.lo-filter{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 8px;color:#9fc3d1;font:13px arial;}
-.lo-filter select{background:#031126;border:1px solid #1d4a6b;color:#e6f1f8;height:26px;padding:0 8px;font:13px arial;border-radius:2px;min-width:240px;}
-.lo-filter .btn{padding:5px 14px;border:none;border-radius:3px;cursor:pointer;color:#fff;font:bold 12px arial;background:#03615e;}
-.lo-panel{padding:0 8px 8px 8px;}
-
-/* --- From js/po.js --- */
-#divMainGrid .x-grid3-hd, #editorFormGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
-#divMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
-#divMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset { height:auto !important; }
-
-/* --- From js/ppn.report.js --- */
-.ppn-tabs{display:flex;gap:4px;border-bottom:1px solid #123049;padding:0 4px;background:#020d1f;}
-.ppn-tab{display:flex;align-items:center;gap:10px;padding:10px 20px 9px 14px;cursor:pointer;border-bottom:3px solid transparent;color:#6b869a;user-select:none;}
-.ppn-tab:hover{background:rgba(43,193,226,.06);}
-.ppn-tab svg{width:24px;height:24px;stroke:#6b869a;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;}
-.ppn-tab .tt{display:block;font:bold 13px arial;color:#aebfcc;}
-.ppn-tab .st{display:block;font:11px arial;color:#6b869a;margin-top:1px;}
-.ppn-tab.active{background:linear-gradient(180deg,rgba(43,193,226,.04),rgba(43,193,226,.16));border-bottom-color:#2bc1e2;}
-.ppn-tab.active svg{stroke:#2bc1e2;}
-.ppn-tab.active .tt{color:#2bc1e2;}
-.ppn-tab.active .st{color:#7fa3b8;}
-.ppn-filter{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 8px;color:#9fc3d1;font:13px arial;}
-.ppn-filter select,.ppn-filter input{background:#031126;border:1px solid #1d4a6b;color:#e6f1f8;height:26px;padding:0 8px;font:13px arial;border-radius:2px;}
-.ppn-filter input[type=number]{width:80px;}
-.ppn-filter select#ppnProject{min-width:240px;}
-.ppn-filter .btn{padding:5px 14px;border:none;border-radius:3px;cursor:pointer;color:#fff;font:bold 12px arial;}
-.ppn-filter .btn.go{background:#03615e;}
-.ppn-filter .btn.exp{background:#2e6da4;margin-left:auto;}
-.ppn-totals{padding:8px 10px;font:13px arial;color:#9fc3d1;background:#031126;border:1px solid #123049;border-radius:3px;margin:0 8px 8px 8px;}
-.ppn-panel{padding:0 8px 8px 8px;}
-
-/* --- From js/project.invoice.js --- */
-.ti-cards{display:flex;gap:10px;flex-wrap:wrap;padding:8px 10px 4px 10px;}
-.ti-card{flex:1 1 150px;background:#031126;border:1px solid #123049;border-radius:4px;padding:8px 12px;min-width:150px;}
-.ti-card .lb{font:11px arial;color:#6b869a;text-transform:uppercase;letter-spacing:.4px;}
-.ti-card .vl{font:bold 16px arial;color:#e6f1f8;margin-top:3px;}
-.ti-card.warn .vl{color:#ff6b5e;} .ti-card.soon .vl{color:#e6a817;} .ti-card.ok .vl{color:#7fe0a0;}
-.ti-filter{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 10px 8px 10px;color:#9fc3d1;font:13px arial;}
-.ti-filter select{background:#031126;border:1px solid #1d4a6b;color:#e6f1f8;height:26px;padding:0 8px;font:13px arial;border-radius:2px;min-width:170px;}
-.ti-filter .btn{padding:5px 14px;border:none;border-radius:3px;cursor:pointer;color:#fff;font:bold 12px arial;background:#03615e;}
-.ti-filter .btn.warn{background:#8a6d1f;} .ti-filter .btn.danger{background:#800020;}
-#divMainGrid .x-grid3-hd-inner{vertical-align:middle !important;padding:4px 5px !important;}
-#divMainGrid .x-grid3-cell-inner{padding:3px 5px !important;}
-
-/* --- From js/project.payment.js --- */
-;
-        st.appendChild(document.createTextNode(
-            // [GRID-WRAP 2026-11-17] Override SCOPED ke grid Pembayaran Termin (.ppMainGrid / #editorFormGrid /
-            // .ppDepGrid) — tidak menyentuh CSS global. ExtJS 3.4.1 (css/ext-all.css) memasang
-            //   .x-grid3-cell-inner,.x-grid3-hd-inner{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-            // sehingga header & sel panjang terpotong 
-.ppMainGrid .x-grid3-hd, #editorFormGrid .x-grid3-hd, .ppDepGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
-.ppMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td, .ppDepGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
-.ppMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset, .ppDepGrid .x-grid3-header-offset { height:auto !important; }
-
-/* --- From js/project.payment.print.js --- */
-.ai-project-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;color:#075e58;font-size:14px}
-.ai-risk{font-weight:bold;border:1px solid currentColor;padding:3px 8px;border-radius:3px;white-space:nowrap}
-.ai-summary{font-size:12px;line-height:1.55;margin-bottom:12px}
-.ai-summary p{margin:5px 0 0;white-space:pre-wrap}
-.ai-mitigations{font-size:12px;line-height:1.5}
-.ai-recommendations{margin:6px 0 0 18px;padding:0}
-.ai-recommendations li{margin-bottom:6px}
-.ai-project{margin:12px 0;padding:10px 0;border-bottom:1px solid #d8e0e3}
-
-/* --- From js/project.progress.js --- */
-)) { return; }
-        var st = document.createElement(
-.whDarkWin .x-window-body, .whDarkWin .x-panel-body { background:#0d2233 !important; color:#e6f1f5 !important; }
-.whDarkWin .x-form-item label { color:#9fc3d1 !important; }
-.whDarkWin .x-form-field { background:#14324a !important; color:#ffffff !important; border-color:#2b5d7a !important; }
-.whDarkWin .x-form-display-field{color:#e2e8f0 !important;}
-.whDarkWin .x-btn button{color:#ffffff !important;font-weight:bold !important;opacity:1 !important;}
-.whDarkWin .x-btn-bl,.whDarkWin .x-btn-br,.whDarkWin .x-btn-bc{background:none !important;background-image:none !important;}
-.whDarkWin .x-btn-mc{background-color:#2e7dd1 !important;background-image:none !important;border-radius:4px;}
-.whDarkWin .x-btn-over .x-btn-mc{background-color:#4695e6 !important;}
-.whDarkWin .x-btn-mc button{padding:7px 18px !important;height:auto !important;line-height:18px !important;font-size:13px !important;}
-
-/* --- From js/project.progress.js --- */
-)) { return; }
-        var st = document.createElement(
-.btn-act-icon svg { display: block; }
-.btn-verify { background-color: #03615e !important; color: #ffffff !important; }
-.btn-verify:hover { background-color: #048a86 !important; transform: scale(1.08); }
-.btn-reject { background-color: #8e2b22 !important; color: #ffffff !important; }
-.btn-reject:hover { background-color: #b8382c !important; transform: scale(1.08); }
-.btn-cancel { background-color: #4a5568 !important; color: #ffffff !important; }
-.btn-cancel:hover { background-color: #718096 !important; transform: scale(1.08); }
-
-/* --- From js/purchase.order.js --- */
-#divMainGrid .x-grid3-hd, #editorFormGrid .x-grid3-hd, #addFormGrid .x-grid3-hd, #divDetailGrid .x-grid3-hd, #logFormMain .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
-#divMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td, #addFormGrid .x-grid3-row td, #divDetailGrid .x-grid3-row td, #logFormMain .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
-#divMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset, #addFormGrid .x-grid3-header-offset, #divDetailGrid .x-grid3-header-offset, #logFormMain .x-grid3-header-offset { height:auto !important; }
-
-/* --- From js/purchase.return.js --- */
-.x-grid3-hd-row td.x-grid3-hd:last-child{border-right:none !important;}
-img.x-grid3-sort-icon{display:none !important;}
-.rtDarkWin .x-form-item label{color:#9fc3d1 !important;}
-.rtDarkWin .x-form-display-field{color:#e2e8f0 !important;}
-.rtDarkWin .x-form-empty-field{color:#9fb4c7 !important;}
-.rtDarkWin .x-btn button{color:#ffffff !important;font-weight:bold !important;opacity:1 !important;}
-.rtDarkWin .x-btn-bl,.rtDarkWin .x-btn-br,.rtDarkWin .x-btn-bc{background:none !important;background-image:none !important;}
-.rtDarkWin .x-btn-mc{background-color:#2e7dd1 !important;background-image:none !important;border-radius:4px;}
-.rtDarkWin .x-btn-over .x-btn-mc{background-color:#4695e6 !important;}
-.rtDarkWin .x-btn-mc button{padding:2px 8px;}
-
-/* --- From js/stock.card.js --- */
-#divMainGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
-#divMainGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
-#divMainGrid .x-grid3-header-offset { height:auto !important; }
-
-/* --- From js/stock.opname.js --- */
-#divMainGrid .x-grid3-hd, #editorFormGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
-#divMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
-#divMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset { height:auto !important; }
-
-/* --- From js/warehouse.issuing.js --- */
-)) { return; }
-        var st = document.createElement(
-.whDarkWin .x-window-body, .whDarkWin .x-panel-body { background:#0d2233 !important; color:#e6f1f5 !important; }
-.whDarkWin .x-form-item label { color:#9fc3d1 !important; }
-.whDarkWin .x-form-field { background:#14324a !important; color:#ffffff !important; border-color:#2b5d7a !important; }
-.whDarkWin .x-form-display-field{color:#e2e8f0 !important;}
-.whDarkWin .x-btn button{color:#ffffff !important;font-weight:bold !important;opacity:1 !important;}
-.whDarkWin .x-btn-bl,.whDarkWin .x-btn-br,.whDarkWin .x-btn-bc{background:none !important;background-image:none !important;}
-.whDarkWin .x-btn-mc{background-color:#2e7dd1 !important;background-image:none !important;border-radius:4px;}
-.whDarkWin .x-btn-over .x-btn-mc{background-color:#4695e6 !important;}
-.whDarkWin .x-btn-mc button{padding:7px 18px !important;height:auto !important;line-height:18px !important;font-size:13px !important;}
-
-/* --- From js/warehouse.issuing.js --- */
-#divMainGrid .x-grid3-hd, #editorFormGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
-#divMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
-#divMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset { height:auto !important; }
-
 /* --- From js/whrcv.js --- */
-#divMainGrid .x-grid3-hd, #editorFormGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
+
 #divMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
 #divMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset { height:auto !important; }
 
 /* --- Final Cleanup Extracted Rules --- */
-
-/* --- From js/inventory.recon.js --- */
-#irPanes .x-grid3-cell-inner { font-size:15px !important; } #irPanes .x-grid3-hd-inner { font-size:14px !important; }
-
-/* --- From js/purchase.planning.js --- */
-#planDtlScroll { overflow-y: auto !important; overflow-x: auto !important; scrollbar-width: thin; scrollbar-color: #1f6f9f #061522; }
-#planDtlScroll::-webkit-scrollbar { width: 10px; height: 10px; }
-#planDtlScroll::-webkit-scrollbar-track { background: #061522; border-radius: 5px; }
-#planDtlScroll::-webkit-scrollbar-thumb { background: #1f6f9f; border-radius: 5px; }
-#planDtlScroll::-webkit-scrollbar-thumb:hover { background: #2b8fc7; }
-#planDtlScroll thead th { position: sticky; top: 0; z-index: 2; background: #0d2838 !important; }
 
 /* --- From js/settings.js --- */
 #divMainGrid .x-form-item label { color: #9fc3d1 !important; }
@@ -6757,10 +6137,6 @@ img.x-grid3-sort-icon{display:none !important;}
 .doc-preview .body { padding: 26px 0; color: #999; font-size: 12px; text-align: center; }
 .doc-preview .sign { text-align: right; font-size: 12px; margin-top: 10px; } .doc-preview .foot { border-top: 1px solid #bbb; margin-top: 16px; padding-top: 6px; font-size: 10px; color: #666; }
 
-/* --- From js/subcon.invoice.js --- */
-.x-window-header .x-window-header-text { font-size: 16px !important; font-weight: normal !important; color: #22d3ee !important; }
-.x-window-header { background: #0d2137 !important; }
-.scInvActBtn { font-weight: bold !important; }
 
 /* DASHBOARD LOGOUT BUTTON VISIBILITY */
 body.dashboard-scope .btn-logout, body.dashboard-scope a[href*="logout"] {
@@ -6774,4 +6150,1128 @@ body.dashboard-scope .btn-logout, body.dashboard-scope a[href*="logout"] {
 }
 body.dashboard-scope .btn-logout:hover, body.dashboard-scope a[href*="logout"]:hover {
     background-color: #b91c1c !important;
+}
+
+/* ==========================================================================
+   [FIX FINAL] MODAL HEADER BUTTONS (SAVE, DISCARD, & CLOSE X) - ALL MODULES
+   Mengatasi width:60px dari #menuForm a dan kotak putih .form-close-x
+   ========================================================================== */
+
+/* 1. Perlebar area menu kanan header modal agar muat SAVE + DISCARD + Close */
+#editorFormHeader,
+#addFormHeader,
+#uploadFormHeader,
+#prnFormHeader {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 0 14px !important;
+    height: 64px !important;
+    box-sizing: border-box !important;
+}
+
+#editorFormHeaderText,
+#addFormHeaderText,
+#uploadFormHeaderText,
+#prnFormHeaderText {
+    float: none !important;
+    flex: 1 1 auto !important;
+    width: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    text-align: center !important;
+}
+
+#editorFormHeaderMenu,
+#addFormHeaderMenu,
+#uploadFormHeaderMenu,
+#prnFormHeaderMenu {
+    float: none !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 210px !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+}
+
+#menuForm,
+#menuFormEditor {
+    display: flex !important;
+    flex-direction: row-reverse !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: auto !important;
+    overflow: visible !important;
+}
+
+/* 2. Bebaskan lebar tombol SAVE & DISCARD dari width:60px */
+#menuForm a#saveEdit,
+#menuForm a#discardEdit,
+#menuForm a#popOK,
+#menuForm a#popCancel,
+#saveEdit,
+#discardEdit,
+#saveEdit.btn-save,
+#discardEdit.btn-discard {
+    float: none !important;
+    width: auto !important;
+    min-width: 86px !important;
+    height: 32px !important;
+    padding: 0 16px !important;
+    margin: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.05em !important;
+    line-height: 1 !important;
+    border-radius: 6px !important;
+    white-space: nowrap !important;
+    box-sizing: border-box !important;
+}
+
+/* 3. Rapikan tombol tutup pojok kanan atas (.form-close-x) agar selaras tema gelap */
+.form-close-x {
+    position: absolute !important;
+    top: 8px !important;
+    right: 8px !important;
+    float: none !important;
+    margin: 0 !important;
+    width: 24px !important;
+    height: 24px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: rgba(148, 163, 184, 0.15) !important;
+    color: #94a3b8 !important;
+    border: 1px solid rgba(148, 163, 184, 0.35) !important;
+    border-radius: 4px !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+    z-index: 10 !important;
+}
+.form-close-x:hover {
+    background: rgba(239, 68, 68, 0.25) !important;
+    color: #f87171 !important;
+    border-color: #ef4444 !important;
+}
+html[data-theme="light"] .form-close-x {
+    background: #e2e8f0 !important;
+    color: #334155 !important;
+    border-color: #94a3b8 !important;
+}
+
+/* [OVERRIDE MAXIMUM SPECIFICITY] MODAL HEADER SAVE / DISCARD / CLOSE X */
+#editorForm #editorFormHeader,
+#addForm #addFormHeader {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 0 42px 0 16px !important;
+    height: 64px !important;
+    position: relative !important;
+    box-sizing: border-box !important;
+}
+#editorForm #editorFormHeaderText,
+#addForm #addFormHeaderText {
+    float: none !important;
+    flex: 1 1 auto !important;
+    width: auto !important;
+    padding: 0 !important;
+    text-align: center !important;
+}
+#editorForm #editorFormHeaderMenu,
+#addForm #addFormHeaderMenu {
+    float: none !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+}
+#editorForm #menuForm,
+#addForm #menuForm {
+    display: flex !important;
+    flex-direction: row-reverse !important;
+    align-items: center !important;
+    gap: 10px !important;
+    width: auto !important;
+    overflow: visible !important;
+}
+#editorForm #menuForm a,
+#addForm #menuForm a,
+#editorForm a#saveEdit,
+#editorForm a#discardEdit,
+#addForm a#saveAdd,
+#addForm a#discardAdd {
+    float: none !important;
+    width: auto !important;
+    min-width: 92px !important;
+    height: 32px !important;
+    padding: 0 16px !important;
+    margin: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    box-sizing: border-box !important;
+}
+#editorForm .form-close-x,
+#addForm .form-close-x,
+.form-close-x {
+    position: absolute !important;
+    top: 8px !important;
+    right: 8px !important;
+    float: none !important;
+    margin: 0 !important;
+    width: 24px !important;
+    height: 24px !important;
+    background: rgba(148, 163, 184, 0.2) !important;
+    color: #cbd5e1 !important;
+    border: 1px solid rgba(148, 163, 184, 0.4) !important;
+    border-radius: 4px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    z-index: 20 !important;
+}
+
+/* [FIX POSISI FLEX ORDER] Judul tetap di tengah, SAVE & DISCARD di kanan */
+#editorForm #editorFormHeaderText,
+#addForm #addFormHeaderText {
+    order: 1 !important;
+}
+#editorForm #editorFormHeaderMenu,
+#addForm #addFormHeaderMenu {
+    order: 2 !important;
+}
+#editorForm #menuForm,
+#addForm #menuForm {
+    flex-direction: row-reverse !important; /* Save di kiri, Discard di kanan */
+}
+
+
+/* FIX KHUSUS TOOLBAR APPROVAL GRN - DEV */
+.x-btn.btn-approve .x-btn-mc,
+.x-btn.btn-approve button,
+button.btn-approve {
+    background: #087f5b !important;
+    background-image: none !important;
+    border: 1px solid #066649 !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+}
+
+.x-btn.btn-reject .x-btn-mc,
+.x-btn.btn-reject button,
+button.btn-reject {
+    background: #b42332 !important;
+    background-image: none !important;
+    border: 1px solid #8f1926 !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+}
+
+.x-btn.btn-unapprove .x-btn-mc,
+.x-btn.btn-unapprove button,
+button.btn-unapprove {
+    background: #475569 !important;
+    background-image: none !important;
+    border: 1px solid #334155 !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+}
+
+.x-btn button.btn-approve,
+.x-btn button.btn-reject,
+.x-btn button.btn-unapprove {
+    min-height: 28px !important;
+    padding: 0 14px !important;
+    line-height: 26px !important;
+    border-radius: 4px !important;
+    cursor: pointer !important;
+}
+
+.x-btn.btn-approve.x-btn-over .x-btn-mc,
+.x-btn.btn-approve button:hover,
+button.btn-approve:hover {
+    background: #066649 !important;
+}
+
+.x-btn.btn-reject.x-btn-over .x-btn-mc,
+.x-btn.btn-reject button:hover,
+button.btn-reject:hover {
+    background: #8f1926 !important;
+}
+
+.x-btn.btn-unapprove.x-btn-over .x-btn-mc,
+.x-btn.btn-unapprove button:hover,
+button.btn-unapprove:hover {
+    background: #334155 !important;
+}
+
+
+/* FIX MODAL HEIGHT AND CONTENT SCROLL - DEV */
+/* Batasi wadah modal, bukan tinggi komponen form ExtJS. */
+#editorForm,
+#addForm,
+#uploadForm,
+#prnForm {
+    box-sizing: border-box !important;
+    max-height: calc(100vh - 32px) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+}
+
+/* Biarkan isi form dan grid mempertahankan tinggi aslinya. */
+#editorFormMain,
+#addFormMain,
+#uploadFormMain,
+#prnFormMain {
+    box-sizing: border-box !important;
+    max-height: none !important;
+    overflow: visible !important;
+}
+
+
+/* BUTTON SYSTEM FINAL FIX - DEV
+   Unified modal buttons and Subcon action buttons.
+   CSS only: no module logic or event changes.
+*/
+
+/* SAVE / UPDATE */
+.green-form-button,
+a.green-form-button,
+button.green-form-button,
+#saveEdit,
+#addSaveEdit,
+#formEditorTabSave {
+    background: #087f5b !important;
+    background-image: none !important;
+    border: 1px solid #066649 !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+    box-shadow: none !important;
+}
+
+.green-form-button:hover,
+#saveEdit:hover,
+#addSaveEdit:hover,
+#formEditorTabSave:hover {
+    background: #066649 !important;
+    color: #ffffff !important;
+}
+
+/* DISCARD / CANCEL */
+.red-form-button,
+a.red-form-button,
+button.red-form-button,
+#discardEdit,
+#addDiscardEdit,
+#formEditorTabCancel {
+    background: #b42332 !important;
+    background-image: none !important;
+    border: 1px solid #8f1926 !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+    box-shadow: none !important;
+}
+
+.red-form-button:hover,
+#discardEdit:hover,
+#addDiscardEdit:hover,
+#formEditorTabCancel:hover {
+    background: #8f1926 !important;
+    color: #ffffff !important;
+}
+
+/* SUBCON ACTION BUTTONS
+   Override non-important inline presentation only. */
+#btnScApprove,
+#btnScCancel {
+    padding: 8px 20px !important;
+    margin-left: 8px !important;
+    border-radius: 6px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    line-height: 1.4 !important;
+    box-sizing: border-box !important;
+    opacity: 1 !important;
+}
+
+#btnScApprove {
+    background: #087f5b !important;
+    border: 1px solid #066649 !important;
+    color: #ffffff !important;
+}
+
+#btnScApprove:hover {
+    background: #066649 !important;
+}
+
+#btnScCancel {
+    background: #475569 !important;
+    border: 1px solid #334155 !important;
+    color: #ffffff !important;
+}
+
+#btnScCancel:hover {
+    background: #334155 !important;
+}
+
+/* END BUTTON SYSTEM FINAL FIX */
+
+/* RAB-MONITOR FINAL BUTTON CASCADE FIX */
+
+/* ExtJS dimensions */
+.x-btn {
+    border-radius: 6px !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+}
+
+.x-btn-mc {
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 0 8px !important;
+    box-sizing: border-box !important;
+}
+
+.x-btn button,
+.x-btn-mc button {
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 0 10px !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    background-image: none !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 26px !important;
+    box-sizing: border-box !important;
+    white-space: nowrap !important;
+}
+
+/* ExtJS primary */
+.x-btn.btn-primary .x-btn-mc,
+.x-btn.btn-amber .x-btn-mc {
+    background: #0d9488 !important;
+    border: 1px solid #0f766e !important;
+}
+
+.x-btn.btn-primary button,
+.x-btn.btn-amber button {
+    color: #ffffff !important;
+}
+
+/* ExtJS secondary */
+.x-btn.btn-dark .x-btn-mc,
+.x-btn.field-button .x-btn-mc {
+    background: #334155 !important;
+    border: 1px solid #475569 !important;
+}
+
+.x-btn.btn-dark button,
+.x-btn.field-button button {
+    color: #ffffff !important;
+}
+
+/* ExtJS danger */
+.x-btn.btn-danger .x-btn-mc {
+    background: #dc2626 !important;
+    border: 1px solid #b91c1c !important;
+}
+
+.x-btn.btn-danger button {
+    color: #ffffff !important;
+}
+
+/* HTML form SAVE */
+.form-button.green-form-button,
+a.green-form-button,
+button.green-form-button {
+    background: #15803d !important;
+    background-image: none !important;
+    border: 1px solid #166534 !important;
+    color: #ffffff !important;
+}
+
+/* HTML form DISCARD / CANCEL */
+.form-button.red-form-button,
+a.red-form-button,
+button.red-form-button {
+    background: #dc2626 !important;
+    background-image: none !important;
+    border: 1px solid #b91c1c !important;
+    color: #ffffff !important;
+}
+
+.green-form-button,
+.red-form-button {
+    font-weight: 700 !important;
+    text-align: center !important;
+    text-decoration: none !important;
+    opacity: 1 !important;
+}
+
+
+/* RAB NAVBAR DESKTOP VISIBILITY FIX */
+@media (min-width: 769px) {
+  #hamburger_btn {
+    display: none !important;
+  }
+}
+
+
+/* RAB MOBILE HAMBURGER ICON VISIBILITY FIX */
+@media (max-width: 768px) {
+  #hamburger_btn {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    color: var(--text-main, #ffffff) !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+  }
+
+  #hamburger_btn svg {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    width: 24px !important;
+    height: 24px !important;
+    flex: 0 0 24px !important;
+    overflow: visible !important;
+  }
+
+  #hamburger_btn svg path {
+    stroke: currentColor !important;
+    stroke-width: 2.5px !important;
+    fill: none !important;
+  }
+}
+
+
+/* ==========================================================
+   MAIN GRID — THIN VERTICAL COLUMN SEPARATOR
+   ========================================================== */
+
+#divMainGrid .x-grid3-row td.x-grid3-cell,
+#divMainGrid .x-grid3-row-over td.x-grid3-cell,
+#divMainGrid .x-grid3-row-selected td.x-grid3-cell {
+    border-left: none !important;
+    border-right: 1px solid #334155 !important;
+}
+
+#divMainGrid .x-grid3-hd-row td.x-grid3-hd {
+    border-left: none !important;
+    border-right: 1px solid #334155 !important;
+}
+
+html[data-theme="light"] #divMainGrid .x-grid3-row td.x-grid3-cell,
+html[data-theme="light"] #divMainGrid .x-grid3-row-over td.x-grid3-cell,
+html[data-theme="light"] #divMainGrid .x-grid3-row-selected td.x-grid3-cell,
+html[data-theme="light"] #divMainGrid .x-grid3-hd-row td.x-grid3-hd {
+    border-left: none !important;
+    border-right: 1px solid #dbe3ec !important;
+}
+
+
+/* ==========================================================
+   FINAL GRID ROW COLOR SYSTEM - DEV
+   Satu prioritas warna untuk normal, zebra, hover, selected.
+   Tidak mengubah tinggi baris, header, atau garis kolom.
+   ========================================================== */
+
+/* DARK + LIGHT: warna dasar dan zebra */
+html body #content .x-grid3-row,
+html body #divMainGrid .x-grid3-row,
+html body #editorFormGrid .x-grid3-row,
+html body .x-window .x-grid3-row,
+html body #content .x-grid3-row-table,
+html body #divMainGrid .x-grid3-row-table,
+html body #editorFormGrid .x-grid3-row-table,
+html body .x-window .x-grid3-row-table,
+html body #content .x-grid3-row td,
+html body #divMainGrid .x-grid3-row td,
+html body #editorFormGrid .x-grid3-row td,
+html body .x-window .x-grid3-row td {
+    background-color: var(--grid-row-bg) !important;
+}
+
+html body #content .x-grid3-row-alt,
+html body #divMainGrid .x-grid3-row-alt,
+html body #editorFormGrid .x-grid3-row-alt,
+html body .x-window .x-grid3-row-alt,
+html body #content .x-grid3-row-alt .x-grid3-row-table,
+html body #divMainGrid .x-grid3-row-alt .x-grid3-row-table,
+html body #editorFormGrid .x-grid3-row-alt .x-grid3-row-table,
+html body .x-window .x-grid3-row-alt .x-grid3-row-table,
+html body #content .x-grid3-row-alt td,
+html body #divMainGrid .x-grid3-row-alt td,
+html body #editorFormGrid .x-grid3-row-alt td,
+html body .x-window .x-grid3-row-alt td {
+    background-color: var(--grid-row-alt) !important;
+}
+
+/* [SSOT] Hover hard-coded light #BAE6FD / dark #16324A pada blok ID-level
+   (#content/#divMainGrid/#editorFormGrid/.x-window) DIHAPUS — warna hover kini
+   var(--grid-hover-bg) tema via blok SSOT di akhir file. */
+
+/* Selected: prioritas tertinggi */
+html body #content .x-grid3-row-selected,
+html body #divMainGrid .x-grid3-row-selected,
+html body #editorFormGrid .x-grid3-row-selected,
+html body .x-window .x-grid3-row-selected,
+html body #content .x-grid3-row-selected .x-grid3-row-table,
+html body #divMainGrid .x-grid3-row-selected .x-grid3-row-table,
+html body #editorFormGrid .x-grid3-row-selected .x-grid3-row-table,
+html body .x-window .x-grid3-row-selected .x-grid3-row-table,
+html body #content .x-grid3-row-selected td,
+html body #divMainGrid .x-grid3-row-selected td,
+html body #editorFormGrid .x-grid3-row-selected td,
+html body .x-window .x-grid3-row-selected td {
+    background-color: var(--grid-selected-bg) !important;
+}
+
+/* Isi sel transparan agar warna baris terlihat rata */
+html body #content .x-grid3-cell-inner,
+html body #divMainGrid .x-grid3-cell-inner,
+html body #editorFormGrid .x-grid3-cell-inner,
+html body .x-window .x-grid3-cell-inner {
+    background-color: transparent !important;
+}
+
+
+/* ==========================================================
+   ZEBRA STRIPING FIX - MAIN GRID FINAL
+   Target: ExtJS 3.4.1 Main Grid
+   Scope : DEV / #divMainGrid
+   ========================================================== */
+
+/* Baris ganjil — kecualikan saat hover/selected agar state SSOT menang */
+#divMainGrid .x-grid3-body .x-grid3-row:nth-child(odd):not(.x-grid3-row-over):not(.x-grid3-row-selected),
+#divMainGrid .x-grid3-body .x-grid3-row:nth-child(odd):not(.x-grid3-row-over):not(.x-grid3-row-selected) td,
+#divMainGrid .x-grid3-body .x-grid3-row:nth-child(odd):not(.x-grid3-row-over):not(.x-grid3-row-selected) .x-grid3-cell,
+#divMainGrid .x-grid3-body .x-grid3-row:nth-child(odd):not(.x-grid3-row-over):not(.x-grid3-row-selected) .x-grid3-cell-inner {
+    background-color: var(--grid-row-bg, #2D4354) !important;
+    background-image: none !important;
+}
+
+/* Baris genap — kecualikan saat hover/selected agar state SSOT menang */
+#divMainGrid .x-grid3-body .x-grid3-row:nth-child(even):not(.x-grid3-row-over):not(.x-grid3-row-selected),
+#divMainGrid .x-grid3-body .x-grid3-row:nth-child(even):not(.x-grid3-row-over):not(.x-grid3-row-selected) td,
+#divMainGrid .x-grid3-body .x-grid3-row:nth-child(even):not(.x-grid3-row-over):not(.x-grid3-row-selected) .x-grid3-cell,
+#divMainGrid .x-grid3-body .x-grid3-row:nth-child(even):not(.x-grid3-row-over):not(.x-grid3-row-selected) .x-grid3-cell-inner {
+    background-color: var(--grid-row-alt, #253746) !important;
+    background-image: none !important;
+}
+
+/* Hover (BUKAN selected) memakai --grid-hover-bg, semua level sel */
+#divMainGrid .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected),
+#divMainGrid .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected) table,
+#divMainGrid .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected) td,
+#divMainGrid .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell,
+#divMainGrid .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
+    background-color: var(--grid-hover-bg, #18352C) !important;
+    background-image: none !important;
+    color: var(--grid-hover-text, #6EE7B7) !important;
+}
+
+/* Selected row memiliki prioritas (termasuk zebra yang dipilih) */
+#divMainGrid .x-grid3-body .x-grid3-row-selected,
+#divMainGrid .x-grid3-body .x-grid3-row-selected table,
+#divMainGrid .x-grid3-body .x-grid3-row-selected td,
+#divMainGrid .x-grid3-body .x-grid3-row-selected .x-grid3-cell,
+#divMainGrid .x-grid3-body .x-grid3-row-selected .x-grid3-cell-inner {
+    background-color: var(--grid-selected-bg, #3B1D26) !important;
+    background-image: none !important;
+    color: var(--grid-selected-text, #F87171) !important;
+}
+
+/* Hover + selected bersamaan: versi lebih terang */
+#divMainGrid .x-grid3-body .x-grid3-row-over.x-grid3-row-selected,
+#divMainGrid .x-grid3-body .x-grid3-row-over.x-grid3-row-selected table,
+#divMainGrid .x-grid3-body .x-grid3-row-over.x-grid3-row-selected td,
+#divMainGrid .x-grid3-body .x-grid3-row-over.x-grid3-row-selected .x-grid3-cell,
+#divMainGrid .x-grid3-body .x-grid3-row-over.x-grid3-row-selected .x-grid3-cell-inner {
+    background-color: var(--grid-hover-selected-bg, #4C2330) !important;
+    background-image: none !important;
+    color: var(--grid-hover-selected-text, #FCA5A5) !important;
+}
+/* ==========================================================
+   1. FIX SELECTED ROW PRIORITY (MENGALAHKAN :nth-child ZEBRA)
+   ========================================================== */
+html body #divMainGrid .x-grid3-body .x-grid3-row-selected,
+html body #divMainGrid .x-grid3-body .x-grid3-row-selected .x-grid3-row-table,
+html body #divMainGrid .x-grid3-body .x-grid3-row-selected td,
+html body #divMainGrid .x-grid3-body .x-grid3-row-selected .x-grid3-cell,
+html body #divMainGrid .x-grid3-body .x-grid3-row-selected .x-grid3-cell-inner,
+html body #editorFormGrid .x-grid3-body .x-grid3-row-selected,
+html body #editorFormGrid .x-grid3-body .x-grid3-row-selected td,
+html body #editorFormGrid .x-grid3-body .x-grid3-row-selected .x-grid3-cell-inner {
+    background-color: var(--grid-selected-bg, #1d4ed8) !important;
+    color: var(--grid-selected-text, #ffffff) !important;
+    font-weight: 600 !important;
+}
+
+/* ==========================================================
+   2. FIX COMPACT HEADER WRAP (.grid-compact-wrap) HIGH SPECIFICITY
+   ========================================================== */
+html body .grid-compact-wrap .x-grid3-header td,
+html body #editorFormGrid.grid-compact-wrap .x-grid3-header td {
+    vertical-align: middle !important;
+}
+
+html body .grid-compact-wrap .x-grid3-hd-inner,
+html body #editorFormGrid.grid-compact-wrap .x-grid3-hd-inner {
+    white-space: normal !important;
+    text-overflow: clip !important;
+    overflow: visible !important;
+    line-height: 1.2 !important;
+    padding: 4px 4px !important;
+    height: 32px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+}
+
+/* Kolom pertama (nama material / item utama) tetap rata kiri */
+html body .grid-compact-wrap .x-grid3-td-budget_item_id .x-grid3-hd-inner,
+html body .grid-compact-wrap .x-grid3-hd-row td:first-child .x-grid3-hd-inner {
+    justify-content: flex-start !important;
+    text-align: left !important;
+}
+
+html body .grid-compact-wrap .x-grid3-cell-inner,
+html body #editorFormGrid.grid-compact-wrap .x-grid3-cell-inner {
+    padding-left: 5px !important;
+    padding-right: 5px !important;
+}
+/* ==========================================================
+   GLOBAL HOVER & SELECTED ROW FIX — OVERRIDE :nth-child ZEBRA
+   ========================================================== */
+
+/* 1 & 2. [SSOT] HOVER hard-coded dark #163a5f / light #BAE6FD (termasuk varian
+   :nth-child, td, .x-grid3-cell, .x-grid3-cell-inner) DIHAPUS — warna & teks hover
+   kini var(--grid-hover-bg / --grid-hover-text) tema via blok SSOT di akhir file. */
+
+/* 3. SELECTED ROW (Mengalahkan #divMainGrid + :nth-child(odd/even)) */
+html body #divMainGrid .x-grid3-body .x-grid3-row-selected,
+html body #divMainGrid .x-grid3-body .x-grid3-row-selected:nth-child(odd),
+html body #divMainGrid .x-grid3-body .x-grid3-row-selected:nth-child(even),
+html body #divMainGrid .x-grid3-body .x-grid3-row-selected td,
+html body #divMainGrid .x-grid3-body .x-grid3-row-selected .x-grid3-cell,
+html body #divMainGrid .x-grid3-body .x-grid3-row-selected .x-grid3-cell-inner,
+html body #editorFormGrid .x-grid3-body .x-grid3-row-selected,
+html body #editorFormGrid .x-grid3-body .x-grid3-row-selected:nth-child(odd),
+html body #editorFormGrid .x-grid3-body .x-grid3-row-selected:nth-child(even),
+html body #editorFormGrid .x-grid3-body .x-grid3-row-selected td,
+html body #editorFormGrid .x-grid3-body .x-grid3-row-selected .x-grid3-cell,
+html body #editorFormGrid .x-grid3-body .x-grid3-row-selected .x-grid3-cell-inner,
+html body .x-grid3-body .x-grid3-row-selected,
+html body .x-grid3-body .x-grid3-row-selected:nth-child(odd),
+html body .x-grid3-body .x-grid3-row-selected:nth-child(even),
+html body .x-grid3-body .x-grid3-row-selected td,
+html body .x-grid3-body .x-grid3-row-selected .x-grid3-cell,
+html body .x-grid3-body .x-grid3-row-selected .x-grid3-cell-inner {
+    background-color: var(--grid-selected-bg, #3B1D26) !important;
+    background-image: none !important;
+    color: var(--grid-selected-text, #FCA5A5) !important;
+    font-weight: 600 !important;
+}
+
+html body .x-grid3-body .x-grid3-row-selected .x-grid3-cell-inner * {
+    color: #ffffff !important;
+}
+
+/* ==========================================================================
+   GRID ROW SPACING SYSTEM — SSOT (app-theme.css)
+   ==========================================================================
+   Variabel kepadatan grid (row height, padding sel, font, header) didefinisikan
+   SEKALI di sini untuk SEMUA tema, lalu dipakai rule di bawah. Helper JS
+   (GRID_ROW_H di js-func/mainFunction.js) membaca --grid-row-h saat load
+   sehingga CSS & JS selalu sinkron dari satu sumber.
+   ========================================================================== */
+:root, html[data-theme="default"] {
+  --grid-row-h: 42px;          /* tinggi target baris grid */
+  --grid-head-h: 44px;         /* tinggi target header grid */
+  --grid-cell-px: 12px;        /* padding horizontal sel */
+  --grid-cell-h-px: 12px;      /* padding vertikal sel */
+  --grid-font-size: 13.5px;    /* font body grid */
+  --grid-line-height: 1.4;     /* line-height teks sel */
+  --grid-border-color: rgba(255, 255, 255, 0.06); /* garis pemisah antar-row tipis */
+  --grid-row-h-compact: 32px;  /* varian kompak (grid di popup kecil / form detail) */
+}
+html[data-theme="dark"], body.dark-theme, body.dark-mode {
+  --grid-row-h: 42px;
+  --grid-head-h: 44px;
+  --grid-cell-px: 12px;
+  --grid-cell-h-px: 12px;
+  --grid-font-size: 13.5px;
+  --grid-line-height: 1.4;
+  --grid-border-color: rgba(255, 255, 255, 0.06);
+  --grid-row-h-compact: 32px;
+}
+html[data-theme="light"], body.light-theme, body.light-mode {
+  --grid-row-h: 42px;
+  --grid-head-h: 44px;
+  --grid-cell-px: 12px;
+  --grid-cell-h-px: 12px;
+  --grid-font-size: 13.5px;
+  --grid-line-height: 1.4;
+  --grid-border-color: rgba(0, 0, 0, 0.08);
+  --grid-row-h-compact: 32px;
+}
+
+/* Varian kompak: grid di dalam popup kecil / form detail memakai tinggi lebih pendek.
+   Cara pakai: tambahkan class "grid-compact" pada panel grid. */
+.grid-compact {
+  --grid-row-h: var(--grid-row-h-compact, 32px);
+  --grid-cell-h-px: 8px;
+}
+
+/* Sel grid: padding + font + line-height menentukan tinggi aktual baris.
+   box-sizing border-box agar border-bottom 1px dihitung di dalam tinggi sel,
+   sehingga tinggi row konsisten = var(--grid-row-h) tanpa loncat saat scroll. */
+html body .x-grid3-cell-inner {
+  padding: var(--grid-cell-h-px) var(--grid-cell-px);
+  font-size: var(--grid-font-size);
+  line-height: var(--grid-line-height);
+  box-sizing: border-box;
+  vertical-align: middle;
+}
+/* Header grid: tinggi konsisten + padding sama seperti sel */
+html body .x-grid3-hd-inner {
+  padding: var(--grid-cell-px);
+  min-height: var(--grid-head-h);
+  box-sizing: border-box;
+  vertical-align: middle;
+}
+/* Garis pemisah antar-row: tipis & halus (bukan blok warna) */
+html body .x-grid3-row td,
+html body .x-grid3-row .x-grid3-cell {
+  border-bottom: 1px solid var(--grid-border-color);
+}
+/* Kolom checkbox: padding vertikal sama, horizontal kecil agar ikon tetap center */
+html body .x-grid3-body .x-grid3-check-col-td .x-grid3-cell-inner {
+  padding: var(--grid-cell-h-px) 6px;
+  text-align: center;
+}
+/* Kolom angka: rata kanan + angka lebar tetap (tabular) */
+html body .x-grid3-col-number .x-grid3-cell-inner,
+html body td.num-right .x-grid3-cell-inner {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   GRID ROW STATE SYSTEM — SSOT (app-theme.css)
+   ==========================================================================
+   Satu blok pamungkas untuk seluruh state baris grid ExtJS 3.4.1:
+   normal, zebra (.x-grid3-row-alt), hover (.x-grid3-row-over),
+   selected (.x-grid3-row-selected), dan kombinasi hover+selected.
+   Warna latar diterapkan pada SEMUA level (row, row-table, td/cell,
+   cell-inner) agar tidak ada lapisan yang menutupi warna state.
+   Tema dibaca dari html[data-theme] (light/dark) via variabel
+   --grid-row-bg, --grid-row-alt, --grid-hover-bg, --grid-selected-bg,
+   --grid-selected-text yang didefinisikan di blok palet di atas.
+   Semua !important di sini sengaja: untuk mengalahkan override lama
+   (rgba gelap, #A8D5A2, #1d4ed8, dsb.) yang sebelumnya menimpa state.
+   ========================================================================== */
+
+/* Variabel hover/selected per tema (fallback aman bila blok palet belum mendefinisikannya).
+   Skema warna persis palet badge status GRN:
+   - DARK  : HOVER #18352c/teks #6ee7b7/border #34d399 ("Diterima Penuh");
+             SELECTED #3b1d26/teks #f87171/border #ef4444 ("BELUM BAYAR");
+             HOVER+SELECTED #4c2330/teks #fca5a5.
+   - LIGHT : HOVER #d1fae5/teks #065f46/border #10b981;
+             SELECTED #fee2e2/teks #991b1b/border #ef4444;
+             HOVER+SELECTED #fecaca/teks #7f1d1d. */
+:root, html[data-theme="default"] {
+  --grid-hover-bg: #D1FAE5;
+  --grid-hover-text: #065F46;
+  --grid-hover-border: #10B981;
+  --grid-selected-bg: #FEE2E2;
+  --grid-selected-text: #991B1B;
+  --grid-selected-border: #EF4444;
+  --grid-hover-selected-bg: #FECACA;
+  --grid-hover-selected-text: #7F1D1D;
+}
+html[data-theme="dark"], body.dark-theme, body.dark-mode {
+  --grid-hover-bg: #18352C;
+  --grid-hover-text: #6EE7B7;
+  --grid-hover-border: #34D399;
+  --grid-selected-bg: #3B1D26;
+  --grid-selected-text: #F87171;
+  --grid-selected-border: #EF4444;
+  --grid-hover-selected-bg: #4C2330;
+  --grid-hover-selected-text: #FCA5A5;
+}
+html[data-theme="light"], body.light-theme, body.light-mode {
+  --grid-hover-bg: #D1FAE5;
+  --grid-hover-text: #065F46;
+  --grid-hover-border: #10B981;
+  --grid-selected-bg: #FEE2E2;
+  --grid-selected-text: #991B1B;
+  --grid-selected-border: #EF4444;
+  --grid-hover-selected-bg: #FECACA;
+  --grid-hover-selected-text: #7F1D1D;
+}
+
+/* --- 1. BARIS NORMAL (row, table, sel, inner) --- */
+html body .x-grid3-row,
+html body .x-grid3-row table.x-grid3-row-table,
+html body .x-grid3-row td,
+html body .x-grid3-row td.x-grid3-cell,
+html body .x-grid3-row .x-grid3-cell-inner {
+  background-color: var(--grid-row-bg) !important;
+  background-image: none !important;
+  color: var(--grid-cell-text) !important;
+}
+
+/* --- 1b. ZEBRA via :nth-child (ExtJS tidak selalu memberi .x-grid3-row-alt;
+        rule lama #divMainGrid … :nth-child(even) memakai !important juga,
+        jadi selector di sini sengaja setara kuatnya dan diletakkan SETELAH
+        blok lama sehingga menang dalam source order pada specificity sama) --- */
+html body .x-grid3-body .x-grid3-row:nth-child(even):not(.x-grid3-row-over):not(.x-grid3-row-selected),
+html body .x-grid3-body .x-grid3-row:nth-child(even):not(.x-grid3-row-over):not(.x-grid3-row-selected) table.x-grid3-row-table,
+html body .x-grid3-body .x-grid3-row:nth-child(even):not(.x-grid3-row-over):not(.x-grid3-row-selected) td,
+html body .x-grid3-body .x-grid3-row:nth-child(even):not(.x-grid3-row-over):not(.x-grid3-row-selected) td.x-grid3-cell,
+html body .x-grid3-body .x-grid3-row:nth-child(even):not(.x-grid3-row-over):not(.x-grid3-row-selected) .x-grid3-cell-inner {
+  background-color: var(--grid-row-alt) !important;
+  background-image: none !important;
+}
+
+/* --- 2. BARIS ZEBRA / SELANG-SELING --- */
+html body .x-grid3-row-alt,
+html body .x-grid3-row-alt table.x-grid3-row-table,
+html body .x-grid3-row-alt td,
+html body .x-grid3-row-alt td.x-grid3-cell,
+html body .x-grid3-row-alt .x-grid3-cell-inner {
+  background-color: var(--grid-row-alt) !important;
+  background-image: none !important;
+  color: var(--grid-cell-text) !important;
+}
+
+/* --- 3. HOVER (row yang sedang di-over, BELUM dipilih) --- */
+html body .x-grid3-row-over:not(.x-grid3-row-selected),
+html body .x-grid3-row-over:not(.x-grid3-row-selected) table,
+html body .x-grid3-row-over:not(.x-grid3-row-selected) table.x-grid3-row-table,
+html body .x-grid3-row-over:not(.x-grid3-row-selected) td,
+html body .x-grid3-row-over:not(.x-grid3-row-selected) td.x-grid3-cell,
+html body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell,
+html body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner,
+html body .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected):nth-child(odd),
+html body .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected):nth-child(even),
+html body .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected):nth-child(odd) table,
+html body .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected):nth-child(even) table,
+html body .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected):nth-child(odd) table.x-grid3-row-table,
+html body .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected):nth-child(even) table.x-grid3-row-table,
+html body .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected):nth-child(odd) td,
+html body .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected):nth-child(even) td,
+html body .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected):nth-child(odd) td.x-grid3-cell,
+html body .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected):nth-child(even) td.x-grid3-cell,
+html body .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected):nth-child(odd) .x-grid3-cell,
+html body .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected):nth-child(even) .x-grid3-cell,
+html body .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected):nth-child(odd) .x-grid3-cell-inner,
+html body .x-grid3-body .x-grid3-row-over:not(.x-grid3-row-selected):nth-child(even) .x-grid3-cell-inner {
+  background-color: var(--grid-hover-bg) !important;
+  background-image: none !important;
+  color: var(--grid-hover-text) !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+/* Indikator kiri halus saat hover (border-left 3px aksen hijau) */
+html body .x-grid3-row-over:not(.x-grid3-row-selected) td.x-grid3-col-0,
+html body .x-grid3-row-over:not(.x-grid3-row-selected) td:first-child {
+  border-left: 3px solid var(--grid-hover-border, #34D399) !important;
+}
+
+/* --- 4. SELECTED (termasuk zebra yang dipilih, dan :nth-child odd/even) --- */
+html body .x-grid3-row-selected,
+html body .x-grid3-row-alt.x-grid3-row-selected,
+html body .x-grid3-row-selected table,
+html body .x-grid3-row-selected table.x-grid3-row-table,
+html body .x-grid3-row-selected td,
+html body .x-grid3-row-selected td.x-grid3-cell,
+html body .x-grid3-row-selected td.x-grid3-col,
+html body .x-grid3-row-selected .x-grid3-cell,
+html body .x-grid3-row-selected .x-grid3-cell-inner,
+html body .x-grid3-body .x-grid3-row-selected:nth-child(odd),
+html body .x-grid3-body .x-grid3-row-selected:nth-child(even),
+html body .x-grid3-body .x-grid3-row-selected:nth-child(odd) table,
+html body .x-grid3-body .x-grid3-row-selected:nth-child(even) table,
+html body .x-grid3-body .x-grid3-row-selected:nth-child(odd) table.x-grid3-row-table,
+html body .x-grid3-body .x-grid3-row-selected:nth-child(even) table.x-grid3-row-table,
+html body .x-grid3-body .x-grid3-row-selected:nth-child(odd) td,
+html body .x-grid3-body .x-grid3-row-selected:nth-child(even) td,
+html body .x-grid3-body .x-grid3-row-selected:nth-child(odd) td.x-grid3-cell,
+html body .x-grid3-body .x-grid3-row-selected:nth-child(even) td.x-grid3-cell,
+html body .x-grid3-body .x-grid3-row-selected:nth-child(odd) .x-grid3-cell,
+html body .x-grid3-body .x-grid3-row-selected:nth-child(even) .x-grid3-cell,
+html body .x-grid3-body .x-grid3-row-selected:nth-child(odd) .x-grid3-cell-inner,
+html body .x-grid3-body .x-grid3-row-selected:nth-child(even) .x-grid3-cell-inner {
+  background-color: var(--grid-selected-bg) !important;
+  background-image: none !important;
+  color: var(--grid-selected-text) !important;
+  font-weight: 600 !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+/* Teks di dalam sel selected (span/a/link) tetap terbaca */
+html body .x-grid3-row-selected .x-grid3-cell-inner,
+html body .x-grid3-row-selected .x-grid3-cell-inner span,
+html body .x-grid3-row-selected .x-grid3-cell-inner a,
+html body .x-grid3-row-selected .x-grid3-cell-inner * {
+  color: var(--grid-selected-text) !important;
+}
+
+/* --- 5. HOVER + SELECTED bersamaan: versi selected lebih terang, teks tetap terbaca --- */
+html body .x-grid3-row-over.x-grid3-row-selected,
+html body .x-grid3-row-over.x-grid3-row-selected table,
+html body .x-grid3-row-over.x-grid3-row-selected table.x-grid3-row-table,
+html body .x-grid3-row-over.x-grid3-row-selected td,
+html body .x-grid3-row-over.x-grid3-row-selected td.x-grid3-cell,
+html body .x-grid3-row-over.x-grid3-row-selected .x-grid3-cell,
+html body .x-grid3-row-over.x-grid3-row-selected .x-grid3-cell-inner,
+html body .x-grid3-row-over.x-grid3-row-selected .x-grid3-cell-inner *,
+html body .x-grid3-body .x-grid3-row-over.x-grid3-row-selected:nth-child(odd),
+html body .x-grid3-body .x-grid3-row-over.x-grid3-row-selected:nth-child(even),
+html body .x-grid3-body .x-grid3-row-over.x-grid3-row-selected:nth-child(odd) table,
+html body .x-grid3-body .x-grid3-row-over.x-grid3-row-selected:nth-child(even) table,
+html body .x-grid3-body .x-grid3-row-over.x-grid3-row-selected:nth-child(odd) table.x-grid3-row-table,
+html body .x-grid3-body .x-grid3-row-over.x-grid3-row-selected:nth-child(even) table.x-grid3-row-table,
+html body .x-grid3-body .x-grid3-row-over.x-grid3-row-selected:nth-child(odd) td,
+html body .x-grid3-body .x-grid3-row-over.x-grid3-row-selected:nth-child(even) td,
+html body .x-grid3-body .x-grid3-row-over.x-grid3-row-selected:nth-child(odd) td.x-grid3-cell,
+html body .x-grid3-body .x-grid3-row-over.x-grid3-row-selected:nth-child(even) td.x-grid3-cell,
+html body .x-grid3-body .x-grid3-row-over.x-grid3-row-selected:nth-child(odd) .x-grid3-cell,
+html body .x-grid3-body .x-grid3-row-over.x-grid3-row-selected:nth-child(even) .x-grid3-cell,
+html body .x-grid3-body .x-grid3-row-over.x-grid3-row-selected:nth-child(odd) .x-grid3-cell-inner,
+html body .x-grid3-body .x-grid3-row-over.x-grid3-row-selected:nth-child(even) .x-grid3-cell-inner {
+  background-color: var(--grid-hover-selected-bg, var(--grid-selected-bg)) !important;
+  background-image: none !important;
+  color: var(--grid-hover-selected-text, var(--grid-selected-text)) !important;
+}
+
+/* --- 6. Indikator kiri pada row terpilih (inset merah agar tetap jelas saat hover+selected) --- */
+html body .x-grid3-row-selected td.x-grid3-col-0,
+html body .x-grid3-row-selected td:first-child,
+html body .x-grid3-row-over.x-grid3-row-selected td.x-grid3-col-0,
+html body .x-grid3-row-over.x-grid3-row-selected td:first-child {
+  box-shadow: inset 3px 0 0 var(--grid-selected-border, #F87171) !important;
+  border-left: 3px solid var(--grid-selected-border, #F87171) !important;
+}
+
+/* --- 7. getRowClass kustom (aging/stock) tetap menandai teks,
+         tapi latar hover/selected tetap ditangani rule di atas --- */
+html body .x-grid3-row-ap-zero .x-grid3-cell-inner,
+html body .x-grid3-row-ar-zero .x-grid3-cell-inner { color: inherit !important; }
+html body .x-grid3-row-ap-old .x-grid3-cell-inner,
+html body .x-grid3-row-ar-old .x-grid3-cell-inner { color: inherit !important; }
+html body .grid-red-row .x-grid3-cell,
+html body .grid-yellow-row .x-grid3-cell,
+html body .grid-purple-row .x-grid3-cell,
+html body .grid-green-row .x-grid3-cell,
+html body .grid-blue-row .x-grid3-cell,
+html body .grid-silver-row .x-grid3-cell { background-color: transparent !important; }
+
+/* --- 8. Pengecualian grid ber-class kustom .x-grid3-hd-row-user-* (mis. m.supplier
+        dTeal, PO costs 3f474c): blok lama per-grid (mis. .x-grid3-hd-row-user-dTeal
+        .x-grid3-row-over/.x-grid3-row-selected .x-grid3-cell) DIHAPUS dari atas,
+        sehingga warna state di sini PASTI mengikuti var(--grid-*) tema.
+        Selector sengaja memakai :not() agar menang melawan sisa override
+        ber-specificity setara yang mungkin masih ada di blok lama. --- */
+html body .x-grid3-hd-row-user-dTeal .x-grid3-row-over:not(.x-grid3-row-selected),
+html body .x-grid3-hd-row-user-3f474c .x-grid3-row-over:not(.x-grid3-row-selected),
+html body .x-grid3-hd-row-user-dTeal .x-grid3-row-over:not(.x-grid3-row-selected) td,
+html body .x-grid3-hd-row-user-3f474c .x-grid3-row-over:not(.x-grid3-row-selected) td,
+html body .x-grid3-hd-row-user-dTeal .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell,
+html body .x-grid3-hd-row-user-3f474c .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell,
+html body .x-grid3-hd-row-user-dTeal .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner,
+html body .x-grid3-hd-row-user-3f474c .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
+  background-color: var(--grid-hover-bg) !important;
+  background-image: none !important;
+  color: var(--grid-hover-text) !important;
+}
+html body .x-grid3-hd-row-user-dTeal .x-grid3-row-selected,
+html body .x-grid3-hd-row-user-3f474c .x-grid3-row-selected,
+html body .x-grid3-hd-row-user-dTeal .x-grid3-row-over.x-grid3-row-selected,
+html body .x-grid3-hd-row-user-3f474c .x-grid3-row-over.x-grid3-row-selected,
+html body .x-grid3-hd-row-user-dTeal .x-grid3-row-selected td,
+html body .x-grid3-hd-row-user-3f474c .x-grid3-row-selected td,
+html body .x-grid3-hd-row-user-dTeal .x-grid3-row-selected .x-grid3-cell,
+html body .x-grid3-hd-row-user-3f474c .x-grid3-row-selected .x-grid3-cell,
+html body .x-grid3-hd-row-user-dTeal .x-grid3-row-selected .x-grid3-cell-inner,
+html body .x-grid3-hd-row-user-3f474c .x-grid3-row-selected .x-grid3-cell-inner {
+  background-color: var(--grid-selected-bg) !important;
+  background-image: none !important;
+  color: var(--grid-selected-text) !important;
+}
+
+/* --- 9. HOVER+SELECTED untuk grid kustom .x-grid3-hd-row-user-*: versi lebih terang --- */
+html body .x-grid3-hd-row-user-dTeal .x-grid3-row-over.x-grid3-row-selected,
+html body .x-grid3-hd-row-user-3f474c .x-grid3-row-over.x-grid3-row-selected,
+html body .x-grid3-hd-row-user-dTeal .x-grid3-row-over.x-grid3-row-selected td,
+html body .x-grid3-hd-row-user-3f474c .x-grid3-row-over.x-grid3-row-selected td,
+html body .x-grid3-hd-row-user-dTeal .x-grid3-row-over.x-grid3-row-selected .x-grid3-cell,
+html body .x-grid3-hd-row-user-3f474c .x-grid3-row-over.x-grid3-row-selected .x-grid3-cell,
+html body .x-grid3-hd-row-user-dTeal .x-grid3-row-over.x-grid3-row-selected .x-grid3-cell-inner,
+html body .x-grid3-hd-row-user-3f474c .x-grid3-row-over.x-grid3-row-selected .x-grid3-cell-inner {
+  background-color: var(--grid-hover-selected-bg, var(--grid-selected-bg)) !important;
+  background-image: none !important;
+  color: var(--grid-selected-text) !important;
+}
+
+/* ==========================================================================
+   10. TABEL HTML BIASA (non-ExtJS): hover & selected seragam
+   Dipakai tabel polos di halaman report/detail (mis. .proyek-dtl-table,
+   .detail-panel-container, #poDtlContainer) agar nuansa sama dengan grid.
+   ========================================================================== */
+html body table tbody tr:not(.x-grid3-row):hover,
+html body table tbody tr:not(.x-grid3-row):hover td {
+  background-color: var(--grid-hover-bg) !important;
+  background-image: none !important;
+  color: var(--grid-hover-text) !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+html body table tbody tr.selected:not(.x-grid3-row),
+html body table tbody tr.selected:not(.x-grid3-row) td,
+html body table tbody tr.active:not(.x-grid3-row),
+html body table tbody tr.active:not(.x-grid3-row) td,
+html body table tbody tr.row-selected:not(.x-grid3-row),
+html body table tbody tr.row-selected:not(.x-grid3-row) td {
+  background-color: var(--grid-selected-bg) !important;
+  background-image: none !important;
+  color: var(--grid-selected-text) !important;
+  font-weight: 600;
+}
+html body table tbody tr.selected:not(.x-grid3-row):hover,
+html body table tbody tr.selected:not(.x-grid3-row):hover td,
+html body table tbody tr.active:not(.x-grid3-row):hover,
+html body table tbody tr.active:not(.x-grid3-row):hover td,
+html body table tbody tr.row-selected:not(.x-grid3-row):hover,
+html body table tbody tr.row-selected:not(.x-grid3-row):hover td {
+  background-color: var(--grid-hover-selected-bg, var(--grid-selected-bg)) !important;
+  background-image: none !important;
+  color: var(--grid-hover-selected-text, var(--grid-selected-text)) !important;
+}
+html body table tbody tr.selected:not(.x-grid3-row) td:first-child,
+html body table tbody tr.active:not(.x-grid3-row) td:first-child,
+html body table tbody tr.row-selected:not(.x-grid3-row) td:first-child {
+  box-shadow: inset 3px 0 0 var(--grid-selected-border, #F87171) !important;
 }

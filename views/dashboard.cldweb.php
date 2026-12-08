@@ -35,7 +35,7 @@ $mainMenus = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 <script src="../assets/js/chart.umd.js?v=<?= @filemtime(__DIR__ . '/../assets/js/chart.umd.js') ?: date('YmdHis') ?>"></script>
 <link rel="stylesheet" href="../assets/css/fonts.css?v=<?= @filemtime(__DIR__ . '/../assets/css/fonts.css') ?: date('YmdHis') ?>">
 
-    <link rel="stylesheet" type="text/css" href="../css/app-theme.css" />
+    <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
 </head>
 <?php $favVer = date('YmdHis'); ?>
 <link rel="shortcut icon" href="../favicon.ico?v=<?=$favVer?>" type="image/x-icon">
@@ -704,7 +704,7 @@ async function loadProfitability() {
             else if (Number(margin) >= 0) { cls = 'bg-emerald-950 text-emerald-300 border border-emerald-800'; txt = 'SURPLUS'; mtxt = Number(margin).toFixed(1) + '%'; }
             else { cls = 'bg-rose-950 text-rose-300 border border-rose-800'; txt = 'DEFISIT'; mtxt = Number(margin).toFixed(1) + '%'; }
             const tr = document.createElement('tr');
-            tr.className = 'hover:bg-[#071d30]/40 transition';
+            tr.className = 'hover:bg-[#18352c] hover:text-[#6ee7b7] transition';
             tr.innerHTML = `
 <td class="p-3 font-semibold text-white">${esc(r.name)}<br><span class="text-xs text-slate-400 font-normal">${esc(r.status)} · progres ${Number(r.progress)}%</span></td>
 <td class="p-3 text-right text-slate-300">${fmtRp(r.contract_dpp)}<br><span class="text-xs text-slate-400">Ditagih ${fmtRp(r.billed_dpp)}</span></td>
@@ -735,7 +735,7 @@ async function loadFinancialAging() {
         defs.forEach(x => {
             const d = x.d || {};
             const tr = document.createElement('tr');
-            tr.className = 'hover:bg-[#071d30]/40 transition';
+            tr.className = 'hover:bg-[#18352c] hover:text-[#6ee7b7] transition';
             tr.innerHTML = `
 <td class="p-2.5 font-semibold text-white"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${x.badge}">${x.tag}</span> ${x.label}</td>
 <td class="p-2.5 text-right text-slate-300">${fmtRp(d.age_30)}</td>
@@ -812,7 +812,7 @@ async function loadTaxRates() {
         rates.forEach(r => {
             const mult = Number(r.unit_multiplier) > 1 ? ` <span class="text-xs text-slate-400">(per ${Number(r.unit_multiplier)})</span>` : '';
             const tr = document.createElement('tr');
-            tr.className = 'hover:bg-[#071d30]/40 transition';
+            tr.className = 'hover:bg-[#18352c] hover:text-[#6ee7b7] transition';
             tr.innerHTML = `
 <td class="p-2 font-bold text-white">${esc(r.currency_code)}${mult}<br><span class="text-xs text-slate-400 font-normal">${esc(r.currency_name || '')}</span></td>
 <td class="p-2 text-cyan-300">${esc(j.kmk_number || '-')}</td>
@@ -932,7 +932,7 @@ async function loadMaterialMonitoring() {
         items.forEach(it => {
             const st = MAT_STATUS[it.status] || MAT_STATUS.ON_TRACK;
             const tr = document.createElement('tr');
-            tr.className = 'hover:bg-[#071d30]/40 transition';
+            tr.className = 'hover:bg-[#18352c] hover:text-[#6ee7b7] transition';
             tr.innerHTML = `
 <td class="p-3 font-semibold text-white">${esc(it.item_code || '-')}<br><span class="text-xs text-slate-400 font-normal">${esc(it.item_name)}</span></td>
 <td class="p-3 text-center text-slate-400">${esc(it.unit || '-')}</td>

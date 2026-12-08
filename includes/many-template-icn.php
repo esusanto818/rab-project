@@ -1,31 +1,20 @@
 <?php
-$B = rtrim(dirname($_SERVER["SCRIPT_NAME"] ?? "/"), "/");
-if ($B === "") {
-    $B = "/";
-}
-$favVer = date('YmdHis');
-$themeFile = __DIR__ . "/../css/app-standard.css";
-$themeVersion = is_file($themeFile) ? (string) filemtime($themeFile) : date('Ymd');
-$themeHref = $B . "/css/app-standard.css?v=" . rawurlencode($themeVersion);
-?>
-<script type="text/javascript">
-  (function() {
-    var theme = 'dark';
-    try {
-      var saved = window.localStorage.getItem('app_theme');
-      if (saved === 'dark' || saved === 'light') theme = saved;
-    } catch (e) {
-      // Storage can be unavailable in private or restricted browsing contexts.
-    }
-    document.documentElement.setAttribute('data-theme', theme);
+// Gunakan satu sumber URL aplikasi untuk semua asset bersama.
+require_once __DIR__ . '/../php-func/app.url.php';
 
-    window.addEventListener('storage', function(e) {
-      if (e.key === 'app_theme' && (e.newValue === 'dark' || e.newValue === 'light')) {
-        document.documentElement.setAttribute('data-theme', e.newValue);
-      }
-    });
-  })();
-</script>
+// BASE_URL memiliki trailing slash; hilangkan agar pola URL konsisten.
+$B = rtrim(BASE_URL, '/');
+
+$favVer = date('YmdHis');
+$themeFile = __DIR__ . '/../css/app-standard.css';
+$themeVersion = is_file($themeFile)
+    ? (string) filemtime($themeFile)
+    : date('Ymd');
+
+$themeHref = $B . '/css/app-standard.css?v=' . rawurlencode($themeVersion);
+?>
+<script type="text/javascript"
+  src="<?=htmlspecialchars($B . '/js-func/theme.global.js?v=' . rawurlencode($themeVersion), ENT_QUOTES, 'UTF-8')?>"></script>
 <link rel="shortcut icon" href="<?=htmlspecialchars($B . '/favicon.ico?v=' . $favVer, ENT_QUOTES, 'UTF-8')?>" type="image/x-icon">
 <link rel="icon" href="<?=htmlspecialchars($B . '/favicon.ico?v=' . $favVer, ENT_QUOTES, 'UTF-8')?>" type="image/x-icon">
 <link rel="apple-touch-icon" href="<?=htmlspecialchars($B . '/favicon.ico?v=' . $favVer, ENT_QUOTES, 'UTF-8')?>">
@@ -46,9 +35,7 @@ $themeHref = $B . "/css/app-standard.css?v=" . rawurlencode($themeVersion);
       for (var i = 0; i < links.length; i++) {
         var link = links[i];
         var href = link.href || '';
-        if (/\/css\/app-theme\.css(?:[?#]|$)/i.test(href)) {
-          link.parentNode.removeChild(link);
-        } else if (/\/css\/app-standard\.css(?:[?#]|$)/i.test(href)) {
+        if (/\/css\/app-standard\.css(?:[?#]|$)/i.test(href)) {
           if (link === official && !keptOfficial) {
             keptOfficial = true;
           } else if (link.parentNode) {

@@ -1,0 +1,35 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e3]:
+      - heading [level=1] [ref=e4]:
+        - text: Customer
+        - emphasis [ref=e5]: Payment Entry
+      - button "+ Tambah Pembayaran" [ref=e6] [cursor=pointer]
+    - table [ref=e9]:
+      - rowgroup [ref=e10]:
+        - row [ref=e11]:
+          - columnheader "No. Bayar" [ref=e12]
+          - columnheader "Tanggal" [ref=e13]
+          - columnheader "Pelanggan" [ref=e14]
+          - columnheader "Total Diterima" [ref=e15]
+          - columnheader "Pakai Deposit" [ref=e16]
+          - columnheader "Aksi" [ref=e17]
+      - rowgroup [ref=e18]:
+        - row [ref=e19]:
+          - cell "Tidak ada data." [ref=e20]
+  - generic:
+    - generic:
+      - generic:
+        - heading "Penerimaan Pembayaran" [level=3]
+        - button "×"
+      - generic:
+        - generic:
+          - generic:
+            - generic: Customer
+            - combobox
+          - generic:
+            - generic: Tgl Bayar
+            - textbox
+        - generic:
+          - button "Batal"
+          - button "Simpan"

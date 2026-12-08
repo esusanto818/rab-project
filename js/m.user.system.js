@@ -618,8 +618,7 @@ Ext.onReady(function() {
                             text: '➕ Add Form',
                             id: 'btnAddItem',
                             cls: 'btn-dark',
- +
-                                   ' border-radius:6px !important; padding:6px 14px !important; font-size:12px !important;' +
+                            style: 'border-radius:6px !important; padding:6px 14px !important; font-size:12px !important;' +
                                    ' font-weight:600 !important; height:32px !important;',
                             listeners: {
                                 click: function() {
@@ -642,8 +641,7 @@ Ext.onReady(function() {
                             text: '🎭 Apply Role',
                             id: 'btnApplyRole',
                             cls: 'btn-dark',
- +
-                                   ' border-radius:6px !important; padding:6px 14px !important; font-size:12px !important;' +
+                            style: 'border-radius:6px !important; padding:6px 14px !important; font-size:12px !important;' +
                                    ' font-weight:600 !important; height:32px !important; margin-left:8px !important;',
                             listeners: {
                                 click: function() {

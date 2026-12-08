@@ -1,0 +1,12 @@
+## FINDING-ID — Short title
+- Severity: `CRITICAL | HIGH | MEDIUM | LOW`
+- Status: `OPEN | IN_PROGRESS | BLOCKED | NOT_TESTED | VERIFIED | ACCEPTED_RISK | DUPLICATE | WONT_FIX`
+- Location: `path:line`
+- Evidence: 
+- Reproduction / failure scenario: 
+- Impact: 
+- Root cause: 
+- Proposed minimal fix: 
+- Dependency / regression targets: 
+- Test case and result: 
+- Approval reference: 

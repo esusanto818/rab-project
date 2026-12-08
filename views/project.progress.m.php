@@ -21,7 +21,7 @@ $appBase = rtrim(BASE_URL, '/') . '/';
 <title>Lapor Progress</title>
 <link rel="manifest" href="<?= htmlspecialchars($appBase, ENT_QUOTES, "UTF-8") ?>manifest.progress.json">
 <link rel="apple-touch-icon" href="<?= htmlspecialchars($appBase, ENT_QUOTES, "UTF-8") ?>assets/icon-192.png">
-<link rel="stylesheet" href="../css/app-theme.css">
+<link rel="stylesheet" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 

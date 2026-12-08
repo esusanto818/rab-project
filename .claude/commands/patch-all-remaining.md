@@ -1,23 +1,36 @@
 ---
-description: Eksekusi berantai seluruh sisa temuan OPEN di docs/DEEP_AUDIT_REGISTER.md (Batch 3, Batch 4, hingga 100% VERIFIED) menggunakan fullstack-patcher.
+description: Patch bertahap hanya untuk finding ID yang secara eksplisit disetujui pengguna.
+argument-hint: "[finding-id ...]"
 ---
 
-Baca `docs/DEEP_AUDIT_REGISTER.md` dan selesaikan **seluruh temuan yang masih berstatus `OPEN`** secara berurutan per batch sampai 100% berstatus `VERIFIED`:
+## CSS-FIRST PROJECT PHASE GATE (MANDATORY)
 
-### Urutan Eksekusi Berantai
-1. **PATCH BATCH 3 (Backend User & RBAC):**
-   - **GAP-USR-01 (HIGH):** Bungkus mutasi hak akses/user (`cmdQ()` / modul user & role) ke dalam transaksi eksplisit `BEGIN/COMMIT` dengan `ROLLBACK` otomatis saat error.
-   - **GAP-USR-02 (MEDIUM):** Lengkapi pemetaan `endpointAliases` agar modul/endpoint baru tidak terblokir 403.
-   - **GAP-USR-03 (MEDIUM):** Tambahkan validasi eksistensi `form_id` pada penyimpanan User Role agar tidak masuk data sampah.
-2. **PATCH BATCH 4 (Frontend Lifecycle & Infrastruktur E2E):**
-   - **GAP-USR-04 (LOW):** Ganti manipulasi DOM langsung di modul User System agar sinkron dengan ExtJS 3.4.1 component lifecycle.
-   - **FA-01 (HIGH):** Perbaiki infrastruktur login E2E test (`tests/run_e2e_client_supplied.php` / `127.0.0.1:8098`) agar pengujian otomatis lulus.
-3. **PATCH BATCH 5 (Final Audit Sweep):**
-   - Cek ulang seluruh tabel di `docs/DEEP_AUDIT_REGISTER.md`. Jika masih ada item lain yang berstatus `OPEN` atau `PARTIAL`, tuntaskan hingga seluruh temuan berstatus `VERIFIED`.
+Fase proyek saat ini adalah CSS-FIRST. Sampai pengguna secara
+eksplisit menyatakan bahwa seluruh pekerjaan CSS telah selesai:
 
-### Aturan Wajib (Hard Gate)
-- Delegasikan pengerjaan kode ke sub-agent `fullstack-patcher`.
-- **Backup Wajib:** Sebelum menyunting file apa pun, wajib salin ke `tmp_bak/<nama_file>.bak`.
-- **Surgical Edit & Verifikasi:** Gunakan `Edit` terarah (dilarang full-rewrite untuk file `> 150` baris) dan jalankan `./verify_patch_diff.sh tmp_bak/<nama_file>.bak <target>` setiap selesai 1 file.
-- **Isolasi CSS:** Dilarang menyentuh `css/app-theme.css`.
-- **Penutupan Register:** Ubah seluruh status temuan di `docs/DEEP_AUDIT_REGISTER.md` menjadi `VERIFIED`, ubah `Audit Status` menjadi `COMPLETE`, dan catat log lengkap di `docs/SESSION_LOG.md`.
+- Audit dan patch hanya boleh membahas CSS, theme, layout, grid,
+  button, responsive, dan regresi visual.
+- DILARANG memulai audit atau patch business logic, PHP, JavaScript
+  fungsional, CRUD, endpoint, SQL, database, RBAC, security,
+  accounting, atau integrasi backend.
+- Command/agent yang tugasnya berada di luar fase CSS harus berhenti
+  pada pemeriksaan ini, menjelaskan bahwa tugas ditunda, dan tidak
+  menjalankan audit tersebut.
+- Jika masalah CSS tampak membutuhkan perubahan non-CSS, catat bukti
+  dan minta izin eksplisit. Jangan mengubah file non-CSS.
+- Jangan menganggap approval patch sebagai pernyataan bahwa fase CSS
+  telah selesai.
+- Pernyataan selesai harus datang secara eksplisit dari pengguna.
+- DEV-only, backup, scope approval, dan verifikasi tetap wajib.
+- Baca CLAUDE.md dan checkpoint CSS sebelum pekerjaan; jangan
+  mengulang audit yang sudah memiliki bukti memadai.
+
+
+Jalankan dalam mode `APPROVED_PATCH` hanya untuk finding ID berikut: `$ARGUMENTS`.
+
+1. Baca register dan konfirmasi setiap ID masih `OPEN`/`APPROVED`, tidak `VERIFIED`, `DUPLICATE`, atau `WONT_FIX`.
+2. Jika tidak ada ID atau approval eksplisit untuk ID tersebut, jangan edit; tampilkan daftar yang memerlukan persetujuan.
+3. Verifikasi DEV environment, dependency, dan working tree.
+4. Patch maksimal 1–3 finding per batch, satu patch owner, backup setiap file, verifikasi setelah setiap file, lalu regression test.
+5. Jangan mengeksekusi DDL/DML atau migrasi. Jangan mengubah scope ke finding lain yang belum disetujui.
+6. Jika satu test gagal, hentikan batch dan laporkan; jangan lanjut ke batch berikutnya.

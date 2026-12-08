@@ -28,6 +28,7 @@
   // ===== STATE =====
   let currentTheme = null;
   let listeners = [];
+  let initialized = false;
 
   // ===== CORE FUNCTIONS =====
   
@@ -105,6 +106,10 @@
    * Dipanggil otomatis saat script dimuat
    */
   function init() {
+    // Prevent duplicate storage/BroadcastChannel listeners.
+    if (initialized) return;
+    initialized = true;
+
     const stored = getStoredTheme();
     applyTheme(stored);
     
@@ -217,10 +222,7 @@
   // ===== AUTO-INIT =====
   // Jalankan segera agar tema diterapkan sebelum render
   // Gunakan DOMContentLoaded jika DOM belum siap
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+  // Apply the saved theme immediately, before stylesheets are painted.
+  init();
 
 })(typeof window !== 'undefined' ? window : this);

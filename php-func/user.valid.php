@@ -150,6 +150,7 @@ if ($formAccess === null) {
         'spkCRD.php'             => array('spk.php'),
         'subconCRD.php'          => array('subcon.php', 'subcontractor.php', 'subcon.contract.php'),
         'subcon.progressCRD.php' => array('subcon.progress.php', 'subcon.php'),
+        'subcon.invoiceCRD.php'  => array('subcon.invoice.php'),
         'inventory.status.php'   => array('inventory.recon.php', 'stock.card.php'),
     );
     $endpointCandidates = array_values(array_unique(array_merge(

@@ -16,11 +16,11 @@
 	<head>
 		
 		<title id="page-title">Supplier List</title>
-    <link rel="stylesheet" type="text/css" href="../css/app-theme.css" />
+    <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
 </head>
 	<body>
 	</body>
-  <script type="text/javascript" src="/rab-project/js-ext/ux/CheckColumn.js"></script>
+  <script type="text/javascript" src="../js-ext/ux/CheckColumn.js"></script>
   <script type="text/javascript" src="/rab-project/dev/js/m.supplier.js"></script>
   <script type="text/javascript">
     document.getElementById('menu').innerHTML='<?php echo $_SESSION["linkMenu"] ?>';

@@ -1,6 +1,24 @@
 /*
   Global letiable
 */
+
+/* ==========================================================================
+   GRID ROW HEIGHT HELPER — dibaca SEKALI saat load dari CSS variable SSOT
+   (css/app-theme.css: --grid-row-h). Semua grid yang memakai rowHeight /
+   itemHeight / viewConfig.rowHeight WAJIB memakai konstanta ini, bukan angka
+   hardcode, agar CSS dan JS selalu sinkron dari satu sumber.
+   Fallback 42px bila CSS belum ter-apply saat dibaca.
+   ========================================================================== */
+var GRID_ROW_H = (function () {
+    try {
+        var v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--grid-row-h'));
+        return (v > 0) ? v : 42;
+    } catch (e) {
+        return 42;
+    }
+})();
+var GRID_ROW_H_COMPACT = 32; /* varian kompak: grid di popup kecil / form detail (class .grid-compact) */
+
 Ext.Ajax.on('beforerequest', function(conn, options) {
     if (!options.url) {
         return;
@@ -267,13 +285,13 @@ function saveEditDisable(){
 
 function addSaveEditEnable(){
   document.getElementById("addSaveEdit").style.pointerEvents = 'auto';
-  document.getElementById("addSaveEdit").style.backgroundColor = '#1D6788';
-  document.getElementById("addSaveEdit").style.color = '#fff';
+  document.getElementById("addSaveEdit").style.setProperty('background-color', '#1D6788', 'important');
+  document.getElementById("addSaveEdit").style.setProperty('color', '#fff', 'important');
 }
 function addSaveEditDisable(){
   document.getElementById("addSaveEdit").style.pointerEvents = 'none';
-  document.getElementById("addSaveEdit").style.backgroundColor = '#77A3B7';
-  document.getElementById("addSaveEdit").style.color = '#B3B3B3';
+  document.getElementById("addSaveEdit").style.setProperty('background-color', '#77A3B7', 'important');
+  document.getElementById("addSaveEdit").style.setProperty('color', '#B3B3B3', 'important');
 }
 
 function editDataEnable(){

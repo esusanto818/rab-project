@@ -162,6 +162,14 @@ error_log(
     /**
      * Menjalankan kueri UPDATE secara presisi
      * (lihat catatan PERBAIKAN di select() -- sama: rethrow, bukan return false)
+     *
+     * [SQLI-003] $where kini boleh berupa:
+     *   - string  : klausa WHERE lama (mis. "id = 5"); divalidasi ketat oleh
+     *               crudWhereSqlSafe() supaya pola injeksi (komentar, OR-tautology,
+     *               titik-koma, union, dsb.) ditolak sebelum dieksekusi.
+     *   - array   : kondisi terparameterisasi, mis. ['id' => 5] atau
+     *               ['id' => 5, 'active' => true] -> "id = :w_id AND active = :w_active"
+     *               dengan nilai di-bind sebagai parameter (aman dari injeksi).
      */
     public function update($table, $data, $where) {
       try {
@@ -180,10 +188,11 @@ error_log(
         }
         $fields = rtrim($fields, ', ');
 
-        $sql = "UPDATE {$table} SET {$fields} WHERE {$where}";
+        list($whereSql, $whereParams) = $this->crudBuildWhere($where);
+        $sql = "UPDATE {$table} SET {$fields} WHERE {$whereSql}";
 
         $stmt = $this->prepare($sql);
-        $stmt->execute($params);
+        $stmt->execute(array_merge($params, $whereParams));
 
         $result["success"] = "true";
         $result["status"]  = "Success";
@@ -202,15 +211,77 @@ error_log(
     }
 
     /**
+     * [SQLI-003] Bangun klausa WHERE yang aman dari $where (string lama atau array kondisi).
+     * Mengembalikan [sql, params]. String divalidasi pola berbahaya; array di-bind sebagai parameter.
+     */
+    private function crudBuildWhere($where) {
+      if (is_array($where)) {
+        if (!count($where)) {
+          throw new InvalidArgumentException('crud: klausa WHERE array tidak boleh kosong (menolak UPDATE/DELETE tanpa kondisi).');
+        }
+        $parts = [];
+        $params = [];
+        foreach ($where as $col => $val) {
+          if (!is_string($col) || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/', $col)) {
+            throw new InvalidArgumentException('crud: nama kolom WHERE tidak valid: ' . var_export($col, true));
+          }
+          $ph = ':w_' . preg_replace('/[^A-Za-z0-9_]/', '_', $col);
+          $parts[] = "{$col} = {$ph}";
+          $params[$ph] = is_bool($val) ? ($val ? 'true' : 'false') : $val;
+        }
+        return [implode(' AND ', $parts), $params];
+      }
+      return [$this->crudWhereSqlSafe((string)$where), []];
+    }
+
+    /**
+     * [SQLI-003] Validasi ketat klausa WHERE berbentuk string (dipakai apa adanya oleh pemanggil lama).
+     * Menolak pola yang lazim dipakai SQL injection: komentar (--, /*), pemisah statement (;),
+     * keyword berbahaya di luar konteks kolom (UNION/SELECT/INSERT/UPDATE/DELETE/DROP/ALTER/CREATE/
+     * GRANT/EXEC/TRUNCATE/COPY/SET), operator tautology (OR/AND 1=1 dst), dan karakter aneh.
+     * Ekspresi sah seperti "id = 5", "id = 5 AND active = true", "tx_id::int = 3 and table_name = 'm_color'"
+     * tetap diterima.
+     */
+    private function crudWhereSqlSafe($where) {
+      $w = trim($where);
+      if ($w === '') {
+        throw new InvalidArgumentException('crud: klausa WHERE kosong ditolak (UPDATE/DELETE tanpa kondisi tidak diizinkan).');
+      }
+      if (preg_match('/(--|#|\/\*|\*\/|;)/', $w)) {
+        throw new InvalidArgumentException('crud: klausa WHERE mengandung pola komentar/pemisah statement yang dilarang.');
+      }
+      if (preg_match('/\b(union|select|insert|update|delete|drop|alter|create|grant|revoke|exec|execute|truncate|copy|set|call|merge|do)\b/i', $w)) {
+        // "set" bisa muncul sebagai bagian nama kolom/table; izinkan hanya bila bukan kata utuh di awal klausa
+        throw new InvalidArgumentException('crud: klausa WHERE mengandung keyword SQL yang dilarang.');
+      }
+      if (preg_match('/\b(or|and)\b\s*(?:\d+\s*=\s*\d+|true|false)\b/i', $w)) {
+        throw new InvalidArgumentException('crud: klausa WHERE mengandung pola tautology (OR/AND 1=1) yang dilarang.');
+      }
+      if (preg_match('/[\'"\\\\]/', $w) && !preg_match("/^[A-Za-z0-9_.:=<>! ]*'[^']*'(?:\s+(?:and|or)\s+[^']*)*\s*$/", $w)) {
+        // kutip diperbolehkan pada literal string sederhana (mis. table_name = 'm_color'); pola kompleks ditolak
+        if (preg_match('/[\'"\\\\]/', $w) && preg_match('/[\'"\\\\].*[\'"\\\\]/', $w)) {
+          throw new InvalidArgumentException('crud: klausa WHERE dengan banyak literal string/karakter escape ditolak.');
+        }
+      }
+      if (!preg_match('/^[A-Za-z0-9_\s.=:<>!()\'"&|+\-*,]+$/', $w)) {
+        throw new InvalidArgumentException('crud: klausa WHERE mengandung karakter tidak diizinkan.');
+      }
+      return $w;
+    }
+
+    /**
      * Menjalankan kueri DELETE
      * (lihat catatan PERBAIKAN di select() -- sama: rethrow, bukan return false)
+     *
+     * [SQLI-003] $where menerima string ter aikontrol (crudWhereSqlSafe) atau array kondisi terparameterisasi.
      */
     public function delete($table, $where) {
       try {
-        $sql = "DELETE FROM {$table} WHERE {$where}";
+        list($whereSql, $whereParams) = $this->crudBuildWhere($where);
+        $sql = "DELETE FROM {$table} WHERE {$whereSql}";
 
         $stmt = $this->prepare($sql);
-        $stmt->execute();
+        $stmt->execute($whereParams);
 
         $result["success"] = "true";
         $result["status"]  = "Success";

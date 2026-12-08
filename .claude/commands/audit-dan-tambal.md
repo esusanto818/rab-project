@@ -1,19 +1,34 @@
 ---
-description: Audit alur bisnis & keamanan, buat tambalan DB + Backend + UI, hardening security, susun test case, dan buat dokumen How-To.
+description: Audit gabungan bisnis, keamanan, kontrak, dan UI secara read-only; menghasilkan rencana patch yang memerlukan persetujuan terpisah.
 ---
-> Untuk bug tampilan (halaman kosong, angka 0, data tidak muncul) gunakan `/perbaiki-ui`, bukan command ini.
 
-Lakukan siklus **Full Audit, Auto-Patch & Security Hardening** untuk modul/alur: **$ARGUMENTS**
+## CSS-FIRST PROJECT PHASE GATE (MANDATORY)
 
-Jalankan tahapan berikut secara berurutan:
-1. **Audit Logic & Alur Bisnis (`db-code-auditor`)**:
-   - Telusuri kode dan skema DB terkait **$ARGUMENTS** untuk menemukan celah logika atau proses yang bolong.
-2. **Pembuatan Tambalan Fungsional (`fullstack-patcher`)**:
-   - Buatkan file migrasi SQL di folder `sql/`, validasi/modul backend, dan UI sesuai aturan `CLAUDE.md`.
-3. **Audit & Hardening Keamanan (`security-auditor-patcher`)**:
-   - Periksa seluruh kode eksisting maupun kode baru hasil tambalan di atas terhadap celah SQL Injection, otorisasi sesi, validasi server-side, dan kebocoran error, lalu terapkan patch keamanannya.
-   - *Catatan: Berhenti sejenak setelah file migrasi SQL dan patch kode selesai dibuat agar saya bisa mengeksekusi migrasi SQL secara manual.*
-4. **Pengujian Celah, Keamanan & Alur (`qa-test-engineer`)**:
-   - Susun skenario uji fungsional (positif/negatif) dan uji penetrasi dasar untuk memastikan celah logika maupun keamanan sudah tertutup.
-5. **Dokumentasi (`tech-writer`)**:
-   - Buat panduan pengguna (`docs/HOWTO_<slug-nama-fitur>.md`) yang menjelaskan alur kerja baru yang sudah lengkap dan aman.
+Fase proyek saat ini adalah CSS-FIRST. Sampai pengguna secara
+eksplisit menyatakan bahwa seluruh pekerjaan CSS telah selesai:
+
+- Audit dan patch hanya boleh membahas CSS, theme, layout, grid,
+  button, responsive, dan regresi visual.
+- DILARANG memulai audit atau patch business logic, PHP, JavaScript
+  fungsional, CRUD, endpoint, SQL, database, RBAC, security,
+  accounting, atau integrasi backend.
+- Command/agent yang tugasnya berada di luar fase CSS harus berhenti
+  pada pemeriksaan ini, menjelaskan bahwa tugas ditunda, dan tidak
+  menjalankan audit tersebut.
+- Jika masalah CSS tampak membutuhkan perubahan non-CSS, catat bukti
+  dan minta izin eksplisit. Jangan mengubah file non-CSS.
+- Jangan menganggap approval patch sebagai pernyataan bahwa fase CSS
+  telah selesai.
+- Pernyataan selesai harus datang secara eksplisit dari pengguna.
+- DEV-only, backup, scope approval, dan verifikasi tetap wajib.
+- Baca CLAUDE.md dan checkpoint CSS sebelum pekerjaan; jangan
+  mengulang audit yang sudah memiliki bukti memadai.
+
+Lakukan audit gabungan untuk modul/alur **$ARGUMENTS** dalam mode `AUDIT_ONLY`.
+
+1. Petakan scope, environment, modul hulu/hilir, dan bukti sebelumnya.
+2. Jalankan hanya auditor relevan; audit DB tetap SELECT-only.
+3. Gabungkan dan deduplikasi findings; setiap finding harus punya ID, severity, lokasi, bukti, dampak, dan test case.
+4. Buat rencana patch terurut berdasarkan dependency dan risiko; pisahkan source patch dari usulan migrasi.
+5. Jangan mengubah source, schema, data, atau konfigurasi. Jangan menjalankan migration.
+6. Berhenti dan tunggu persetujuan eksplisit. Setelah disetujui, gunakan `/patch-approved` untuk finding ID yang disebut pengguna.

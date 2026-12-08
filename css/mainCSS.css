@@ -284,14 +284,18 @@ td.x-grid3-hd-over .x-grid3-hd-inner, td.sort-desc .x-grid3-hd-inner, td.sort-as
 }
 .x-grid3-col.x-grid3-cell {border: none !important}
 .x-grid3-col.x-grid3-cell {border: 1px solid transparent;}
+/* Hover/selected kini diatur SSOT oleh css/app-theme.css (var --grid-hover-* / --grid-selected-*).
+   Rule lama hard-coded (abu-abu rgba(85,92,105,.7), selected rgba(153,112,33,.2)) sengaja
+   diganti variabel agar konsisten nuansa badge GRN di semua modul & tema. */
 .x-grid3-row-over {background-image: none;}
-.x-grid3-row-over .x-grid3-cell {background-color: rgba(85, 92, 105, .7) !important; color: #fff !important;}
+.x-grid3-row-over .x-grid3-cell {background-color: var(--grid-hover-bg, rgba(85, 92, 105, .7)) !important; color: var(--grid-hover-text, #fff) !important;}
 .x-grid3-row-over .x-grid3-cell {border: none !important;}
 .x-grid3-row-over .x-grid3-cell {border: 1px solid transparent;}
-.x-grid3-row-selected {background-color: rgba(0, 0, 0, .5) !important;}
-.x-grid3-row-selected .x-grid3-cell {background-color: rgba(153, 112, 33, 0.2) !important; color: #fff !important;}
+.x-grid3-row-selected {background-color: var(--grid-selected-bg, rgba(0, 0, 0, .5)) !important;}
+.x-grid3-row-selected .x-grid3-cell {background-color: var(--grid-selected-bg, rgba(153, 112, 33, 0.2)) !important; color: var(--grid-selected-text, #fff) !important;}
 .x-grid3-row-selected .x-grid3-cell {border: none !important;}
 .x-grid3-row-selected .x-grid3-cell {border: 1px solid transparent;}
+.x-grid3-row-over.x-grid3-row-selected .x-grid3-cell {background-color: var(--grid-hover-selected-bg, var(--grid-selected-bg)) !important;}
 .x-panel-bbar .x-toolbar, .x-panel-tbar .x-toolbar {background-color: rgba(0, 0, 0, .2);}
 .x-toolbar div.xtb-text {background-color: rgba(255, 115, 46, .0); color: #fff;}
 .x-tbar-page-number {background-color: rgba(255, 115, 46, .0) !important; color: #fff;}
@@ -372,7 +376,7 @@ td.x-grid3-hd-over .x-grid3-hd-inner, td.sort-desc .x-grid3-hd-inner, td.sort-as
 .x-grid3-hd-row-user-2092ee .x-grid3-scroller, .x-grid3-hd-row-user-2092ee .x-grid3-row {background-color: #fff; border: none !important; color: #073455 !important;}
 .x-grid3-hd-row-user-2092ee .x-grid3-row-alt {background-color:#e8f4fd; color: #073455 !important;}
 
-.x-grid3-hd-row-user-2092ee .x-grid3-row-over .x-grid3-cell {background-color: #0b558b !important; color: #fff !important; border-left: 1px solid #0a4a79 !important; border-right: 1px solid #0b558b !important; border-bottom: 1px solid #0b558b !important;}
+.x-grid3-hd-row-user-2092ee .x-grid3-row-over .x-grid3-cell {background-color: var(--grid-hover-bg, #0b558b) !important; color: var(--grid-hover-text, #fff) !important; border-left: 1px solid #0a4a79 !important; border-right: 1px solid #0b558b !important; border-bottom: 1px solid #0b558b !important;}
 /****************/
 .x-grid3-hd-row-user-FA9939 .x-grid3-hd-row td, .x-grid3-hd-row-user-FA9939 .x-grid3-header-offset, .x-grid3-hd-row-user-FA9939 .x-grid3-header, .x-grid3-hd-row-user-FA9939 .x-grid3-header-inner {font-size: 13px !important; background-color: #7d2328 !important; color: #FFF;}
 .x-grid3-hd-row-user-FA9939 .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-FA9939 .x-panel-tbar .x-toolbar {background-color: #7d2328;}
@@ -380,7 +384,7 @@ td.x-grid3-hd-over .x-grid3-hd-inner, td.sort-desc .x-grid3-hd-inner, td.sort-as
 .x-grid3-hd-row-user-FA9939 .x-tbar-page-number {background-color: #7d2328 !important;}
 .x-grid3-hd-row-user-FA9939 .x-grid3-scroller, .x-grid3-hd-row-user-FA9939 .x-grid3-row {background-color: #fef9f3; border: none;}
 .x-grid3-hd-row-user-FA9939 .x-grid3-row-alt {background-color: rgba(129, 149, 162, .1);}
-.x-grid3-hd-row-user-FA9939 .x-grid3-row-selected .x-grid3-cell {color: #000 !important;}
+.x-grid3-hd-row-user-FA9939 .x-grid3-row-selected .x-grid3-cell {color: var(--grid-selected-text, #000) !important;}
 /****************/
 .x-grid3-hd-row-user-48B66A .x-grid3-hd-row td, .x-grid3-hd-row-user-48B66A .x-grid3-header-offset, .x-grid3-hd-row-user-48B66A .x-grid3-header, .x-grid3-hd-row-user-48B66A .x-grid3-header-inner {font-size: 13px !important; background-color: #1b3e42 !important; color: #fff;}
 .x-grid3-hd-row-user-48B66A .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-48B66A .x-panel-tbar .x-toolbar {background-color: #1b3e42;}
@@ -429,10 +433,10 @@ td.x-grid3-hd-over .x-grid3-hd-inner, td.sort-desc .x-grid3-hd-inner, td.sort-as
 .x-grid3-hd-row-user-dTeal .x-grid3-row-alt {background-color:#192025; }
 .x-grid3-hd-row-user-dTeal .x-grid3-col.x-grid3-cell {border-left: 1px solid #212a30; border-right: 1px solid #192025; border-bottom: 1px solid #212a30;}
 .x-grid3-hd-row-user-dTeal .x-grid3-row td {color: #FFF;}
-.x-grid3-hd-row-user-dTeal .x-grid3-row-over .x-grid3-cell {background-color: #80b246 !important; color: #000 !important;}
+.x-grid3-hd-row-user-dTeal .x-grid3-row-over .x-grid3-cell {background-color: var(--grid-hover-bg, #80b246) !important; color: var(--grid-hover-text, #000) !important;}
 .x-grid3-hd-row-user-dTeal .x-grid3-row-over .x-grid3-cell {border-left: 1px solid #80b246 !important; border-right: 1px solid #628835 !important; border-bottom: 1px solid #80b246!important;}
 
-.x-grid3-hd-row-user-dTeal .x-grid3-row-selected .x-grid3-cell {background-color: #ff4b45 !important; color: #fff !important;}
+.x-grid3-hd-row-user-dTeal .x-grid3-row-selected .x-grid3-cell {background-color: var(--grid-selected-bg, #ff4b45) !important; color: var(--grid-selected-text, #fff) !important;}
 .x-grid3-hd-row-user-dTeal .x-grid3-row-selected .x-grid3-cell {border-left: 1px solid #ff4b45 !important; border-right: 1px solid #f60800 !important; border-bottom: 1px solid #ff4b45 !important;}
 /* standart dTeal*/
 /* standart dBlue*/
@@ -447,10 +451,10 @@ td.x-grid3-hd-over .x-grid3-hd-inner, td.sort-desc .x-grid3-hd-inner, td.sort-as
 .x-grid3-hd-row-user-dBlue .x-grid3-row-alt {background-color:#192025; }
 .x-grid3-hd-row-user-dBlue .x-grid3-col.x-grid3-cell {border-left: 1px solid #02020b; border-right: 1px solid #192025; border-bottom: 1px solid #02020b;}
 .x-grid3-hd-row-user-dBlue .x-grid3-row td {color: #FFF;}
-.x-grid3-hd-row-user-dBlue .x-grid3-row-over .x-grid3-cell {background-color: #80b246 !important; color: #000 !important;}
+.x-grid3-hd-row-user-dBlue .x-grid3-row-over .x-grid3-cell {background-color: var(--grid-hover-bg, #80b246) !important; color: var(--grid-hover-text, #000) !important;}
 .x-grid3-hd-row-user-dBlue .x-grid3-row-over .x-grid3-cell {border-left: 1px solid #80b246 !important; border-right: 1px solid #628835 !important; border-bottom: 1px solid #80b246 !important;}
 
-.x-grid3-hd-row-user-dBlue .x-grid3-row-selected .x-grid3-cell {background-color: #ff4b45 !important; color: #fff !important;}
+.x-grid3-hd-row-user-dBlue .x-grid3-row-selected .x-grid3-cell {background-color: var(--grid-selected-bg, #ff4b45) !important; color: var(--grid-selected-text, #fff) !important;}
 .x-grid3-hd-row-user-dBlue .x-grid3-row-selected .x-grid3-cell {border-left: 1px solid #ff4b45 !important; border-right: 1px solid #f60800 !important; border-bottom: 1px solid #ff4b45 !important;}
 /* standart dBlue*/
 /* standart dRed*/
@@ -463,10 +467,10 @@ td.x-grid3-hd-over .x-grid3-hd-inner, td.sort-desc .x-grid3-hd-inner, td.sort-as
 .x-grid3-hd-row-user-dRed .x-grid3-row-alt {background-color:#75065a;}
 .x-grid3-hd-row-user-dRed .x-grid3-col.x-grid3-cell {border-left: 1px solid #770354; border-right: 1px solid #2b011e; border-bottom: 1px solid #770354;}
 .x-grid3-hd-row-user-dRed .x-grid3-row td {color: #fff;}
-.x-grid3-hd-row-user-dRed .x-grid3-row-over .x-grid3-cell {background-color: #000 !important; color: #fff !important;}
+.x-grid3-hd-row-user-dRed .x-grid3-row-over .x-grid3-cell {background-color: var(--grid-hover-bg, #000) !important; color: var(--grid-hover-text, #fff) !important;}
 .x-grid3-hd-row-user-dRed .x-grid3-row-over .x-grid3-cell {border-left: 1px solid #222 !important; border-right: 1px solid #0b0208 !important; border-bottom: 1px solid #000 !important;}
 
-.x-grid3-hd-row-user-dRed .x-grid3-row-selected .x-grid3-cell {background-color: #e7002b !important; color: #fff !important;}
+.x-grid3-hd-row-user-dRed .x-grid3-row-selected .x-grid3-cell {background-color: var(--grid-selected-bg, #e7002b) !important; color: var(--grid-selected-text, #fff) !important;}
 .x-grid3-hd-row-user-dRed .x-grid3-row-selected .x-grid3-cell {border-left: 1px solid #ff0f3c !important; border-right: 1px solid #c00024 !important; border-bottom: 1px solid #e7002b !important;}
 /* standart dRed*/
 
@@ -2148,27 +2152,27 @@ body.x-body-masked .x-window-plain .x-window-mc {background-color: #000;}
    Specificity lebih tinggi dari rule default di atas
    ========================================================================== */
 
-/* Selected row - light theme: sage solid + teks putih */
+/* Selected row - light theme: ikut var SSOT (merah muda terang + teks #7F1D1D) */
 html[data-theme="light"] .x-grid3-row-selected,
 html[data-theme="light"] .x-grid3-row-selected .x-grid3-cell,
 html[data-theme="light"] .x-grid3-row-selected .x-grid3-cell-inner,
 html[data-theme="light"] .x-grid3-row-selected td {
-  background-color: #5f7d6b !important;
+  background-color: var(--grid-selected-bg, #F6DCDC) !important;
   background-image: none !important;
-  color: #ffffff !important;
+  color: var(--grid-selected-text, #7F1D1D) !important;
   font-weight: 600 !important;
   border-bottom: none !important;
   border-top: none !important;
 }
 
-/* Selected row - dark theme: sage terang + teks putih */
+/* Selected row - dark theme: ikut var SSOT (merah marun gelap + teks #FCA5A5) */
 html[data-theme="dark"] .x-grid3-row-selected,
 html[data-theme="dark"] .x-grid3-row-selected .x-grid3-cell,
 html[data-theme="dark"] .x-grid3-row-selected .x-grid3-cell-inner,
 html[data-theme="dark"] .x-grid3-row-selected td {
-  background-color: #728E7E !important;
+  background-color: var(--grid-selected-bg, #3B1D26) !important;
   background-image: none !important;
-  color: #ffffff !important;
+  color: var(--grid-selected-text, #FCA5A5) !important;
   font-weight: 600 !important;
   border-bottom: none !important;
   border-top: none !important;
@@ -2186,8 +2190,8 @@ html[data-theme="light"] .x-grid3-row-selected td.x-grid3-col-6,
 html[data-theme="light"] .x-grid3-row-selected td.x-grid3-col-7,
 html[data-theme="light"] .x-grid3-row-selected td.x-grid3-col-8,
 html[data-theme="light"] .x-grid3-row-selected td.x-grid3-col-9 {
-  background-color: #5f7d6b !important;
-  color: #ffffff !important;
+  background-color: var(--grid-selected-bg, #F6DCDC) !important;
+  color: var(--grid-selected-text, #7F1D1D) !important;
   border-bottom: none !important;
 }
 
@@ -2202,8 +2206,8 @@ html[data-theme="dark"] .x-grid3-row-selected td.x-grid3-col-6,
 html[data-theme="dark"] .x-grid3-row-selected td.x-grid3-col-7,
 html[data-theme="dark"] .x-grid3-row-selected td.x-grid3-col-8,
 html[data-theme="dark"] .x-grid3-row-selected td.x-grid3-col-9 {
-  background-color: #728E7E !important;
-  color: #ffffff !important;
+  background-color: var(--grid-selected-bg, #3B1D26) !important;
+  color: var(--grid-selected-text, #FCA5A5) !important;
   border-bottom: none !important;
 }
 

@@ -53,7 +53,7 @@ $NAV = array(
 <meta name="theme-color" content="#020812">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="<?php echo htmlspecialchars($appBase); ?>assets/icon-192.png">
-<link rel="stylesheet" href="../css/app-theme.css">
+<link rel="stylesheet" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>">
 <meta name="apple-mobile-web-app-capable" content="yes">
 
 </head>

@@ -67,7 +67,7 @@ try {
   <link rel="shortcut icon" href="../favicon.ico?v=<?=$favVer?>" type="image/x-icon">
   <link rel="icon" href="../favicon.ico?v=<?=$favVer?>" type="image/x-icon">
   <link rel="apple-touch-icon" href="../favicon.ico?v=<?=$favVer?>">
-    <link rel="stylesheet" type="text/css" href="../css/app-theme.css" />
+    <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
 </head>
 <body class="min-h-screen bg-[var(--background-color)] text-[var(--text-color)]">
   <!-- HEADER -->
@@ -117,14 +117,6 @@ try {
     </div>
   </footer>
 
-  <!-- JAVASCRIPT -->
-  <script>
-    // Inisialisasi tema
-    document.addEventListener('DOMContentLoaded', function() {
-      const theme = localStorage.getItem('app-theme') || 'default-california-dream';
-      document.documentElement.setAttribute('data-theme', theme);
-      updateThemeUI(theme);
-    });
-  </script>
+  <!-- Theme initialization handled by theme.global.js -->
 </body>
 </html>

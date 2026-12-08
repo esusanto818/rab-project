@@ -1,0 +1,1 @@
+The original ZIP's `agents/`, `commands/`, and `skills/` contents were migrated into `.claude/agents/`, `.claude/commands/`, and `.claude/skills/` for Claude Code project-level discovery. Original knowledge files were retained unless listed as modified in `PATCH_MANIFEST.md`.

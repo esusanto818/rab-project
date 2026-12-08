@@ -1,5 +1,4 @@
-<style>
-  #popWdw {
+#popWdw {
     display  : none;
     position : absolute;
     top      : 0%;
@@ -62,4 +61,3 @@
     .popBorderColor { border-top: 1px solid #000; }
     .white-form-button { background-color: rgba(255, 255, 255, .2); }
   }
-</style>
