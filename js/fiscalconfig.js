@@ -128,7 +128,7 @@ Ext.onReady(function () {
                    '<th align="left">Informasi Akun / Sistem</th>' +
                    '</tr>' +
                    '</thead>' +
-                   'tbody' +
+                   '<tbody>' +
                    '<tr class="data-row">' +
                    '<td align="left">Nama Rule</td>' +
                    '<td align="left" style="font-weight:bold">' + Ext.util.Format.htmlEncode(data.rule_name || '-') + '</td>' +
