@@ -1,0 +1,5 @@
+# label|path (relatif ke BASE_URL). Isi otomatis dengan: node smoke.js --discover
+dashboard|dashboard.php
+material|router?id=124
+proyek|router?id=118
+fiscal-config|router?id=121

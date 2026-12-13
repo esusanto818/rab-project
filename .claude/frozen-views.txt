@@ -1,0 +1,11 @@
+# View/JS yang sudah jadi dan TIDAK boleh diubah oleh Claude Code.
+# Satu pola per baris, relatif terhadap root repo. Boleh pakai * dan ?
+views/m.materials.php
+views/nav_wrapper.php
+views/m.supplier.php
+js/m.supplier.js
+# Contoh (hapus tanda # kalau mau dikunci):
+# js/fiscalconfig.js
+# views/dashboard.php
+# views/dashboardCRD.php
+# views/m.*.php

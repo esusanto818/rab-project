@@ -25,3 +25,7 @@ backup_crd_migration_*
 # .claude/settings.local.json
 backups/
 tmp_bak/
+tools/ui-smoke/node_modules/
+tools/ui-smoke/auth.json
+tools/ui-smoke/out/
+.claude/settings.local.json.bak
