@@ -3431,9 +3431,9 @@ body .x-combo-list .x-combo-list-item:hover {
 
 /* 2. DARK THEME (Gambar 2 — Warm Obsidian & Slate) */
 html[data-theme="dark"] {
-  --bg-main: #0f172a;
-  --bg-panel: #1e293b;
-  --bg-card: #1e293b;
+  --bg-main: #060b16;
+  --bg-panel: #0f172a;
+  --bg-card: #0f172a;
   --header-bg: #0b1120;
   --header-text: #e5e9f0;
   --border-color: #2d3a4f;
@@ -3592,14 +3592,12 @@ html[data-theme="light"] nav .dropdown-menu li {
 .dashboard-scope .card {
   background-color: var(--bg-card) !important;
   color: var(--text-main) !important;
-  border-color: var(--border-color) !important;
 }
 
 /* Tab dashboard */
 .dashboard-scope .tab-btn {
   background-color: var(--bg-panel) !important;
   color: var(--text-main) !important;
-  border-color: var(--border-color) !important;
 }
 .dashboard-scope .tab-btn:hover {
   background-color: var(--primary-hover) !important;
@@ -3613,7 +3611,6 @@ html[data-theme="light"] nav .dropdown-menu li {
 /* Tabel dashboard */
 .dashboard-scope table {
   color: var(--text-main) !important;
-  border-color: var(--border-color) !important;
 }
 .dashboard-scope table thead {
   background-color: var(--grid-header-bg) !important;
@@ -5023,20 +5020,20 @@ html[data-theme="light"] .x-grid3-row-selected .x-grid3-cell-inner {
    ========================================================== */
 
 /* --- From views/dashboard.php --- */
-/* ===== PALETTE DEFINITION (DARK - TIDAK DIUBAH) ===== */
+/* ===== PALETTE DEFINITION (DARK - Deep Dark Navy, Gambar 1) ===== */
 :root {
---bg-deep: #373647;
---bg-card: #3f3e52;
---bg-inner: #4a4960;
---bg-deeper: #2e2d3d;
---accent: #728E7E;
---accent-2: #949C8B;
---text-main: #C2B8AD;
---text-sub: #B1A8A8;
---border-soft: rgba(114, 142, 126, 0.25);
---border-strong: rgba(114, 142, 126, 0.5);
---hover-bg: #4a4960;
---hover-bg-strong: #5a5970;
+--bg-deep: #060b16;
+--bg-deeper: #040812;
+--bg-card: #0c1426;
+--bg-inner: #111c33;
+--accent: #0284c7;
+--accent-2: #38bdf8;
+--text-main: #f8fafc;
+--text-sub: #94a3b8;
+--border-soft: rgba(56, 189, 248, 0.15);
+--border-strong: rgba(56, 189, 248, 0.3);
+--hover-bg: #16233d;
+--hover-bg-strong: #1e2f52;
 --hover-text: #ffffff;
 }
 /* ===== [FIX] LIGHT THEME - Warm Cream, hindari #ffffff silau ===== */
@@ -5188,8 +5185,8 @@ color: var(--hover-text) !important;
 .dash-table thead { background-color: var(--bg-inner) !important; color: var(--text-main) !important; }
 .dash-table tbody tr:hover { background-color: var(--hover-bg) !important; }
 /* ===== BADGES (pakai var -> otomatis ikut theme) ===== */
-.badge-kritis { background-color: rgba(177, 168, 168, 0.15) !important; color: var(--text-sub) !important; border: 1px solid rgba(177, 168, 168, 0.5) !important; }
-.badge-waspada { background-color: rgba(194, 184, 173, 0.15) !important; color: var(--text-main) !important; border: 1px solid rgba(194, 184, 173, 0.5) !important; }
+.badge-kritis { background-color: rgba(220, 38, 38, 0.2) !important; color: #f87171 !important; border: 1px solid rgba(239, 68, 68, 0.5) !important; }
+.badge-waspada { background-color: rgba(217, 119, 6, 0.2) !important; color: #fbbf24 !important; border: 1px solid rgba(245, 158, 11, 0.5) !important; }
 .badge-normal { background-color: rgba(114, 142, 126, 0.15) !important; color: var(--accent) !important; border: 1px solid rgba(114, 142, 126, 0.5) !important; }
 /* ===== RESPONSIVE ===== */
 @media (max-width: 768px) {
@@ -5690,20 +5687,20 @@ html:has(body.dashboard-page), body.dashboard-page {
     height: auto !important;
     min-height: 100vh !important;
 }
-/* ===== PALETTE DEFINITION (DARK - TIDAK DIUBAH) ===== */
+/* ===== PALETTE DEFINITION (DARK - Deep Dark Navy, Gambar 1) ===== */
 :root {
---bg-deep: #373647;
---bg-card: #3f3e52;
---bg-inner: #4a4960;
---bg-deeper: #2e2d3d;
---accent: #728E7E;
---accent-2: #949C8B;
---text-main: #C2B8AD;
---text-sub: #B1A8A8;
---border-soft: rgba(114, 142, 126, 0.25);
---border-strong: rgba(114, 142, 126, 0.5);
---hover-bg: #4a4960;
---hover-bg-strong: #5a5970;
+--bg-deep: #060b16;
+--bg-deeper: #040812;
+--bg-card: #0c1426;
+--bg-inner: #111c33;
+--accent: #0284c7;
+--accent-2: #38bdf8;
+--text-main: #f8fafc;
+--text-sub: #94a3b8;
+--border-soft: rgba(56, 189, 248, 0.15);
+--border-strong: rgba(56, 189, 248, 0.3);
+--hover-bg: #16233d;
+--hover-bg-strong: #1e2f52;
 --hover-text: #ffffff;
 }
 /* ===== [FIX] LIGHT THEME - Warm Cream, hindari #ffffff silau ===== */
@@ -5855,8 +5852,8 @@ color: var(--hover-text) !important;
 .dash-table thead { background-color: var(--bg-inner) !important; color: var(--text-main) !important; }
 .dash-table tbody tr:hover { background-color: var(--hover-bg) !important; }
 /* ===== BADGES (pakai var -> otomatis ikut theme) ===== */
-.badge-kritis { background-color: rgba(177, 168, 168, 0.15) !important; color: var(--text-sub) !important; border: 1px solid rgba(177, 168, 168, 0.5) !important; }
-.badge-waspada { background-color: rgba(194, 184, 173, 0.15) !important; color: var(--text-main) !important; border: 1px solid rgba(194, 184, 173, 0.5) !important; }
+.badge-kritis { background-color: rgba(220, 38, 38, 0.2) !important; color: #f87171 !important; border: 1px solid rgba(239, 68, 68, 0.5) !important; }
+.badge-waspada { background-color: rgba(217, 119, 6, 0.2) !important; color: #fbbf24 !important; border: 1px solid rgba(245, 158, 11, 0.5) !important; }
 .badge-normal { background-color: rgba(114, 142, 126, 0.15) !important; color: var(--accent) !important; border: 1px solid rgba(114, 142, 126, 0.5) !important; }
 /* ===== RESPONSIVE ===== */
 @media (max-width: 768px) {
@@ -5942,20 +5939,20 @@ html, body.dashboard-scope, body.dashboard-page {
 /* ==========================================================
    FULL DASHBOARD STYLES (EXACT RESTORATION FROM 6a26473)
    ========================================================== */
-/* ===== PALETTE DEFINITION (DARK - TIDAK DIUBAH) ===== */
+/* ===== PALETTE DEFINITION (DARK - Deep Dark Navy, Gambar 1) ===== */
 :root {
---bg-deep: #373647;
---bg-card: #3f3e52;
---bg-inner: #4a4960;
---bg-deeper: #2e2d3d;
---accent: #728E7E;
---accent-2: #949C8B;
---text-main: #C2B8AD;
---text-sub: #B1A8A8;
---border-soft: rgba(114, 142, 126, 0.25);
---border-strong: rgba(114, 142, 126, 0.5);
---hover-bg: #4a4960;
---hover-bg-strong: #5a5970;
+--bg-deep: #060b16;
+--bg-deeper: #040812;
+--bg-card: #0c1426;
+--bg-inner: #111c33;
+--accent: #0284c7;
+--accent-2: #38bdf8;
+--text-main: #f8fafc;
+--text-sub: #94a3b8;
+--border-soft: rgba(56, 189, 248, 0.15);
+--border-strong: rgba(56, 189, 248, 0.3);
+--hover-bg: #16233d;
+--hover-bg-strong: #1e2f52;
 --hover-text: #ffffff;
 }
 /* ===== [FIX] LIGHT THEME - Warm Cream, hindari #ffffff silau ===== */
@@ -6107,8 +6104,8 @@ color: var(--hover-text) !important;
 .dash-table thead { background-color: var(--bg-inner) !important; color: var(--text-main) !important; }
 .dash-table tbody tr:hover { background-color: var(--hover-bg) !important; }
 /* ===== BADGES (pakai var -> otomatis ikut theme) ===== */
-.badge-kritis { background-color: rgba(177, 168, 168, 0.15) !important; color: var(--text-sub) !important; border: 1px solid rgba(177, 168, 168, 0.5) !important; }
-.badge-waspada { background-color: rgba(194, 184, 173, 0.15) !important; color: var(--text-main) !important; border: 1px solid rgba(194, 184, 173, 0.5) !important; }
+.badge-kritis { background-color: rgba(220, 38, 38, 0.2) !important; color: #f87171 !important; border: 1px solid rgba(239, 68, 68, 0.5) !important; }
+.badge-waspada { background-color: rgba(217, 119, 6, 0.2) !important; color: #fbbf24 !important; border: 1px solid rgba(245, 158, 11, 0.5) !important; }
 .badge-normal { background-color: rgba(114, 142, 126, 0.15) !important; color: var(--accent) !important; border: 1px solid rgba(114, 142, 126, 0.5) !important; }
 /* ===== RESPONSIVE ===== */
 @media (max-width: 768px) {

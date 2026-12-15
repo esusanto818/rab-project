@@ -35,7 +35,7 @@ tailwind.config = { corePlugins: { preflight: false } };
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <!-- [FIX] Terapkan theme tersimpan SEBELUM render (cegah flash putih) -->
 <script src="../js-func/theme.global.js"></script>
-<link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
+<link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=20261215d" />
 </head>
 <?php $favVer = date('YmdHis'); ?>
 <link rel="shortcut icon" href="../favicon.ico?v=<?=$favVer?>" type="image/x-icon">
@@ -608,8 +608,8 @@ if (!json.success) { ul.innerHTML = `<li class="text-center text-xs py-3" style=
 const order = { danger: 0, warn: 1, info: 2 };
 const active = json.items.filter(i => i.count > 0).sort((a, b) => (order[a.level] - order[b.level]) || (b.count - a.count));
 const calm = json.items.length - active.length;
-const levelBorder = { danger: '#B1A8A8', warn: '#C2B8AD', info: '#728E7E' };
-const levelText = { danger: '#B1A8A8', warn: '#C2B8AD', info: '#728E7E' };
+const levelBorder = { danger: '#38bdf8', warn: '#fb923c', info: '#facc15' };
+  const levelText = { danger: '#38bdf8', warn: '#fb923c', info: '#facc15' };
 let html = active.map(i => `
 <li class="flex justify-between items-center p-2 rounded" style="background-color: var(--bg-inner); border-left: 4px solid ${levelBorder[i.level] || '#728E7E'}; color: ${levelText[i.level] || '#728E7E'};" title="${esc(i.hint)}">
 <span>${esc(i.label)}<span class="block text-[10px] opacity-60">${esc(i.hint)}</span></span>
@@ -629,9 +629,9 @@ if (json.data.length > 0) {
 list.innerHTML = json.data.map(t => {
 const late = t.late === true;
 const info = late ? `Terlambat ${Math.abs(t.days_left)} hari` : (t.days_left === 0 ? 'Hari ini' : `${t.days_left} hari lagi`);
-const border = late ? '#B1A8A8' : '#728E7E';
-const textColor = late ? '#B1A8A8' : '#C2B8AD';
-const subColor = late ? '#B1A8A8' : '#B1A8A8';
+const border = late ? '#f87171' : '#38bdf8';
+  const textColor = late ? '#f87171' : '#38bdf8';
+  const subColor = late ? '#f87171' : '#38bdf8';
 return `
 <div class="flex justify-between items-center p-2 rounded" style="background-color: var(--bg-inner); border-left: 2px solid ${border};">
 <div><div class="font-bold text-xs" style="color: var(--text-main);">${esc(t.task_name)}</div><div class="text-[10px]" style="color: var(--text-sub);">${esc(t.project_name)}</div></div>
@@ -650,16 +650,16 @@ if (json.data.length > 0) {
 tbody.innerHTML = json.data.map(p => {
 const hasMargin = p.margin_pct !== null && p.margin_pct !== undefined;
 const margin = hasMargin ? parseFloat(p.margin_pct) : 0;
-let mColor = '#B1A8A8';
+let mColor = '#f87171';
 if (hasMargin) {
-if (margin < 10) mColor = '#B1A8A8';
-else if (margin < 20) mColor = '#C2B8AD';
-else mColor = '#728E7E';
+if (margin < 10) mColor = '#f87171';
+else if (margin < 20) mColor = '#fbbf24';
+else mColor = '#34d399';
 }
 const cPct = parseFloat(p.cost_pct) || 0;
-let cColor = '#C2B8AD';
-if (cPct > 100) cColor = '#B1A8A8';
-else if (cPct > 85) cColor = '#C2B8AD';
+let cColor = '#fbbf24';
+if (cPct > 100) cColor = '#f87171';
+else if (cPct > 85) cColor = '#fbbf24';
 const detail = `Material ${fmtRp(p.cost_material)} | Pengeluaran ${fmtRp(p.cost_expense)} | Subkon ${fmtRp(p.cost_subcon)}`;
 return `<tr class="hover:bg-[#4a4960]/50"><td class="py-2 font-sans text-xs" style="color: var(--text-main);">${esc(p.name)}</td>
 <td class="py-2 text-right" style="color: var(--accent);">${p.progress}%</td>
@@ -673,16 +673,16 @@ return `<tr class="hover:bg-[#4a4960]/50"><td class="py-2 font-sans text-xs" sty
 } catch (err) { tbody.innerHTML = '<tr><td colspan="7" class="py-4 text-center text-xs" style="color: var(--text-sub);">Error memuat data</td></tr>'; }
 }
 const HEALTH_STYLE = {
-KRITIS:  { badge: 'badge-kritis', icon: '🔴', label: 'KRITIS', num: '#B1A8A8', bar: '#B1A8A8' },
-WASPADA: { badge: 'badge-waspada', icon: '🟡', label: 'WASPADA', num: '#C2B8AD', bar: '#C2B8AD' },
-NORMAL:  { badge: 'badge-normal', icon: '🟢', label: 'NORMAL', num: '#728E7E', bar: '#728E7E' },
-NA:      { badge: 'badge-normal', icon: '⚪', label: 'BUDGET KOSONG', num: '#949C8B', bar: '#949C8B' }
+KRITIS:  { badge: 'badge-kritis', icon: '🔴', label: 'KRITIS', num: '#f87171', bar: '#f87171' },
+WASPADA: { badge: 'badge-waspada', icon: '🟡', label: 'WASPADA', num: '#fbbf24', bar: '#fbbf24' },
+NORMAL:  { badge: 'badge-normal', icon: '🟢', label: 'NORMAL', num: '#34d399', bar: '#34d399' },
+NA:      { badge: 'badge-normal', icon: '⚪', label: 'BUDGET KOSONG', num: '#94a3b8', bar: '#94a3b8' }
 };
 const HEALTH_ICONS = ['🏗️', '🏢', '🏘️', '🏭', '🏠'];
 const RISK_STYLE = {
-HIGH:   { badge: 'badge-kritis', text: '#B1A8A8' },
-MEDIUM: { badge: 'badge-waspada', text: '#C2B8AD' },
-LOW:    { badge: 'badge-normal', text: '#728E7E' }
+HIGH:   { badge: 'badge-kritis', text: '#f87171' },
+MEDIUM: { badge: 'badge-waspada', text: '#fbbf24' },
+LOW:    { badge: 'badge-normal', text: '#34d399' }
 };
 let healthSelectedId = 0, aiRequestToken = 0;
 const LEVEL_RANK = { NA: 0, NORMAL: 0, WASPADA: 1, KRITIS: 2 };
@@ -720,7 +720,7 @@ if (!json.success) { box.innerHTML = `<div class="border rounded-lg p-3 text-sm"
 const d = json.data, rs = RISK_STYLE[d.risk] || RISK_STYLE.LOW;
 const li = (arr) => arr.map(t => `<li>${esc(t)}</li>`).join('');
 const findings = (d.findings || []).map(f => `
-<div class="border-l-4 rounded px-2 py-1 mb-1" style="background-color: var(--bg-inner); border-left-color: var(--accent);">
+<div class="border-l-4 rounded px-2 py-1 mb-1" style="background-color: var(--bg-inner); border-left-color: #f87171;">
 <div class="text-xs font-bold" style="color: var(--text-main);">${esc(f.title)}</div><div class="text-[11px] opacity-80" style="color: var(--text-sub);">${esc(f.evidence)}</div></div>`).join('');
 box.innerHTML = `
 <div class="border rounded-lg p-4 max-h-96 overflow-y-auto no-scrollbar" style="background-color: var(--bg-inner); border-color: var(--border-strong);">
@@ -911,11 +911,11 @@ renderBarMaterialChart(aggregatedItems.slice(0, 5));
 document.getElementById('table_count_label').innerText = `Total Material: ${aggregatedItems.length} Item`;
 if (aggregatedItems.length === 0) { tbody.innerHTML = '<tr><td colspan="9" class="p-4 text-center" style="color: var(--text-sub);">Tidak ada data penggunaan material untuk proyek ini.</td></tr>'; return; }
 tbody.innerHTML = aggregatedItems.map(item => {
-let statusBg = 'rgba(114,142,126,0.15)';
-let statusText = '#728E7E';
-let statusBorder = 'rgba(114,142,126,0.5)';
-if (item.status === 'WARNING') { statusBg = 'rgba(194,184,173,0.15)'; statusText = '#C2B8AD'; statusBorder = 'rgba(194,184,173,0.5)'; }
-if (item.status === 'OVERBUDGET') { statusBg = 'rgba(177,168,168,0.15)'; statusText = '#B1A8A8'; statusBorder = 'rgba(177,168,168,0.5)'; }
+let statusBg = 'rgba(52,211,153,0.15)';
+  let statusText = '#34d399';
+  let statusBorder = 'rgba(52,211,153,0.5)';
+  if (item.status === 'WARNING') { statusBg = 'rgba(251,191,36,0.15)'; statusText = '#fbbf24'; statusBorder = 'rgba(251,191,36,0.5)'; }
+  if (item.status === 'OVERBUDGET') { statusBg = 'rgba(248,113,113,0.15)'; statusText = '#f87171'; statusBorder = 'rgba(248,113,113,0.5)'; }
 return `<tr class="hover:bg-[#4a4960]/50 transition">
 <td class="p-3 font-sans"><div class="font-bold" style="color: var(--text-main);">${item.item_name}</div><div class="text-sm" style="color: var(--accent-2);">${item.item_code || '-'}</div></td>
 <td class="p-3 text-center" style="color: var(--text-main);">${item.unit || '-'}</td>
