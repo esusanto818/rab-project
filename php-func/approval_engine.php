@@ -5,6 +5,7 @@
  * Evaluator & eksekutor untuk approval WA & Desktop
  *
  * Database: proyekGMN_test
+ * Tabel user: m_user_system (bukan m_user)
  * ============================================================
  */
 
@@ -14,7 +15,7 @@ if (!defined('APPROVAL_ENGINE_VERSION')) define('APPROVAL_ENGINE_VERSION', '1.0.
  * Buat antrian approval baru
  *
  * @param PDO $db Koneksi database
- * @param string $module_code Module (GRN, PO, CASH_ADVANCE, dll)
+ * @param string $module_code Module (GRN, PO, CASH_ADVANCE, STOCK_ISSUE)
  * @param string $ref_table Tabel referensi
  * @param int $ref_id ID record referensi
  * @param array $payload Data yang perlu disetujui
@@ -163,14 +164,14 @@ if (!function_exists('approval_process')) {
         }
 
         // Update approval_queue
-        $stmtUpdate = $db->prepare("
+        $stmt = $db->prepare("
             UPDATE approval_queue
             SET status = :status, decided_by = :decided_by, decided_channel = :channel,
                 decided_note = :note, decided_at = NOW()
             WHERE id = :id
         ");
 
-        $stmtUpdate->execute([
+        $stmt->execute([
             ':status' => $status,
             ':decided_by' => $user_id,
             ':channel' => $decided_channel,
@@ -220,9 +221,9 @@ if (!function_exists('approval_generate_token')) {
 if (!function_exists('approval_get_pending')) {
     function approval_get_pending($db, int $user_id = 0, string $module_code = ''): array {
         $sql = "
-            SELECT aq.*, u.employee_name AS approver_name
+            SELECT aq.*, u.login_name AS approver_name
             FROM approval_queue aq
-            LEFT JOIN m_user u ON u.id = aq.requested_by
+            LEFT JOIN m_user_system u ON u.id = aq.requested_by
             WHERE aq.status = 'PENDING'
               AND aq.token_expires_at > NOW()
         ";
@@ -248,20 +249,67 @@ if (!function_exists('wa_approval_callback')) {
     function wa_approval_callback($db, array $params): array {
         $token = $params['token'] ?? '';
         $action = $params['action'] ?? 'approve';
-        $note = $params['note'] ?? 'Disetujui via WA';
+        $note = $params['note'] ?? 'Disetujui via WhatsApp';
 
         if (empty($token)) {
             return ['success' => false, 'message' => 'Token tidak ditemukan'];
         }
 
-        return approval_process(
-            $db,
-            $token,
-            'WA',
-            $params['user_id'] ?? 0,
-            $note,
-            $action === 'approve'
-        );
+        if (!in_array($action, ['approve', 'reject'], true)) {
+            return ['success' => false, 'message' => 'Action tidak valid'];
+        }
+
+        $db = $GLOBALS['db'] ?? null;
+        if (!$db) {
+            return ['success' => false, 'message' => 'Database connection unavailable'];
+        }
+
+        // Set app.username untuk audit trail (menggunakan m_user_system.login_name)
+        $loginName = $_SESSION['login_name'] ?? $_SESSION['username'] ?? 'system';
+        $db->query("SELECT set_config('app.username', '" . pg_escape_string($db, $loginName) . "', true)");
+
+        // Dapatkan approval record
+        $stmt = $db->prepare("
+            SELECT aq.*, u.login_name AS requester_name
+            FROM approval_queue aq
+            LEFT JOIN m_user_system u ON u.id = aq.requested_by
+            WHERE aq.approval_token = :token
+              AND aq.status = 'PENDING'
+              AND aq.token_expires_at > NOW()
+              AND aq.allow_wa_approval = 't' OR aq.allow_wa_approval IS NULL
+        ");
+        $stmt->execute([':token' => $token]);
+        $approval = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$approval) {
+            return ['success' => false, 'message' => 'Approval tidak ditemukan atau sudah kadaluarsa'];
+        }
+
+        // Proses approval/reject
+        $status = $action === 'approve' ? 'APPROVED' : 'REJECTED';
+        $decidedBy = $_SESSION['user_id'] ?? 0;
+
+        $stmt = $db->prepare("
+            UPDATE approval_queue
+            SET status = :status, decided_by = :decided_by, decided_channel = 'WA',
+                decided_note = :note, decided_at = NOW()
+            WHERE id = :id
+        ");
+
+        $stmt->execute([
+            ':status' => $status,
+            ':decided_by' => $decidedBy,
+            ':note' => $note,
+            ':id' => $approval['id']
+        ]);
+
+        return [
+            'success' => true,
+            'status' => $status,
+            'is_final' => true,
+            'next_level' => null,
+            'message' => $action === 'approve' ? 'Approval disetujui' : 'Approval ditolak'
+        ];
     }
 }
 
@@ -271,9 +319,9 @@ if (!function_exists('wa_approval_callback')) {
 if (!function_exists('approval_get_approver')) {
     function approval_get_approver($db, string $module_code, int $level): ?array {
         $stmt = $db->prepare("
-            SELECT ar.*, u.employee_name AS approver_name
+            SELECT ar.*, u.login_name AS approver_name
             FROM approval_matrix_rules ar
-            LEFT JOIN m_user u ON u.id = ar.approver_user_id
+            LEFT JOIN m_user_system u ON u.id = ar.approver_user_id
             WHERE ar.module_code = :module AND ar.approver_level = :level
         ");
         $stmt->execute([':module' => $module_code, ':level' => $level]);

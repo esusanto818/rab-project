@@ -107,9 +107,9 @@ try {
 
         case 'read_queue':
             $data = $db->fetchAll("
-                SELECT aq.*, u.employee_name AS requester_name
+                SELECT aq.*, u.login_name AS requester_name
                 FROM approval_queue aq
-                LEFT JOIN m_user u ON u.id = aq.requested_by
+                LEFT JOIN m_user_system u ON u.id = aq.requested_by
                 ORDER BY aq.created_at DESC
             ");
             mpJson(['success' => true, 'data' => $data]);
@@ -117,9 +117,9 @@ try {
 
         case 'read_pending':
             $data = $db->fetchAll("
-                SELECT aq.*, u.employee_name AS requester_name
+                SELECT aq.*, u.login_name AS requester_name
                 FROM approval_queue aq
-                LEFT JOIN m_user u ON u.id = aq.requested_by
+                LEFT JOIN m_user_system u ON u.id = aq.requested_by
                 WHERE aq.status = 'PENDING' AND aq.token_expires_at > NOW()
                 ORDER BY aq.created_at DESC
             ");
