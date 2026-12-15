@@ -33,36 +33,24 @@ function tbl_exists($db, string $name): bool {
 //   Temuan (findings) SELALU dihitung oleh sistem dari data, lalu dikirim ke AI sebagai daftar yang wajib dibahas, sehingga
 //   tidak ada indikator yang terlewat. Bila AI tidak tersedia, narasi disusun dari temuan yang sama (ai_used = false).
 // ============================================================
+// REFACTOR 2026-12-15: dialihkan ke ai_client.php yang membaca konfigurasi dari database
+// File ini kini hanya menggunakan wrapper dash_call_gemini() yang mengarah ke ai_client.php
+
+require_once __DIR__ . '/ai_client.php';
+
 if (!function_exists('dash_call_gemini')) {
+    /**
+     * Wrapper compatibilitas untuk dash_call_gemini
+     * DIGANTIKAN: gunakan ai_request() dari ai_client.php
+     * Fungsi ini hanya untuk backward compatibility
+     */
     function dash_call_gemini(string $prompt, int $timeout = 45): string {
-        $apiKey = getenv('GOOGLE_API_KEY');
-        if (!$apiKey) throw new Exception('GOOGLE_API_KEY belum diset di environment server.');
-        $candidateModels = ['gemini-3.6-flash', 'gemini-3.5-flash-lite'];     // sama dengan mpCallGemini()
-        $response = null; $httpCode = 0; $lastErrorMsg = '';
-        foreach ($candidateModels as $model) {
-            $apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
-            for ($attempt = 1; $attempt <= 2; $attempt++) {
-                $ch = curl_init($apiUrl);
-                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
-                curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
-                    'contents' => [['parts' => [['text' => $prompt]]]],
-                    'generationConfig' => ['responseMimeType' => 'application/json', 'temperature' => 0.3]
-                ]));
-                curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'x-goog-api-key: ' . $apiKey]);
-                curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
-                $response = curl_exec($ch);
-                $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                curl_close($ch);
-                if ($httpCode === 200) break 2;
-                $lastErrorMsg = "Model {$model} (HTTP {$httpCode})";
-                if ($httpCode === 503 || $httpCode === 429) sleep(1); else break;
-            }
+        global $db;
+        $result = ai_request($db ?? null, 'DASHBOARD_ANALYSIS', $prompt, ['timeout' => $timeout], $_SESSION['user_id'] ?? 0);
+        if (!$result['success']) {
+            throw new Exception($result['error']);
         }
-        if ($httpCode !== 200) throw new Exception("Gagal terhubung ke Gemini API: {$lastErrorMsg}");
-        $apiResult = json_decode($response, true);
-        $raw = $apiResult['candidates'][0]['content']['parts'][0]['text'] ?? '';
-        return trim(str_replace(['```json', '```'], '', $raw));
+        return $result['response'];
     }
 }
 

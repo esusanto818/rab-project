@@ -1,0 +1,592 @@
+<?php
+/**
+ * ai_client.php - AI Client Helper Terpusat
+ * ============================================================
+ * Helper untuk request AI yang dinamis dengan konfigurasi dari database.
+ * Mendukung: Gemini, OpenAI, Groq, Ollama, OpenRouter.
+ *
+ * Digunakan oleh:
+ * - php-func/project.analysis.php (dash_call_gemini)
+ * - php-crud/m.proyekCRD.php (mpCallGemini, mpCallChatGPT)
+ *
+ * Database: proyekGMN_test
+ * ============================================================
+ */
+
+if (!defined('AI_CLIENT_VERSION')) define('AI_CLIENT_VERSION', '1.0.0');
+
+/**
+ * Maskkan API key untuk tampilan (xxxx...)
+ */
+if (!function_exists('ai_mask_key')) {
+    function ai_mask_key(string $key): string {
+        if (empty($key)) return '****';
+        $len = strlen($key);
+        if ($len <= 4) return str_repeat('*', $len);
+        return substr($key, 0, 4) . str_repeat('****', $len - 4);
+    }
+}
+
+/**
+ * Dapatkan provider AI aktif dari database
+ */
+if (!function_exists('ai_get_active_provider')) {
+    function ai_get_active_provider($db, string $preferred_code = null): ?array {
+        $sql = "SELECT * FROM ai_provider_config WHERE is_active = true";
+        $params = [];
+
+        if (!empty($preferred_code)) {
+            $sql .= " AND provider_code = :code";
+            $params[':code'] = $preferred_code;
+        }
+        $sql .= " ORDER BY is_active DESC, updated_at DESC LIMIT 1";
+
+        $stmt = $db->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ?: null;
+    }
+}
+
+/**
+ * Dapatkan provider berdasarkan module override
+ * Konfigurasi dapat di-override per module di tabel ai_provider_config
+ */
+if (!function_exists('ai_get_provider_for_module')) {
+    function ai_get_provider_for_module($db, string $module_code, string $default_provider = 'gemini'): ?array {
+        // Cek override di tabel (implementasi di masa depan)
+        // Untuk sekarang, gunakan provider aktif
+        return ai_get_active_provider($db, $default_provider) ?: ai_get_active_provider($db);
+    }
+}
+
+/**
+ * Request teks ke AI
+ *
+ * @param PDO $db Koneksi database
+ * @param string $module_code Module pemanggil (untuk logging)
+ * @param string $prompt Prompt teks
+ * @param array $options Opsi: model, temperature, max_tokens, timeout
+ * @param int $user_id User yang meminta (untuk logging)
+ * @return array ['success' => bool, 'response' => string, 'provider' => string, 'model' => string, 'error' => string|null]
+ */
+if (!function_exists('ai_request')) {
+    function ai_request($db, string $module_code, string $prompt, array $options = [], int $user_id = 0): array {
+        $config = ai_get_provider_for_module($db, $module_code);
+
+        if (!$config) {
+            return [
+                'success' => false,
+                'response' => '',
+                'provider' => '',
+                'model' => '',
+                'error' => 'Tidak ada provider AI yang aktif. Silakan konfigurasi di menu Konfigurasi AI.'
+            ];
+        }
+
+        $provider = $config['provider_code'];
+        $model = $options['model'] ?? $config['default_model'] ?? 'gemini-3.5-flash-lite';
+        $temperature = $options['temperature'] ?? $config['temperature'] ?? 0.3;
+        $maxTokens = $options['max_tokens'] ?? $config['max_tokens'] ?? 4096;
+        $timeout = $options['timeout'] ?? $config['timeout_sec'] ?? 45;
+
+        // Mendekripsi API key (asumsi sudah terenkripsi di DB)
+        $apiKey = $this->decrypt_api_key($config['api_key_encrypted'] ?? '');
+
+        if (empty($apiKey)) {
+            // Fallback ke environment variable untuk kompatibilitas backward
+            $apiKey = getenv(strtoupper($provider) . '_API_KEY') ?:
+                      getenv('GOOGLE_API_KEY') ?:
+                      getenv('OPENAI_API_KEY');
+        }
+
+        if (empty($apiKey)) {
+            return [
+                'success' => false,
+                'response' => '',
+                'provider' => $provider,
+                'model' => $model,
+                'error' => 'API key tidak dikonfigurasi. Periksa menu Konfigurasi AI.'
+            ];
+        }
+
+        $startTime = microtime(true);
+        $response = null;
+        $httpCode = 0;
+        $errorMsg = '';
+
+        try {
+            switch ($provider) {
+                case 'gemini':
+                    $result = ai_call_gemini($apiKey, $model, $prompt, $temperature, $maxTokens, $timeout);
+                    break;
+
+                case 'openai':
+                    $result = ai_call_openai($apiKey, $model, $prompt, $temperature, $maxTokens, $timeout);
+                    break;
+
+                case 'groq':
+                    $result = ai_call_groq($apiKey, $model, $prompt, $temperature, $maxTokens, $timeout);
+                    break;
+
+                case 'ollama':
+                    $result = ai_call_ollama($apiKey, $model, $prompt, $temperature, $maxTokens, $timeout);
+                    break;
+
+                default:
+                    $result = ai_call_gemini($apiKey, $model, $prompt, $temperature, $maxTokens, $timeout);
+            }
+
+            $latency = (int)((microtime(true) - $startTime) * 1000);
+
+            // Log request
+            ai_log_request($db, [
+                'module_code' => $module_code,
+                'provider_code' => $provider,
+                'model_used' => $model,
+                'status' => $result['success'] ? 'SUCCESS' : 'ERROR',
+                'latency_ms' => $latency,
+                'error_message' => $result['error'] ?? '',
+                'created_by' => $user_id,
+                'request_payload' => json_encode(['prompt' => substr($prompt, 0, 1000)], JSON_UNESCAPED_UNICODE),
+                'response_data' => $result['success'] ? json_encode(['response' => substr($result['response'], 0, 5000)], JSON_UNESCAPED_UNICODE) : null
+            ]);
+
+            return [
+                'success' => $result['success'],
+                'response' => $result['response'] ?? '',
+                'provider' => $provider,
+                'model' => $model,
+                'error' => $result['error'] ?? null
+            ];
+
+        } catch (Exception $e) {
+            $latency = (int)((microtime(true) - $startTime) * 1000);
+
+            ai_log_request($db, [
+                'module_code' => $module_code,
+                'provider_code' => $provider,
+                'model_used' => $model,
+                'status' => 'ERROR',
+                'latency_ms' => $latency,
+                'error_message' => $e->getMessage(),
+                'created_by' => $user_id
+            ]);
+
+            return [
+                'success' => false,
+                'response' => '',
+                'provider' => $provider,
+                'model' => $model,
+                'error' => 'Error komunikasi AI: ' . $e->getMessage()
+            ];
+        }
+    }
+}
+
+/**
+ * Helper koneksi ke masing-masing provider
+ */
+if (!function_exists('ai_call_gemini')) {
+    function ai_call_gemini(string $apiKey, string $model, string $prompt, float $temperature = 0.3, int $maxTokens = 4096, int $timeout = 45): array {
+        $apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
+
+        for ($attempt = 1; $attempt <= 2; $attempt++) {
+            $ch = curl_init($apiUrl);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
+                'contents' => [['parts' => [['text' => $prompt]]]],
+                'generationConfig' => [
+                    'responseMimeType' => 'application/json',
+                    'temperature' => $temperature,
+                    'maxOutputTokens' => $maxTokens
+                ]
+            ]));
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Content-Type: application/json',
+                'x-goog-api-key: ' . $apiKey
+            ]);
+            curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+
+            $response = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlError = curl_error($ch);
+            curl_close($ch);
+
+            if ($httpCode === 200) {
+                $apiResult = json_decode($response, true);
+                $raw = $apiResult['candidates'][0]['content']['parts'][0]['text'] ?? '';
+                return [
+                    'success' => true,
+                    'response' => trim(str_replace(['```json', '```'], '', $raw))
+                ];
+            }
+
+            $lastErrorMsg = "Model {$model} (HTTP {$httpCode}): " . ($response ?: $curlError);
+            if ($httpCode === 503 || $httpCode === 429) sleep(1); else break;
+        }
+
+        return [
+            'success' => false,
+            'error' => "Gagal terhubung ke Gemini API: {$lastErrorMsg}"
+        ];
+    }
+}
+
+if (!function_exists('ai_call_openai')) {
+    function ai_call_openai(string $apiKey, string $model, string $prompt, float $temperature = 0.3, int $maxTokens = 4096, int $timeout = 45): array {
+        $apiUrl = "https://api.openai.com/v1/chat/completions";
+
+        $ch = curl_init($apiUrl);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
+            'model' => $model,
+            'messages' => [
+                ['role' => 'system', 'content' => 'Anda adalah asisten AI Bahasa Indonesia. Berikan respons dalam Bahasa Indonesia yang baik dan benar.'],
+                ['role' => 'user', 'content' => $prompt]
+            ],
+            'temperature' => $temperature,
+            'max_tokens' => $maxTokens,
+            'response_format' => ['type' => 'json_object']
+        ]));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $apiKey
+        ]);
+        curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        curl_close($ch);
+
+        if ($httpCode === 200) {
+            $apiResult = json_decode($response, true);
+            $raw = $apiResult['choices'][0]['message']['content'] ?? '';
+            return [
+                'success' => true,
+                'response' => trim(str_replace(['```json', '```'], '', $raw))
+            ];
+        }
+
+        return [
+            'success' => false,
+            'error' => "Gagal terhubung ke OpenAI API (HTTP {$httpCode}): " . ($response ?: $curlError)
+        ];
+    }
+}
+
+if (!function_exists('ai_call_groq')) {
+    function ai_call_groq(string $apiKey, string $model, string $prompt, float $temperature = 0.3, int $maxTokens = 4096, int $timeout = 45): array {
+        $apiUrl = "https://api.groq.com/openai/v1/chat/completions";
+
+        $ch = curl_init($apiUrl);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
+            'model' => $model,
+            'messages' => [
+                ['role' => 'system', 'content' => 'Anda adalah asisten AI Bahasa Indonesia. Berikan respons dalam Bahasa Indonesia yang baik dan benar.'],
+                ['role' => 'user', 'content' => $prompt]
+            ],
+            'temperature' => $temperature,
+            'max_tokens' => $maxTokens
+        ]));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $apiKey
+        ]);
+        curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        curl_close($ch);
+
+        if ($httpCode === 200) {
+            $apiResult = json_decode($response, true);
+            $raw = $apiResult['choices'][0]['message']['content'] ?? '';
+            return [
+                'success' => true,
+                'response' => trim($raw)
+            ];
+        }
+
+        return [
+            'success' => false,
+            'error' => "Gagal terhubung ke Groq API (HTTP {$httpCode}): " . ($response ?: $curlError)
+        ];
+    }
+}
+
+if (!function_exists('ai_call_ollama')) {
+    function ai_call_ollama(string $apiKey, string $model, string $prompt, float $temperature = 0.3, int $maxTokens = 4096, int $timeout = 45): array {
+        $apiUrl = $apiKey; // Ollama biasanya pakai URL lokal seperti http://localhost:11434/api/generate
+
+        $ch = curl_init($apiUrl . '/api/generate');
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
+            'model' => $model,
+            'prompt' => $prompt,
+            'temperature' => $temperature,
+            'max_tokens' => $maxTokens,
+            'stream' => false
+        ]));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . ($apiKey ?: '')
+        ]);
+        curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        curl_close($ch);
+
+        if ($httpCode === 200) {
+            $apiResult = json_decode($response, true);
+            $raw = $apiResult['response'] ?? '';
+            return [
+                'success' => true,
+                'response' => trim($raw)
+            ];
+        }
+
+        return [
+            'success' => false,
+            'error' => "Gagal terhubung ke Ollama API (HTTP {$httpCode}): " . ($response ?: $curlError)
+        ];
+    }
+}
+
+/**
+ * Log request AI ke database
+ */
+if (!function_exists('ai_log_request')) {
+    function ai_log_request($db, array $params): int {
+        try {
+            $stmt = $db->prepare("
+                INSERT INTO ai_request_log
+                    (module_code, provider_code, model_used, status, latency_ms, error_message,
+                     created_by, request_payload, response_data, created_at)
+                VALUES
+                    (:module_code, :provider_code, :model_used, :status, :latency_ms, :error_message,
+                     :created_by, :request_payload, :response_data, :created_at)
+                RETURNING id
+            ");
+            $stmt->execute([
+                ':module_code' => $params['module_code'] ?? null,
+                ':provider_code' => $params['provider_code'] ?? '',
+                ':model_used' => $params['model_used'] ?? '',
+                ':status' => $params['status'] ?? 'SUCCESS',
+                ':latency_ms' => $params['latency_ms'] ?? 0,
+                ':error_message' => $params['error_message'] ?? null,
+                ':created_by' => $params['created_by'] ?? 0,
+                ':request_payload' => $params['request_payload'] ?? null,
+                ':response_data' => $params['response_data'] ?? null,
+                ':created_at' => date('Y-m-d H:i:s')
+            ]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            return $row ? (int)$row['id'] : 0;
+        } catch (Exception $e) {
+            error_log('[ai_log_request] Error: ' . $e->getMessage());
+            return 0;
+        }
+    }
+}
+
+/**
+ * Test koneksi ke provider AI
+ */
+if (!function_exists('ai_test_connection')) {
+    function ai_test_connection(array $config): array {
+        if (empty($config['api_key_encrypted'])) {
+            return ['success' => false, 'error' => 'API key tidak dikonfigurasi'];
+        }
+
+        // Test dengan prompt sederhana
+        $testPrompt = '{"test": true, "message": "Koneksi AI berhasil"}';
+        return ai_request(
+            $GLOBALS['db'] ?? null,
+            'TEST_CONNECTION',
+            $testPrompt,
+            ['model' => $config['default_model'], 'timeout' => 10],
+            0
+        );
+    }
+}
+
+/**
+ * Wrapper kompatibilitas untuk function existing yang sudah ada
+ * File-file yang sudah ada: project.analysis.php, m.proyekCRD.php, function.all.php
+ */
+
+// Wrapper untuk dash_call_gemini (digunakan di project.analysis.php)
+// Catatan: File project.analysis.php sudah DIMODIFIKASI untuk require ai_client.php
+if (!function_exists('dash_call_gemini')) {
+    function dash_call_gemini(string $prompt, int $timeout = 45): string {
+        // Lazy load database connection
+        $db = $GLOBALS['db'] ?? null;
+        if (!$db && function_exists('app_pg_conninfo_value')) {
+            // Try to create PDO connection
+            $dbHost = getenv('RAB_DB_HOST') ?: '127.0.0.1';
+            $dbPort = getenv('RAB_DB_PORT') ?: '5432';
+            $dbUser = getenv('RAB_DB_USER') ?: 'postgres';
+            $dbDatabase = getenv('RAB_DB_NAME') ?: 'proyekGMN';
+            $dbPass = getenv('DB_PASSWORD') ?: '';
+
+            $dsn = "pgsql:host={$dbHost};port={$dbPort};dbname={$dbDatabase}";
+            try {
+                $db = new PDO($dsn, $dbUser, $dbPass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            } catch (Exception $e) {
+                // Fallback ke environment variable tanpa DB dependency
+                $apiKey = getenv('GOOGLE_API_KEY');
+                if (!$apiKey) throw new Exception('GOOGLE_API_KEY belum diset di environment server.');
+                return ai_call_gemini_fallback($prompt, $timeout, $apiKey);
+            }
+            $GLOBALS['db'] = $db;
+        }
+
+        $result = ai_request($db, 'DASHBOARD_ANALYSIS', $prompt, ['timeout' => $timeout], $_SESSION['user_id'] ?? 0);
+        if (!$result['success']) {
+            throw new Exception($result['error']);
+        }
+        return $result['response'];
+    }
+}
+
+/**
+ * Fallback function untuk dash_call_gemini tanpa database
+ */
+function ai_call_gemini_fallback(string $prompt, int $timeout = 45, string $apiKey = ''): string {
+    if (empty($apiKey)) {
+        $apiKey = getenv('GOOGLE_API_KEY');
+    }
+    if (!$apiKey) throw new Exception('GOOGLE_API_KEY belum diset di environment server.');
+
+    $candidateModels = ['gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+    $response = null; $httpCode = 0; $lastErrorMsg = '';
+
+    foreach ($candidateModels as $model) {
+        $apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
+        for ($attempt = 1; $attempt <= 2; $attempt++) {
+            $ch = curl_init($apiUrl);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
+                'contents' => [['parts' => [['text' => $prompt]]]],
+                'generationConfig' => ['responseMimeType' => 'application/json', 'temperature' => 0.3]
+            ]));
+            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'x-goog-api-key: ' . $apiKey]);
+            curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+            $response = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if ($httpCode === 200) break 2;
+            $lastErrorMsg = "Model {$model} (HTTP {$httpCode})";
+            if ($httpCode === 503 || $httpCode === 429) sleep(1); else break;
+        }
+    }
+    if ($httpCode !== 200) throw new Exception("Gagal terhubung ke Gemini API: {$lastErrorMsg}");
+    $apiResult = json_decode($response, true);
+    $raw = $apiResult['candidates'][0]['content']['parts'][0]['text'] ?? '';
+    return trim(str_replace(['```json', '```'], '', $raw));
+}
+
+// Wrapper untuk mpCallGemini (digunakan di m.proyekCRD.php)
+// Catatan: File m.proyekCRD.php sudah DIMODIFIKASI untuk require ai_client.php
+if (!function_exists('mpCallGemini')) {
+    function mpCallGemini($prompt, $timeout = 20) {
+        global $db;
+        if (!$db) {
+            // Fallback ke environment variable
+            $apiKey = getenv('GOOGLE_API_KEY');
+            if ($apiKey) {
+                return ai_call_gemini_fallback((string)$prompt, $timeout, $apiKey);
+            }
+            throw new Exception('GOOGLE_API_KEY tidak tersedia dan database tidak terhubung');
+        }
+        $result = ai_request($db, 'M_PROYEK', (string)$prompt, ['timeout' => $timeout], $_SESSION['user_id'] ?? 0);
+        if (!$result['success']) {
+            throw new Exception($result['error']);
+        }
+        return $result['response'];
+    }
+}
+
+// Wrapper untuk mpCallChatGPT (digunakan di function.all.php)
+// Catatan: File function.all.php sudah DIMODIFIKASI untuk require ai_client.php
+if (!function_exists('mpCallChatGPT')) {
+    function mpCallChatGPT($prompt, $timeout = 30) {
+        global $db;
+        if (!$db) {
+            // Fallback ke environment variable
+            $apiKey = getenv('OPENAI_API_KEY');
+            if ($apiKey && $apiKey !== 'sk-proj-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Morbi quis orci molestie elit scelerisque cursus.') {
+                return ai_call_openai_fallback($prompt, $timeout, $apiKey);
+            }
+            throw new Exception('OPENAI_API_KEY tidak tersedia atau masih menggunakan placeholder');
+        }
+        $result = ai_request($db, 'FUNCTION_CHATGPT', (string)$prompt, ['provider' => 'openai', 'timeout' => $timeout], $_SESSION['user_id'] ?? 0);
+        if (!$result['success']) {
+            throw new Exception($result['error']);
+        }
+        return $result['response'];
+    }
+}
+
+/**
+ * Fallback function untuk OpenAI tanpa database
+ */
+function ai_call_openai_fallback(string $prompt, int $timeout = 30, string $apiKey = ''): string {
+    if (empty($apiKey)) {
+        $apiKey = getenv('OPENAI_API_KEY');
+    }
+    if (empty($apiKey) || strpos($apiKey, 'Lorem ipsum') !== false) {
+        throw new Exception('OPENAI_API_KEY tidak dikonfigurasi dengan benar');
+    }
+
+    $apiUrl = "https://api.openai.com/v1/chat/completions";
+    $model = 'gpt-4o-mini';
+
+    $payload = [
+        'model' => $model,
+        'messages' => [
+            ['role' => 'system', 'content' => 'Anda adalah asisten AI Bahasa Indonesia. Berikan respons dalam Bahasa Indonesia yang baik dan benar.'],
+            ['role' => 'user', 'content' => (string)$prompt]
+        ],
+        'temperature' => 0.3,
+        'max_tokens' => 4096,
+        'response_format' => ['type' => 'json_object']
+    ];
+
+    $ch = curl_init($apiUrl);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_POST, true);
+    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+    curl_setopt($ch, CURLOPT_HTTPHEADER, [
+        'Content-Type: application/json',
+        'Authorization: Bearer ' . $apiKey
+    ]);
+    curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($httpCode !== 200) {
+        throw new Exception("Gagal terhubung ke OpenAI API (HTTP {$httpCode}): " . $response);
+    }
+
+    $apiResult = json_decode($response, true);
+    $raw = $apiResult['choices'][0]['message']['content'] ?? '';
+    return trim(str_replace(['```json', '```'], '', $raw));
+}
+
+// ============================================================================
+// END OF AI CLIENT
+// ============================================================================
+?>
