@@ -30,3 +30,16 @@ tools/ui-smoke/auth.json
 tools/ui-smoke/out/
 .claude/settings.local.json.bak
 docs/_schema_dump.sql
+
+# === CLEAN REPO RULES ===
+_local_backups/
+*.bak
+*.bak_*
+*.bak-*
+*.orig
+*.tmp
+*.log
+*.dump
+*.sql.gz
+playwright-report/
+test-results/
