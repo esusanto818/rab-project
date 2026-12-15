@@ -48,9 +48,11 @@ Selama fase `CSS-FIRST` masih aktif (belum dinyatakan selesai oleh user):
 - **Playwright Low-RAM Rule:** Jalankan Playwright dalam mode *headless*, maksimal **1 worker**, dan pastikan seluruh proses browser/chromium dimatikan setelah verifikasi selesai agar RAM 6 GB tetap lega.
 - Gunakan status jujur: `VERIFIED`, `NOT_TESTED`, `OPEN`, atau `BLOCKED`.
 
-## 4b. Dashboard Freeze Rules (Fase 1 Penguncian & Pembersihan CSS)
+## 4b. Dashboard Freeze Rules (Fase 1 & Fase 2: Penguncian & Pembersihan CSS)
 - **Satu-satunya file dashboard aktif:** `views/dashboard.php`. Semua varian dan cadangan (`views/dashboardV1.php`, `views/dashboardQ.php`, `views/dashboard.cldweb.php`, `views/dashboard.latest.php`, `views/dashboardlatest.qw.php`, `views/dashboard*.bak*`, `views/router.php.bak*`, `includes/*.bak*`) dipindahkan ke `docs/_archive_views/` dan **DILARANG** digunakan sebagai referensi implementasi.
 - **Palet hex dashboard berstatus FROZEN:** Definisi tunggal di `css/app-theme.css` bawah komentar `/* [FROZEN DASHBOARD PALETTE - DO NOT MODIFY HEX VALUES] */`. Nilai: `--bg-deep: #060b16`, `--bg-deeper: #040812`, `--bg-card: #0c1426`, `--bg-inner: #111c33`, `--accent: #0284c7`, `--accent-2: #38bdf8`, `--text-main: #f8fafc`, `--text-sub: #94a3b8`, `--border-soft: rgba(56, 189, 248, 0.15)`, `--border-strong: rgba(56, 189, 248, 0.3)`, `--hover-bg: #16233d`, `--hover-bg-strong: #1e2f52`, `--hover-text: #ffffff`. **Haram diubah** saat audit modul lain. Light Theme tetap utuh.
+- **Konsolidasi CSS eksternal:** Gabungkan aturan dari file CSS sumber (`css/myFonts.css`, `css/popUp.css`, `css/logWdw.css`, `css/ButtonColumn.css`, `css/menu.css`) ke `css/app-theme.css` sebagai satu blok terpadu. **Kecualikan** `css/theme-sync.css` dan `css/app-standard.css` — token mereka (`--primary-color`, `--bg-app`, `--app-*`) dan aturan grid ExtJS berpotensi bentrok dengan FROZEN DASHBOARD PALETTE dan GRID ROW STATE SYSTEM SSOT.
+- **Pemanggilan CSS tunggal:** Setiap template PHP (`includes/many-template-icn.php`, `views/router.php`, `views/rab_input.php`, `view_project.progress.php`, dan semua `views/*.php`) WAJIB hanya memuat `css/app-theme.css` dengan query string cache-busting terbaru (mis. `?v=20261215e`). Biarkan library vendor (`ext-all.css`, `xtheme`) tetap dimuat terpisah. Jangan memuat CSS ganda dari file sumber yang sudah dikonsolidasikan.
 
 ---
 
