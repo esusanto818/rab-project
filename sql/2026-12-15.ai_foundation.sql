@@ -62,9 +62,7 @@ CREATE TABLE IF NOT EXISTS approval_matrix_rules (
     allow_wa_approval       BOOLEAN DEFAULT FALSE,
     allow_desktop_approval  BOOLEAN DEFAULT TRUE,
     is_active               BOOLEAN DEFAULT TRUE,
-    created_by              INTEGER,
     created_at              TIMESTAMP DEFAULT NOW(),
-    updated_by              INTEGER,
     updated_at              TIMESTAMP DEFAULT NOW()
 );
 
@@ -112,44 +110,53 @@ DO $$
 BEGIN
     -- Konfigurasi AI Provider
     IF NOT EXISTS (SELECT 1 FROM m_form_name WHERE php_url = 'ai_provider_settings.php') THEN
-        INSERT INTO m_form_name (php_url, form_name, category, created_at)
-        VALUES ('ai_provider_settings.php', 'Konfigurasi AI Provider', 'Konfigurasi', NOW());
+        INSERT INTO m_form_name (php_url, title, "group_id", "seq", remark)
+        SELECT 'ai_provider_settings.php', 'Konfigurasi AI Provider', 999, '00', 'AI System Configuration'
+        WHERE NOT EXISTS (SELECT 1 FROM m_form_name WHERE php_url = 'ai_provider_settings.php')
+        LIMIT 1;
     END IF;
 
     -- Matriks Approval
     IF NOT EXISTS (SELECT 1 FROM m_form_name WHERE php_url = 'approval_matrix.php') THEN
-        INSERT INTO m_form_name (php_url, form_name, category, created_at)
-        VALUES ('approval_matrix.php', 'Matriks Approval', 'Konfigurasi', NOW());
+        INSERT INTO m_form_name (php_url, title, "group_id", "seq", remark)
+        SELECT 'approval_matrix.php', 'Matriks Approval', 999, '00', 'Approval Workflow Configuration'
+        WHERE NOT EXISTS (SELECT 1 FROM m_form_name WHERE php_url = 'approval_matrix.php')
+        LIMIT 1;
     END IF;
 END $$;
 
 -- 7. User access untuk menu baru
 -- ============================================================================
 -- Grant akses ke user dengan ID 1 (admin default)
--- Jika tidak ada user_id 1, buat akun admin dulu
+-- m_user_access_menu structure: user_id, form_id, access_level
 
-INSERT INTO m_user_access_menu (user_id, form_id, access_level, granted_by, granted_at)
+INSERT INTO m_user_access_menu (user_id, form_id, access_level)
 SELECT
-    COALESCE((SELECT id FROM m_user WHERE active IS TRUE LIMIT 1), 1) as user_id,
-    id as form_id,
-    3 as access_level,  -- Full access (Create/Update/Delete)
-    1 as granted_by,
-    NOW() as granted_at
-FROM m_form_name
-WHERE php_url IN ('ai_provider_settings.php', 'approval_matrix.php')
-ON CONFLICT (user_id, form_id) DO NOTHING;
+    1 as user_id,
+    (SELECT id FROM m_form_name WHERE php_url = 'ai_provider_settings.php') as form_id,
+    3 as access_level
+WHERE EXISTS (SELECT 1 FROM m_form_name WHERE php_url = 'ai_provider_settings.php')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO m_user_access_menu (user_id, form_id, access_level)
+SELECT
+    1 as user_id,
+    (SELECT id FROM m_form_name WHERE php_url = 'approval_matrix.php') as form_id,
+    3 as access_level
+WHERE EXISTS (SELECT 1 FROM m_form_name WHERE php_url = 'approval_matrix.php')
+ON CONFLICT DO NOTHING;
 
 -- 8. Seed provider default (tidak aktif - user harus konfigurasi)
 -- ============================================================================
 INSERT INTO ai_provider_config
-    (provider_code, provider_name, base_url, default_model, vision_model, is_active, updated_by)
+    (provider_code, provider_name, base_url, default_model, vision_model, is_active)
 VALUES
     ('gemini', 'Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/models',
-     'gemini-3.5-flash-lite', 'gemini-1.5-pro', FALSE, 1),
+     'gemini-3.5-flash-lite', 'gemini-1.5-pro', FALSE),
     ('openai', 'OpenAI', 'https://api.openai.com/v1',
-     'gpt-4o-mini', 'gpt-4o', FALSE, 1),
+     'gpt-4o-mini', 'gpt-4o', FALSE),
     ('groq', 'Groq', 'https://api.groq.com/openai/v1',
-     'llama-3.1-70b-versatile', 'llama-3.2-90b-vision-preview', FALSE, 1)
+     'llama-3.1-70b-versatile', 'llama-3.2-90b-vision-preview', FALSE)
 ON CONFLICT (provider_code) DO NOTHING;
 
 -- 9. Default approval rules untuk modul utama

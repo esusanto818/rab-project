@@ -27,7 +27,7 @@ SELECT 'm_user.whatsapp_no' as column_name, EXISTS (
     WHERE table_schema = 'public' AND table_name = 'm_user' AND column_name = 'whatsapp_no'
 ) as exists;
 
--- 3. Verify menus exist
+-- 3. Verify menus exist in m_form_name (structure: php_url, title, group_id, seq, remark)
 SELECT 'ai_provider_settings.php' as menu_url, EXISTS (
     SELECT 1 FROM m_form_name WHERE php_url = 'ai_provider_settings.php'
 ) as exists;
@@ -36,7 +36,20 @@ SELECT 'approval_matrix.php' as menu_url, EXISTS (
     SELECT 1 FROM m_form_name WHERE php_url = 'approval_matrix.php'
 ) as exists;
 
--- 4. Count records
+-- 4. Verify user access in m_user_access_menu (structure: user_id, form_id, access_level)
+SELECT 'ai_provider_settings access for user 1' as access_check, EXISTS (
+    SELECT 1 FROM m_user_access_menu a
+    INNER JOIN m_form_name f ON a.form_id = f.id
+    WHERE a.user_id = 1 AND f.php_url = 'ai_provider_settings.php' AND a.access_level = 3
+) as exists;
+
+SELECT 'approval_matrix access for user 1' as access_check, EXISTS (
+    SELECT 1 FROM m_user_access_menu a
+    INNER JOIN m_form_name f ON a.form_id = f.id
+    WHERE a.user_id = 1 AND f.php_url = 'approval_matrix.php' AND a.access_level = 3
+) as exists;
+
+-- 5. Count records
 SELECT 'ai_provider_config' as table_name, COUNT(*) as count FROM ai_provider_config
 UNION ALL
 SELECT 'ai_request_log', COUNT(*) FROM ai_request_log
@@ -45,7 +58,7 @@ SELECT 'approval_matrix_rules', COUNT(*) FROM approval_matrix_rules
 UNION ALL
 SELECT 'approval_queue', COUNT(*) FROM approval_queue;
 
--- 5. Check default providers seeded
+-- 6. Check default providers seeded
 SELECT provider_code, provider_name, is_active, default_model
 FROM ai_provider_config
 ORDER BY provider_code;
