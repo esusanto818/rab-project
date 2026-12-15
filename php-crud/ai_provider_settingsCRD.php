@@ -21,7 +21,7 @@ if (empty($_SESSION['user_id']) || !is_numeric($_SESSION['user_id']) || (int)$_S
     exit;
 }
 
-// Check access using FormAccess session variable (same pattern as clientsCRD.php, settingsCRD.php)
+// Check access using FormAccess session variable
 $access = (int)($_SESSION['FormAccess'] ?? 0);
 if ($access < 1) {
     http_response_code(403);
@@ -42,15 +42,18 @@ try {
     switch ($task) {
 
         case 'read':
-            $data = $db->fetchAll("SELECT id, provider_code, provider_name, base_url, default_model, vision_model,
+            $stmt = $db->prepare("SELECT id, provider_code, provider_name, base_url, default_model, vision_model,
                                           temperature, max_tokens, timeout_sec, is_active, updated_by, updated_at
                                    FROM ai_provider_config ORDER BY provider_code");
-            mpJson(['success' => true, 'data' => $data]);
+            $stmt->execute();
+            mpJson(['success' => true, 'data' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
             break;
 
         case 'read_one':
             $id = (int)($_REQUEST['id'] ?? 0);
-            $row = $db->fetchOne("SELECT * FROM ai_provider_config WHERE id = :id", [':id' => $id], 'get_provider');
+            $stmt = $db->prepare("SELECT * FROM ai_provider_config WHERE id = :id");
+            $stmt->execute([':id' => $id]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$row) {
                 mpJson(['success' => false, 'message' => 'Provider tidak ditemukan']);
             }
@@ -95,7 +98,7 @@ try {
                 ], "id = {$id}");
                 mpJson(['success' => true, 'message' => 'Provider berhasil diperbarui']);
             } else {
-                $result = $db->insert('ai_provider_config', [
+                $db->insert('ai_provider_config', [
                     'provider_code' => $moduleCode,
                     'provider_name' => $providerName,
                     'base_url' => $baseUrl,
@@ -109,17 +112,15 @@ try {
                     'updated_by' => $_SESSION['user_id'],
                     'updated_at' => date('Y-m-d H:i:s')
                 ]);
-                if ($result) {
-                    mpJson(['success' => true, 'message' => 'Provider berhasil ditambahkan']);
-                } else {
-                    mpJson(['success' => false, 'message' => 'Gagal menyimpan provider']);
-                }
+                mpJson(['success' => true, 'message' => 'Provider berhasil ditambahkan']);
             }
             break;
 
         case 'test_connection':
             $providerId = (int)($_REQUEST['provider_id'] ?? 0);
-            $testProvider = $db->fetchOne("SELECT * FROM ai_provider_config WHERE id = :id", [':id' => $providerId], 'get_provider');
+            $stmt = $db->prepare("SELECT * FROM ai_provider_config WHERE id = :id");
+            $stmt->execute([':id' => $providerId]);
+            $testProvider = $stmt->fetch(PDO::FETCH_ASSOC);
 
             if (!$testProvider) {
                 mpJson(['success' => false, 'error' => 'Provider tidak ditemukan']);

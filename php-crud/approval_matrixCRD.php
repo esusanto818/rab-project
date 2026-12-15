@@ -44,13 +44,16 @@ try {
         // --- RULES ---
 
         case 'read_rules':
-            $data = $db->fetchAll("SELECT * FROM approval_matrix_rules ORDER BY module_code, approver_level");
-            mpJson(['success' => true, 'data' => $data]);
+            $stmt = $db->prepare("SELECT * FROM approval_matrix_rules ORDER BY module_code, approver_level");
+            $stmt->execute();
+            mpJson(['success' => true, 'data' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
             break;
 
         case 'read_one_rule':
             $id = (int)($_REQUEST['id'] ?? 0);
-            $row = $db->fetchOne("SELECT * FROM approval_matrix_rules WHERE id = :id", [':id' => $id], 'get_rule');
+            $stmt = $db->prepare("SELECT * FROM approval_matrix_rules WHERE id = :id");
+            $stmt->execute([':id' => $id]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$row) {
                 mpJson(['success' => false, 'message' => 'Aturan tidak ditemukan']);
             }
@@ -113,24 +116,26 @@ try {
         // --- QUEUE ---
 
         case 'read_queue':
-            $data = $db->fetchAll("
+            $stmt = $db->prepare("
                 SELECT aq.*, u.login_name AS requester_name
                 FROM approval_queue aq
                 LEFT JOIN m_user_system u ON u.id = aq.requested_by
                 ORDER BY aq.created_at DESC
             ");
-            mpJson(['success' => true, 'data' => $data]);
+            $stmt->execute();
+            mpJson(['success' => true, 'data' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
             break;
 
         case 'read_pending':
-            $data = $db->fetchAll("
+            $stmt = $db->prepare("
                 SELECT aq.*, u.login_name AS requester_name
                 FROM approval_queue aq
                 LEFT JOIN m_user_system u ON u.id = aq.requested_by
                 WHERE aq.status = 'PENDING' AND aq.token_expires_at > NOW()
                 ORDER BY aq.created_at DESC
             ");
-            mpJson(['success' => true, 'data' => $data]);
+            $stmt->execute();
+            mpJson(['success' => true, 'data' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
             break;
 
         case 'approve':
