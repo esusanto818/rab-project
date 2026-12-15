@@ -101,7 +101,6 @@ CREATE INDEX IF NOT EXISTS idx_approval_queue_ref ON approval_queue(module_code,
 CREATE INDEX IF NOT EXISTS idx_approval_queue_level ON approval_queue(current_level);
 
 -- 5. Tambah kolom whatsapp_no pada m_user_system (jika belum ada)
--- Note: kolom sudah ada dari migrasi sebelumnya
 ALTER TABLE m_user_system ADD COLUMN IF NOT EXISTS whatsapp_no VARCHAR(30);
 
 -- 6. Menu registration untuk Konfigurasi AI dan Matriks Approval
@@ -110,17 +109,15 @@ ALTER TABLE m_user_system ADD COLUMN IF NOT EXISTS whatsapp_no VARCHAR(30);
 INSERT INTO m_form_group (seq, name, remark, active)
 VALUES ('99', 'AI & Otomasi', 'AI System Configuration & Approval Matrix', TRUE);
 
--- Konfigurasi AI Provider
-INSERT INTO m_form_name (group_id, seq, title, php_url, remark, active)
-SELECT id, '01', 'Konfigurasi AI Provider', 'ai_provider_settings.php', 'AI Provider Configuration', TRUE
-FROM m_form_group WHERE seq = '99' AND name = 'AI & Otomasi'
-ON CONFLICT DO NOTHING;
+-- Konfigurasi AI Provider - dengan js_url yang benar
+INSERT INTO m_form_name (group_id, seq, title, php_url, js_url, remark, active)
+SELECT id, '01', 'KONFIGURASI AI PROVIDER', 'ai_provider_settings.php', 'ai_provider_settings.js', 'AI Provider Configuration', TRUE
+FROM m_form_group WHERE seq = '99' AND name = 'AI & Otomasi';
 
--- Matriks Approval
-INSERT INTO m_form_name (group_id, seq, title, php_url, remark, active)
-SELECT id, '02', 'Matriks Approval', 'approval_matrix.php', 'Approval Workflow Configuration', TRUE
-FROM m_form_group WHERE seq = '99' AND name = 'AI & Otomasi'
-ON CONFLICT DO NOTHING;
+-- Matriks Approval - dengan js_url yang benar
+INSERT INTO m_form_name (group_id, seq, title, php_url, js_url, remark, active)
+SELECT id, '02', 'MATRIKS APPROVAL', 'approval_matrix.php', 'approval_matrix.js', 'Approval Workflow Configuration', TRUE
+FROM m_form_group WHERE seq = '99' AND name = 'AI & Otomasi';
 
 -- 7. User access untuk menu baru
 -- Grant akses ke user admin aktif di m_user_system (user_id = 1)
