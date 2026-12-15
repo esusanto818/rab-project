@@ -21,8 +21,7 @@ $materials->execute();
     <meta charset="UTF-8">
     <title>Input RAB Material</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" type="text/css" href="../css/menu.css" />
-    <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
+    <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=20261215e" />
 </head>
 <body class="bg-slate-900 text-slate-100 p-6">
     

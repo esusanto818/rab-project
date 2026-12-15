@@ -5876,6 +5876,667 @@ html, body.dashboard-scope, body.dashboard-page {
 /* ==========================================================
    FULL DASHBOARD STYLES (EXACT RESTORATION FROM 6a26473)
    ========================================================== */
+/* ==========================================================
+   CONSOLIDATED EXTERNAL CSS — MERGED FROM SOURCE FILES
+   Source: css/myFonts.css, css/popUp.css, css/logWdw.css,
+           css/ButtonColumn.css, css/menu.css
+   Note: theme-sync.css dan app-standard.css dikecualikan karena
+   token(--primary-color, --bg-app, --app-*) serta aturan grid ExtJS
+   berpotensi bentrok dengan FROZEN DASHBOARD PALETTE dan
+   GRID ROW STATE SYSTEM SSOT.
+   ========================================================== */
+
+/* --- From css/myFonts.css (@font-face declarations) --- */
+@font-face {
+  font-display: block;
+  font-family: 'Material Icons';
+  font-style: normal;
+  font-weight: 400;
+  src: url(../fonts/MaterialIcons-Regular.eot);
+  src: local('Material Icons'),
+       local('MaterialIcons-Regular'),
+       url(../fonts/MaterialIcons-Regular.woff2) format('woff2'),
+       url(../fonts/MaterialIcons-Regular.woff) format('woff'),
+       url(../fonts/MaterialIcons-Regular.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'robotoblack';
+  src: url(../fonts/roboto/roboto_black/Roboto-Black-webfont.eot);
+  src: url(../fonts/roboto/roboto_black/Roboto-Black-webfont.eot?#iefix) format('embedded-opentype'),
+       url(../fonts/roboto/roboto_black/Roboto-Black-webfont.woff) format('woff'),
+       url(../fonts/roboto/roboto_black/Roboto-Black-webfont.ttf) format('truetype'),
+       url(../fonts/roboto/roboto_black/Roboto-Black-webfont.svg#robotoblack) format('svg');
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'robotoregular';
+  src: url(../fonts/roboto/roboto_regular/Roboto-Regular-webfont.eot);
+  src: url(../fonts/roboto/roboto_regular/Roboto-Regular-webfont.eot?#iefix) format('embedded-opentype'),
+       url(../fonts/roboto/roboto_regular/Roboto-Regular-webfont.woff) format('woff'),
+       url(../fonts/roboto/roboto_regular/Roboto-Regular-webfont.ttf) format('truetype'),
+       url(../fonts/roboto/roboto_regular/Roboto-Regular-webfont.svg#robotoregular) format('svg');
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'robotomedium';
+  src: url(../fonts/roboto/roboto_medium/Roboto-Medium-webfont.eot);
+  src: url(../fonts/roboto/roboto_medium/Roboto-Medium-webfont.eot?#iefix) format('embedded-opentype'),
+       url(../fonts/roboto/roboto_medium/Roboto-Medium-webfont.woff) format('woff'),
+       url(../fonts/roboto/roboto_medium/Roboto-Medium-webfont.ttf) format('truetype'),
+       url(../fonts/roboto/roboto_medium/Roboto-Medium-webfont.svg#robotomedium) format('svg');
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'robotobold';
+  src: url(../fonts/roboto/roboto_bold/Roboto-Bold-webfont.eot);
+  src: url(../fonts/roboto/roboto_bold/Roboto-Bold-webfont.eot?#iefix) format('embedded-opentype'),
+       url(../fonts/roboto/roboto_bold/Roboto-Bold-webfont.woff) format('woff'),
+       url(../fonts/roboto/roboto_bold/Roboto-Bold-webfont.ttf) format('truetype'),
+       url(../fonts/roboto/roboto_bold/Roboto-Bold-webfont.svg#robotobold) format('svg');
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'robotolight';
+  src: url(../fonts/roboto/roboto_light/Roboto-Light-webfont.eot);
+  src: url(../fonts/roboto/roboto_light/Roboto-Light-webfont.eot?#iefix) format('embedded-opentype'),
+       url(../fonts/roboto/roboto_light/Roboto-Light-webfont.woff) format('woff'),
+       url(../fonts/roboto/roboto_light/Roboto-Light-webfont.ttf) format('truetype'),
+       url(../fonts/roboto/roboto_light/Roboto-Light-webfont.svg#robotolight) format('svg');
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'robotothin';
+  src: url(../fonts/roboto/roboto_thin/Roboto-Thin-webfont.eot);
+  src: url(../fonts/roboto/roboto_thin/Roboto-Thin-webfont.eot?#iefix) format('embedded-opentype'),
+       url(../fonts/roboto/roboto_thin/Roboto-Thin-webfont.woff) format('woff'),
+       url(../fonts/roboto/roboto_thin/Roboto-Thin-webfont.ttf) format('truetype'),
+       url(../fonts/roboto/roboto_thin/Roboto-Thin-webfont.svg#robotothin) format('svg');
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-display: block;
+  font-family: 'Bri';
+  src: url(../fonts/BRI293.TTF);
+}
+@font-face {
+  font-display: block;
+  font-family: 'FelbridgeR';
+  src: url(../fonts/FelbridgeR.otf);
+}
+@font-face {
+  font-display: block;
+  font-family: 'Raleway-Regular';
+  src: url(../fonts/raleway/Raleway-Regular.ttf);
+}
+@font-face {
+  font-display: block;
+  font-family: 'SFMono';
+  src: url(../fonts/SFMono-Regular.otf);
+}
+@font-face {
+  font-display: block;
+  font-family: 'Archivo-Regular';
+  src: url(../fonts/Archivo/Archivo-Regular.ttf);
+}
+@font-face {
+  font-display: block;
+  font-family: 'Rubik-Regular';
+  src: url(../fonts/Rubik/Rubik-Regular.ttf);
+}
+@font-face {
+  font-display: block;
+  font-family: 'Poppins-Light';
+  src: url(../fonts/Poppins-Light.ttf);
+}
+@font-face {
+  font-family: 'Lato Light';
+  src: url(../fonts/lato/Lato-Light.ttf);
+}
+@font-face {
+  font-family: 'Lato Bold';
+  src: url(../fonts/lato/Lato-Bold.ttf);
+}
+@font-face {
+  font-family: 'Lato Heavy';
+  src: url(../fonts/lato/Lato-Heavy.ttf);
+}
+@font-face {
+  font-family: 'Lato Regular';
+  src: url(../fonts/lato/Lato-Regular.ttf);
+}
+@font-face {
+  font-display: block;
+  font-family: 'Exo-Regular';
+  src: url(../fonts/exo/Exo-Regular.otf);
+}
+@font-face {
+  font-family: 'Ikaros-Regular';
+  src: url(../fonts/Ikaros-Regular.otf);
+}
+@font-face {
+  font-family: 'Ikaros-Light';
+  src: url(../fonts/Ikaros-Light.otf);
+}
+@font-face {
+  font-family: 'ArchivoNarrow-Bold';
+  src: url(../fonts/ArchivoNarrow-Bold.ttf);
+}
+@font-face {
+  font-family: 'ArchivoNarrow-Regular';
+  src: url(../fonts/ArchivoNarrow-Regular.ttf);
+}
+@font-face {
+  font-family: 'GlacialIndifference-Bold';
+  src: url(../fonts/GlacialIndifference-Bold.otf);
+}
+@font-face {
+  font-family: 'GlacialIndifference-Regular';
+  src: url(../fonts/GlacialIndifference-Regular.otf);
+}
+@font-face {
+  font-family: 'Ubuntu-B';
+  src: url(../fonts/ubuntu/Ubuntu-B.ttf);
+}
+@font-face {
+  font-family: 'Ubuntu-R';
+  src: url(../fonts/ubuntu/Ubuntu-R.ttf);
+}
+@font-face {
+  font-family: 'HelveticaNeue';
+  src: url(../fonts/HelveticaNeue.otf);
+}
+
+/* --- From css/popUp.css --- */
+#popWdw {
+    display  : none;
+    position : absolute;
+    top      : 0%;
+    left     : 0%;
+    width    : 100%;
+    height   : 100%;
+}
+#popWdwMain {
+    position: fixed;
+    top: 30%;
+    left: 50%;
+    width: 444px;
+    transform: translate(-50%, -50%);
+    border: none; border-radius: 5px;
+    display: block;
+}
+#popWdwTxt {
+    height: 100%;
+    font-size: 1.1rem;
+    padding: 15px;
+}
+#popOK #popCancel {margin-right: 0px !important; padding: 5px 0px;}
+.pop-form-button {
+    border: none !important;
+    margin-top: 0px !important;
+    border-radius: 4px !important;
+    color: #fff;
+    padding: 6px 0px;
+}
+#popMenuForm {
+    margin: 15px;
+    padding-top: 15px;
+    display: inline-block;
+    width: 100%;
+    width: -moz-available;
+    width: -webkit-fill-available;
+    width: fill-available;
+}
+#popMenuForm a {
+    float: right;
+    font-family: arial;
+    font-size: 15px;
+    font-style: normal;
+    width: 60px;
+    text-decoration: none;
+    text-align: center;
+    border-radius: 4px;
+}
+.popColor { background-color: rgba(0, 0, 0, .8); }
+.popFontColor { color: #fff; }
+.popBorderColor { border-top: 1px solid #ededed; }
+
+@supports (backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px)) {
+    .popColor {
+      background-color: rgba(255, 255, 255, .8);
+      backdrop-filter: blur(10px) saturate(5);
+      -webkit-backdrop-filter: blur(10px) saturate(2);
+    }
+    .popFontColor { color: #000; }
+    .popBorderColor { border-top: 1px solid #000; }
+    .white-form-button { background-color: rgba(255, 255, 255, .2); }
+}
+
+/* --- From css/logWdw.css --- */
+#logWdw {
+    display  : block;
+    position : absolute;
+    top      : 0%;
+    left     : 0%;
+    width    : 100%;
+    height   : 100%;
+}
+#logForm {
+    position  : fixed;
+    top       : 50%;
+    left      : 50%;
+    width     : 90%;
+    height    : 90%;
+    transform : translate(-50%, -50%);
+    z-index   : 100;
+}
+#logFormHeader {
+    position         : relative;
+    width            : 100%;
+    height           : 40px;
+    background-color : rgba(149, 57, 152, 1);
+    color            : #fff;
+}
+#logClose {
+    position : absolute;
+    float    : right;
+    width    : 30px;
+    top      : 0px;
+    right    : 0px;
+    z-index  : 100;
+}
+#logClose a {
+    float            : right;
+    text-decoration  : none;
+    background-color : #fff;
+}
+#logFormHeaderText {
+    position    : relative;
+    float       : right;
+    width       : 100%;
+    display     : inline-block;
+    border      : none;
+    padding     : 10px 0 0 0;
+    font-family : 'Bri', serif;
+    font-size   : 20px;
+    font-weight : bold;
+    text-align  : left;
+}
+#logFormMain {
+    position         : relative;
+    width            : 100%;
+    height           : 70%;
+    color            : var(--text-sub, #94a3b8);
+    background-color : var(--bg-card, #0c1426);
+}
+
+/* --- From css/ButtonColumn.css --- */
+.x-button-col-cell .x-btn-icon .x-btn-small .x-btn-text {
+  background-size: 19px 19px;
+  height: 20px;
+  width: 20px;
+  margin-left: -10px;
+  margin-top: -10px;
+  opacity: .5;
+}
+.x-button-col-cell .x-btn-mc:hover {
+  background-image: none;
+  background-color: transparent;
+}
+.x-button-col-cell .x-btn-bc:hover {
+  background-image: none;
+  background-color: transparent;
+}
+
+/* --- From css/menu.css --- */
+body {
+  background: rgba(38, 46, 35, 0.9);
+}
+.layerBackGround {
+  display          : block;
+  position         : absolute;
+  top              : 0%;
+  left             : 0%;
+  width            : 100%;
+  height           : 100%;
+  max-height       : 100%;
+  background-color : rgba(50, 10, 100, .5);
+  -moz-opacity     : 0;
+  opacity          : 50;
+  filter           : alpha(opacity=50);
+}
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1) !important; }
+#top {  position: absolute;  margin-top: 10px;  width: 100%;  top: 0; }
+#content-area {  position: absolute;  top: 60px;  margin-top: 0px;  right: 0;  bottom: 0;  left: 0; }
+#content {  width: 100%;  top: 0px;  left: 0px;  bottom: 0px;  right: 0px;  overflow-y: auto;  position: absolute; background-color: rgba(0,0,0,.0); }
+.nav,
+.nav a,
+.nav ul,
+.nav li,
+.nav div,
+.nav form,
+.nav input {
+    margin: 0;
+    padding: 0;
+    border: none;
+    outline: none;
+}
+.nav a { text-decoration: none; }
+.nav li { list-style: none; }
+.nav {
+    display: inline-block;
+    position: relative;
+    float: left;
+    width: 90%;
+    left: 4.35%;
+    top: 1%;
+    cursor: default;
+    z-index: 2;
+}
+.nav>li { display: inline-block; float: left; text-align: center; }
+.nav>li>a {
+    position: relative;
+    display: block;
+    z-index: 510;
+    height: 50px;
+    width: 100%;
+    line-height: 50px;
+    font-family: Bri;
+    font-weight: bolder;
+    font-size: 16px;
+    color: #fff;
+    background: rgb(0, 0, 0);
+}
+.nav>li:hover>a { border-bottom: solid 1px #fff; }
+.nav>li:first-child>a { border-radius: 5px 0 0 5px; }
+.nav>li>div {
+    position: absolute;
+    display: block;
+    width: 100%;
+    top: 51px;
+    left: 0;
+    opacity: 0;
+    visibility: hidden;
+    overflow: hidden;
+    background: rgba(33, 33, 33, .8);
+    border-radius: 5px;
+    backdrop-filter: blur(5px) contrast(1);
+    -webkit-backdrop-filter: blur(5px) contrast(1);
+}
+.nav>li:hover>div {
+    opacity: 1;
+    visibility: visible;
+    overflow: visible;
+}
+.nav .nav-column {
+    float: left;
+    width: 18%;
+    padding: 0.5% 1%;
+}
+.nav .nav-column h3 {
+    margin: 10px 0 10px 0;
+    line-height: 14px;
+    font-family: Bri;
+    font-size: 16px;
+    font-weight: bolder;
+    color: #FCFE00;
+    text-transform: uppercase;
+    text-align: left;
+}
+.nav .nav-column h3.orange { color: #ffc740; }
+.nav .nav-column li a {
+    display: block;
+    line-height: 35px;
+    padding-left: 10px;
+    font-family: Bri;
+    font-size: 15px;
+    font-weight: bolder;
+    text-align: left;
+    color: #fff;
+    border-radius: 5px;
+}
+.nav .nav-column li a:hover {
+    color: #000;
+    background-color: #fedd48;
+}
+*:focus { outline: none; }
+.vertical-align-middle { vertical-align: middle; }
+.padding-bottom-3 { padding-bottom: 3px; }
+.padding-bottom-12 { padding-bottom: 12px; }
+.logoutText {
+    position: absolute;
+    top: 13px;
+    text-align: center;
+    width: inherit;
+}
+canvas { border-bottom: 1px solid rgba(0, 0, 0, 0); }
+.chart-containerProduct,
+.mainSubBoxBlock {
+    overflow: auto;
+    width: 90%;
+    margin-left: auto;
+    margin-right: auto;
+    height: 200px;
+}
+.borderBlue { border-top: 5px solid #0b2449; }
+.borderOrange { border: 2px solid #dc7d3c; }
+.borderRed { border: 2px solid #b71f29; }
+.borderTopYellow { border-top: 2px solid transparent; }
+.backColorGreen {
+  background: rgba(9, 102, 63, 0.9);
+  background: -webkit-linear-gradient(to left, rgba(150, 201, 61, .9), rgba(9, 102, 63, .7));
+  background: linear-gradient(to left, rgba(150, 201, 61, .9), rgba(9, 102, 63, .7));
+}
+.backColorBlue {
+    background: rgba(7, 76, 109, .9);
+    background: -webkit-linear-gradient(to left, rgba(11, 115, 164, 0.9), rgba(7, 76, 109, .7));
+    background: linear-gradient(to left, rgba(11, 115, 164, 0.9), rgba(7, 76, 109, .7));
+}
+.backColorOrange {
+    background: rgba(255, 115, 46, .9);
+    background: -webkit-linear-gradient(to left, rgba(248, 54, 0, .9), rgba(255, 115, 46, .7));
+    background: linear-gradient(to left, rgba(248, 54, 0, .9), rgba(255, 115, 46, .7));
+}
+.backColorRed {
+    background: rgba(232, 25, 76, .9);
+    background: -webkit-linear-gradient(to left, rgba(241, 114, 145, .9), rgba(232, 25, 76, .7));
+    background: linear-gradient(to left, rgba(241, 114, 145, .9), rgba(232, 25, 76, .7));
+}
+.backColorPurple {
+    background: rgba(149, 57, 152, .9);
+    background: -webkit-linear-gradient(to left, rgb(185, 79, 189), rgba(149, 57, 152, .7));
+    background: linear-gradient(to left, rgba(185, 79, 189), rgba(149, 57, 152, .7));
+}
+.backColorBlack { background-color: rgba(0, 0, 0, .4); }
+.backColorRosegold {
+    background: rgba(183, 110, 121, 0.9);
+    background: -webkit-linear-gradient(to left, rgba(224, 159, 163, 0.9), rgba(183, 110, 121, 0.8));
+    background: linear-gradient(to left, rgba(224, 159, 163, 0.9), rgba(183, 110, 121, 0.8));
+}
+.backColorSilver {
+    background: rgba(51, 65, 85, 0.9);
+    background: -webkit-linear-gradient(to left, rgba(71, 85, 105, 0.9), rgba(30, 41, 59, 0.8));
+    background: linear-gradient(to left, rgba(71, 85, 105, 0.9), rgba(30, 41, 59, 0.8));
+}
+.backColorAquaSpray {
+    background: rgba(43, 192, 222, 0.9);
+    background: -webkit-linear-gradient(to left, rgba(127, 219, 241, 0.9), rgba(0, 168, 204, 0.8));
+    background: linear-gradient(to left, rgba(127, 219, 241, 0.9), rgba(0, 168, 204, 0.8));
+}
+.backColorSeaSalt {
+    background: #4b6cb7;
+    background: -webkit-linear-gradient(90deg, #4b6cb7 0%, #182848 100%);
+    background: linear-gradient(90deg, #4b6cb7 0%, #182848 100%);
+}
+.infoSupplierLog, .schPlywood {
+    overflow: auto;
+    width: 90%;
+    height: 350px;
+    margin-left: auto;
+    margin-right: auto;
+    background-color: rgba(0, 0, 0, .4);
+    border-radius: 10px;
+    backdrop-filter: blur(5px) contrast(1);
+    -webkit-backdrop-filter: blur(5px) contrast(1);
+}
+.schPlywood {
+    height: 320px;
+    background-color: rgba(0, 0, 0, .4);
+    color: #ededed;
+    border-radius: 10px;
+}
+.schPlywoodHeader {
+    font: 1.8rem Bri;
+    font-weight: 500;
+    text-align: center;
+    width: 90%;
+    margin: auto;
+    padding: 13px 0;
+    color: #fff;
+}
+.chart-containerTop {
+    overflow: auto;
+    width: 90%;
+    margin-left: auto;
+    margin-right: auto;
+    height: 330px;
+}
+.chart-containerTop .left {
+    float: left;
+    width: 49%;
+    background-color: rgba(0, 0, 0, .4);
+    border-radius: 10px;
+    backdrop-filter: blur(5px) contrast(1);
+    -webkit-backdrop-filter: blur(5px) contrast(1);
+}
+.chart-containerTop .right {
+    float: right;
+    width: 49%;
+    background-color: rgba(0, 0, 0, .4);
+    border-radius: 10px;
+    backdrop-filter: blur(5px) contrast(1);
+    -webkit-backdrop-filter: blur(5px) contrast(1);
+}
+.chart-containerBot {
+    overflow: auto;
+    width: 90%;
+    height: 400px;
+    margin-left: auto;
+    margin-right: auto;
+    backdrop-filter: blur(5px) contrast(1);
+    -webkit-backdrop-filter: blur(5px) contrast(1);
+}
+.chart-containerBot>div {
+    float: left;
+    width: 100%;
+    background-color: rgba(0, 0, 0, .4);
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
+}
+.noHover {
+    pointer-events: none;
+}
+.headerInfo {
+    color: #fff;
+    font-size: 1.2rem;
+    padding-top: 10px;
+    padding-bottom: 4px;
+    font-family: Bri, Arial, Helvetica, sans-serif;
+}
+.headerInfoData {
+    color: black;
+    font-size: 18px;
+    margin-top: 1px;
+    padding-left: 10px;
+    font-family: Bri, Arial, Helvetica, sans-serif;
+}
+table.infoTable {
+    font-family: Bri, Arial, Helvetica, sans-serif;
+    width: 100%;
+    text-align: center;
+    border-collapse: collapse;
+    margin-top: 10px;
+    color: #fff;
+}
+table.infoTable td,
+table.infoTable th {
+    table-layout: fixed;
+    width: 33.33%;
+}
+table.infoTable tbody td {}
+.mainSubBoxBlock {
+    text-align: center;
+    display: flex;
+    overflow: auto;
+    width: 80%;
+}
+.mainSubBoxBlock > c0 {
+    width: 25%;
+    margin: auto;
+}
+.mainSubBox {
+    border-radius: 10px;
+    width: 95%;
+    height: 100%;
+    text-align: center;
+    font-family: Bri, Arial, Helvetica, sans-serif;
+    color: #fff;
+    margin-left: auto;
+    margin-right: auto;
+    backdrop-filter: blur(5px) contrast(1);
+    -webkit-backdrop-filter: blur(5px) contrast(1);
+}
+.mainSubBoxHdrInfo {
+    background-color: rgba(0, 0, 0, .1);
+    padding: 4px 10px 4px 10px;
+    height: 40px;
+    border-top-left-radius: 5px;
+    border-top-right-radius: 5px;
+}
+.mainSubBoxHdrInfoText {
+    float      : left;
+    width      : 80%;
+    font-size  : 15px;
+    font-weight: 100;
+}
+.mainSubBoxHdrInfoText>a {
+    width    : 100%;
+    float    : left;
+    font-size: 1.2rem;
+    padding  : 5px 2px 0px;
+}
+.mainSubBoxHdrInfoIcon {
+    float: left;
+    width: 20%;
+    height: 30px;
+    padding-top: 7px;
+}
+.mainSubBoxData {
+    font-size: 30px;
+    font-weight: 200;
+    padding: 18px 0px;
+}
+.vis-labelset .vis-label { color: #fff; border-bottom: 1px solid #232323; }
+.vis-time-axis .vis-text { color: #fff; }
+.vis-timeline { border: 1px solid transparent; font-family: Bri; font-size: 13px; background: rgba( 0, 0, 0, .0); }
+.vis-item { color: #fff; border: transparent; background-color: rgba(228, 24, 49, 0.666); font-family: Bri; font-size: 13px; font-weight: bolder; }
+.vis-item, .vis-item.vis-line { border-width: 1px; }
+.vis-item.vis-selected { border-color: transparent; background-color: rgba(232, 25, 76, .9); }
+.vis-current-time { background-color: red; width: 2px; }
+.vis-timeline .vis-time-axis .vis-sunday { background: rgba(200, 183, 169, .1); }
+.vis-time-axis .vis-text .vis-major { font-weight: bold; font-style: italic; font-size: 15px; }
+.vis-time-axis .vis-grid .vis-major, .vis-time-axis .vis-grid .vis-minor { border-width: 2px; border-color: #ededed; }
+.vis-panel.vis-center, .vis-panel.vis-left, .vis-panel.vis-right { border-bottom: 1px solid #000 ;border-right: 1px solid #000; border-top: 1px solid #000; }
+.vis-panel.vis-bottom { border-bottom: 1px solid #000; }
+.vis-foreground .vis-group { border: 1px solid transparent; }
+.vis-time-axis .vis-grid.vis-vertical { border: 1px solid rgba(251, 249, 151, .1); }
+.vis-timeline .blue { color: #fff; background-color: rgba(61, 83, 93, 0.5); }
+
 /* [FROZEN DASHBOARD PALETTE - DO NOT MODIFY HEX VALUES] */
 :root {
 --bg-deep: #060b16;

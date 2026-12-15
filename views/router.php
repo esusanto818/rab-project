@@ -62,12 +62,10 @@ try {
   <script>
     tailwind.config = { corePlugins: { preflight: false } };
   </script>
-  <link rel="stylesheet" href="../css/theme-sync.css?v=<?=$favVer?>">
-  <script src="../js/theme-sync.js?v=<?=$favVer?>"></script>
+  <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=20261215e" />
   <link rel="shortcut icon" href="../favicon.ico?v=<?=$favVer?>" type="image/x-icon">
   <link rel="icon" href="../favicon.ico?v=<?=$favVer?>" type="image/x-icon">
   <link rel="apple-touch-icon" href="../favicon.ico?v=<?=$favVer?>">
-    <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
 </head>
 <body class="min-h-screen bg-[var(--background-color)] text-[var(--text-color)]">
   <!-- HEADER -->

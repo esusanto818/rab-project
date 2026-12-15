@@ -6,12 +6,8 @@ require_once __DIR__ . '/../php-func/app.url.php';
 $B = rtrim(BASE_URL, '/');
 
 $favVer = date('YmdHis');
-$themeFile = __DIR__ . '/../css/app-standard.css';
-$themeVersion = is_file($themeFile)
-    ? (string) filemtime($themeFile)
-    : date('Ymd');
-
-$themeHref = $B . '/css/app-standard.css?v=' . rawurlencode($themeVersion);
+$themeVersion = '20261215e';
+$themeHref = $B . '/css/app-theme.css?v=' . rawurlencode($themeVersion);
 ?>
 <script type="text/javascript"
   src="<?=htmlspecialchars($B . '/js-func/theme.global.js?v=' . rawurlencode($themeVersion), ENT_QUOTES, 'UTF-8')?>"></script>
@@ -20,11 +16,7 @@ $themeHref = $B . '/css/app-standard.css?v=' . rawurlencode($themeVersion);
 <link rel="apple-touch-icon" href="<?=htmlspecialchars($B . '/favicon.ico?v=' . $favVer, ENT_QUOTES, 'UTF-8')?>">
 <link rel="stylesheet" type="text/css" href="<?=htmlspecialchars($B . '/ext-3.4.1/resources/css/ext-all.css', ENT_QUOTES, 'UTF-8')?>">
 <link rel="stylesheet" type="text/css" href="<?=htmlspecialchars($B . '/css/ext-all.css', ENT_QUOTES, 'UTF-8')?>">
-<link rel="stylesheet" type="text/css" href="<?=htmlspecialchars($B . '/css/ButtonColumn.css', ENT_QUOTES, 'UTF-8')?>">
-<link rel="stylesheet" type="text/css" href="<?=htmlspecialchars($B . '/css/myFonts.css', ENT_QUOTES, 'UTF-8')?>">
-<link rel="stylesheet" type="text/css" href="<?=htmlspecialchars($B . '/css/popUp.css', ENT_QUOTES, 'UTF-8')?>">
-<link rel="stylesheet" type="text/css" href="<?=htmlspecialchars($B . '/css/logWdw.css', ENT_QUOTES, 'UTF-8')?>">
-<link id="rabOfficialTheme" rel="stylesheet" type="text/css" href="<?=htmlspecialchars($themeHref, ENT_QUOTES, 'UTF-8')?>">
+<link id="rabOfficialTheme" rel="stylesheet" type="text/css" href="<?=htmlspecialchars($B . '/css/app-theme.css?v=20261215e', ENT_QUOTES, 'UTF-8')?>">
 <script type="text/javascript">
   (function() {
     var finalizeThemeOrder = function() {
