@@ -1,30 +1,35 @@
 <?php
 /**
  * php-crud/ai_provider_settingsCRD.php
- * ============================================================
  * API CRUD untuk AI Provider Settings
- * Menu: Konfigurasi AI
- * ============================================================
+ * Menu: AI Provider Settings (id=173)
  */
 require_once __DIR__ . '/../php-func/user.valid.php';
+require_once __DIR__ . '/../php-func/function.all.php';
+require_once __DIR__ . '/../php-class/crudClass.php';
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 header('Content-Type: application/json');
 
-// Check authentication
+// Check authentication - use the same pattern as other CRDs
 if (empty($_SESSION['user_id']) || !is_numeric($_SESSION['user_id']) || (int)$_SESSION['user_id'] <= 0) {
     http_response_code(401);
     echo json_encode(['success' => false, 'message' => 'Sesi berakhir, silakan login ulang']);
     exit;
 }
 
-// Check access
-if (!check_module_access('ai_provider_settings.php', $_SESSION['user_id'])) {
+// Check access using FormAccess session variable (same pattern as clientsCRD.php, settingsCRD.php)
+$access = (int)($_SESSION['FormAccess'] ?? 0);
+if ($access < 1) {
     http_response_code(403);
     echo json_encode(['success' => false, 'message' => 'Akses ditolak']);
     exit;
 }
 
-$task = $_POST['task'] ?? $_REQUEST['task'] ?? '';
+$task = $_REQUEST['task'] ?? '';
 $db = new crud();
 
 function mpJson($payload) {
@@ -44,7 +49,7 @@ try {
             break;
 
         case 'read_one':
-            $id = (int)($_POST['id'] ?? 0);
+            $id = (int)($_REQUEST['id'] ?? 0);
             $row = $db->fetchOne("SELECT * FROM ai_provider_config WHERE id = :id", [':id' => $id], 'get_provider');
             if (!$row) {
                 mpJson(['success' => false, 'message' => 'Provider tidak ditemukan']);
@@ -53,31 +58,28 @@ try {
             break;
 
         case 'save':
-            $id = (int)($_POST['id'] ?? 0);
-            $providerCode = $_POST['provider_code'] ?? '';
-            $providerName = $_POST['provider_name'] ?? '';
-            $baseUrl = $_POST['base_url'] ?? '';
-            $defaultModel = $_POST['default_model'] ?? '';
-            $visionModel = $_POST['vision_model'] ?? '';
-            $temperature = (float)($_POST['temperature'] ?? 0.3);
-            $maxTokens = (int)($_POST['max_tokens'] ?? 4096);
-            $timeoutSec = (int)($_POST['timeout_sec'] ?? 45);
-            $isActive = $_POST['is_active'] ?? '0' === '1';
+            $id = (int)($_REQUEST['id'] ?? 0);
+            $moduleCode = $_REQUEST['provider_code'] ?? '';
+            $providerName = $_REQUEST['provider_name'] ?? '';
+            $baseUrl = $_REQUEST['base_url'] ?? '';
+            $defaultModel = $_REQUEST['default_model'] ?? '';
+            $visionModel = $_REQUEST['vision_model'] ?? '';
+            $temperature = (float)($_REQUEST['temperature'] ?? 0.3);
+            $maxTokens = (int)($_REQUEST['max_tokens'] ?? 4096);
+            $timeoutSec = (int)($_REQUEST['timeout_sec'] ?? 45);
+            $isActive = $_REQUEST['is_active'] ?? '0' === '1';
 
-            // Validate provider code
-            $validProviders = ['gemini', 'openai', 'groq', 'ollama'];
-            if (!in_array($providerCode, $validProviders, true)) {
-                mpJson(['success' => false, 'message' => 'Provider code tidak valid']);
+            if (empty($providerCode) || empty($providerName)) {
+                mpJson(['success' => false, 'message' => 'Kode provider dan nama wajib diisi']);
             }
 
             // Enkripsi API key
             $apiKeyEncrypted = null;
-            if (!empty($_POST['api_key'])) {
-                $apiKeyEncrypted = base64_encode($_POST['api_key']);
+            if (!empty($_REQUEST['api_key'])) {
+                $apiKeyEncrypted = base64_encode($_REQUEST['api_key']);
             }
 
             if ($id > 0) {
-                // Update
                 $db->update('ai_provider_config', [
                     'provider_name' => $providerName,
                     'base_url' => $baseUrl,
@@ -93,9 +95,8 @@ try {
                 ], "id = {$id}");
                 mpJson(['success' => true, 'message' => 'Provider berhasil diperbarui']);
             } else {
-                // Insert
                 $result = $db->insert('ai_provider_config', [
-                    'provider_code' => $providerCode,
+                    'provider_code' => $moduleCode,
                     'provider_name' => $providerName,
                     'base_url' => $baseUrl,
                     'api_key_encrypted' => $apiKeyEncrypted,
@@ -117,14 +118,13 @@ try {
             break;
 
         case 'test_connection':
-            $providerId = (int)($_POST['provider_id'] ?? 0);
+            $providerId = (int)($_REQUEST['provider_id'] ?? 0);
             $testProvider = $db->fetchOne("SELECT * FROM ai_provider_config WHERE id = :id", [':id' => $providerId], 'get_provider');
 
             if (!$testProvider) {
                 mpJson(['success' => false, 'error' => 'Provider tidak ditemukan']);
             }
 
-            // Decode API key
             $apiKey = $testProvider['api_key_encrypted'];
             if ($apiKey) {
                 $apiKey = base64_decode($apiKey);
@@ -146,16 +146,9 @@ try {
             break;
 
         case 'delete':
-            $id = (int)($_POST['id'] ?? 0);
+            $id = (int)($_REQUEST['id'] ?? 0);
             $db->delete('ai_provider_config', "id = {$id}");
             mpJson(['success' => true, 'message' => 'Provider berhasil dihapus']);
-            break;
-
-        case 'toggle_active':
-            $id = (int)($_POST['id'] ?? 0);
-            $isActive = $_POST['is_active'] ?? '0' === '1' ? 't' : 'f';
-            $db->query("UPDATE ai_provider_config SET is_active = '{$isActive}', updated_at = NOW() WHERE id = {$id}");
-            mpJson(['success' => true, 'message' => 'Status provider diperbarui']);
             break;
 
         default:

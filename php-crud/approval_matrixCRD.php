@@ -2,27 +2,34 @@
 /**
  * php-crud/approval_matrixCRD.php
  * API CRUD untuk Approval Matrix Rules & Queue
- * Menu: Matriks Approval
+ * Menu: Matriks Approval (id=174)
  */
 require_once __DIR__ . '/../php-func/user.valid.php';
+require_once __DIR__ . '/../php-func/function.all.php';
+require_once __DIR__ . '/../php-class/crudClass.php';
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 header('Content-Type: application/json');
 
-// Check authentication
+// Check authentication - use the same pattern as other CRDs
 if (empty($_SESSION['user_id']) || !is_numeric($_SESSION['user_id']) || (int)$_SESSION['user_id'] <= 0) {
     http_response_code(401);
     echo json_encode(['success' => false, 'message' => 'Sesi berakhir, silakan login ulang']);
     exit;
 }
 
-// Check access
-if (!check_module_access('approval_matrix.php', $_SESSION['user_id'])) {
+// Check access using FormAccess session variable
+$access = (int)($_SESSION['FormAccess'] ?? 0);
+if ($access < 1) {
     http_response_code(403);
     echo json_encode(['success' => false, 'message' => 'Akses ditolak']);
     exit;
 }
 
-$task = $_POST['task'] ?? $_REQUEST['task'] ?? '';
+$task = $_REQUEST['task'] ?? '';
 $db = new crud();
 
 function mpJson($payload) {
@@ -42,7 +49,7 @@ try {
             break;
 
         case 'read_one_rule':
-            $id = (int)($_POST['id'] ?? 0);
+            $id = (int)($_REQUEST['id'] ?? 0);
             $row = $db->fetchOne("SELECT * FROM approval_matrix_rules WHERE id = :id", [':id' => $id], 'get_rule');
             if (!$row) {
                 mpJson(['success' => false, 'message' => 'Aturan tidak ditemukan']);
@@ -51,16 +58,16 @@ try {
             break;
 
         case 'save_rule':
-            $id = (int)($_POST['id'] ?? 0);
-            $moduleCode = $_POST['module_code'] ?? '';
-            $ruleName = $_POST['rule_name'] ?? '';
-            $conditionType = $_POST['condition_type'] ?? 'AMOUNT';
-            $minValue = (float)($_POST['min_value'] ?? 0);
-            $maxValue = $_POST['max_value'] !== '' && $_POST['max_value'] !== null ? (float)$_POST['max_value'] : null;
-            $approverLevel = (int)($_POST['approver_level'] ?? 1);
-            $allowWa = $_POST['allow_wa_approval'] ?? '0' === '1';
-            $allowDesktop = $_POST['allow_desktop_approval'] ?? '1' === '1';
-            $isActive = $_POST['is_active'] ?? '0' === '1';
+            $id = (int)($_REQUEST['id'] ?? 0);
+            $moduleCode = $_REQUEST['module_code'] ?? '';
+            $ruleName = $_REQUEST['rule_name'] ?? '';
+            $conditionType = $_REQUEST['condition_type'] ?? 'AMOUNT';
+            $minValue = (float)($_REQUEST['min_value'] ?? 0);
+            $maxValue = $_REQUEST['max_value'] !== '' && $_REQUEST['max_value'] !== null ? (float)$_REQUEST['max_value'] : null;
+            $approverLevel = (int)($_REQUEST['approver_level'] ?? 1);
+            $allowWa = $_REQUEST['allow_wa_approval'] ?? '0' === '1';
+            $allowDesktop = $_REQUEST['allow_desktop_approval'] ?? '1' === '1';
+            $isActive = $_REQUEST['is_active'] ?? '0' === '1';
 
             if (empty($moduleCode) || empty($ruleName)) {
                 mpJson(['success' => false, 'message' => 'Modul dan nama aturan wajib diisi']);
@@ -98,7 +105,7 @@ try {
             break;
 
         case 'delete_rule':
-            $id = (int)($_POST['id'] ?? 0);
+            $id = (int)($_REQUEST['id'] ?? 0);
             $db->delete('approval_matrix_rules', "id = {$id}");
             mpJson(['success' => true, 'message' => 'Aturan berhasil dihapus']);
             break;
@@ -128,8 +135,8 @@ try {
 
         case 'approve':
             // Simplified approval - in production, use approval_engine.php properly
-            $queueId = (int)($_POST['queue_id'] ?? 0);
-            $note = $_POST['note'] ?? 'Disetujui via Desktop';
+            $queueId = (int)($_REQUEST['queue_id'] ?? 0);
+            $note = $_REQUEST['note'] ?? 'Disetujui via Desktop';
 
             $stmt = $db->prepare("
                 UPDATE approval_queue
@@ -151,8 +158,8 @@ try {
             break;
 
         case 'reject':
-            $queueId = (int)($_POST['queue_id'] ?? 0);
-            $note = $_POST['note'] ?? 'Ditolak';
+            $queueId = (int)($_REQUEST['queue_id'] ?? 0);
+            $note = $_REQUEST['note'] ?? 'Ditolak';
 
             $stmt = $db->prepare("
                 UPDATE approval_queue
