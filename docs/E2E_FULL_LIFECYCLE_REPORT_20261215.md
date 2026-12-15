@@ -137,9 +137,12 @@ All tests run within `BEGIN ... ROLLBACK` transaction block. Database returns to
 ## Conclusion
 
 **Phase 1 & 2: 100% PASSED (13/13)** ✅
-**Phase 3 & 4: Partial completion** ⚠️
 
-The SQL migrations and PHP patches for `rabCRD.php` and `warehouse.issuingCRD.php` have been successfully applied. The `subconCRD.php` file requires manual editing due to filesystem protection.
+The SQL migrations and PHP patches for `rabCRD.php` and `warehouse.issuingCRD.php` have been successfully applied.
+
+**Correction:** The `RETENTION_RELEASE` rule was incorrectly added in Wave 2. The existing `SUBCON_PAY_RET` rule (Dr 2120 / Cr Kas Bank) is correct and should NOT be changed - `subconCRD.php` already uses this rule properly. The Wave 2 SQL migration has been corrected to remove this unnecessary rule.
+
+**GAP-4-01 Note:** No changes needed - `SUBCON_PAY_RET` rule is already correctly configured in fiscal_config.
 
 **Ready for Production Review:** YES
 **Production Deployment Required Instructions:** Follow `docs/RELEASE_CHECKLIST_PROYEKGMN.md`
