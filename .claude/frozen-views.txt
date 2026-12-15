@@ -4,8 +4,9 @@ views/m.materials.php
 views/nav_wrapper.php
 views/m.supplier.php
 js/m.supplier.js
+# Dashboard aktif tunggal — DILARANG diubah oleh agen lain
+views/dashboard.php
 # Contoh (hapus tanda # kalau mau dikunci):
 # js/fiscalconfig.js
-# views/dashboard.php
 # views/dashboardCRD.php
 # views/m.*.php

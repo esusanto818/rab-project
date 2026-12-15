@@ -5019,39 +5019,7 @@ html[data-theme="light"] .x-grid3-row-selected .x-grid3-cell-inner {
    UNIFIED EXTRACTED STYLES (FROM DASHBOARD & MODULE JS)
    ========================================================== */
 
-/* --- From views/dashboard.php --- */
-/* ===== PALETTE DEFINITION (DARK - Deep Dark Navy, Gambar 1) ===== */
-:root {
---bg-deep: #060b16;
---bg-deeper: #040812;
---bg-card: #0c1426;
---bg-inner: #111c33;
---accent: #0284c7;
---accent-2: #38bdf8;
---text-main: #f8fafc;
---text-sub: #94a3b8;
---border-soft: rgba(56, 189, 248, 0.15);
---border-strong: rgba(56, 189, 248, 0.3);
---hover-bg: #16233d;
---hover-bg-strong: #1e2f52;
---hover-text: #ffffff;
-}
-/* ===== [FIX] LIGHT THEME - Warm Cream, hindari #ffffff silau ===== */
-[data-theme="light"] {
---bg-deep: #f4f1ea;
---bg-card: #fbf8f1;
---bg-inner: #ece7dc;
---bg-deeper: #e6e0d3;
---accent: #5f7d6b;
---accent-2: #8a9482;
---text-main: #2d2b26;
---text-sub: #5c564c;
---border-soft: rgba(95, 125, 107, 0.28);
---border-strong: rgba(95, 125, 107, 0.55);
---hover-bg: #e5dfd6;
---hover-bg-strong: #ddd6c9;
---hover-text: #2d2b26;
-}
+
 /* ===== OVERRIDE app-theme.css ===== */
 html, body {
 background-color: var(--bg-deep) !important;
@@ -5687,38 +5655,7 @@ html:has(body.dashboard-page), body.dashboard-page {
     height: auto !important;
     min-height: 100vh !important;
 }
-/* ===== PALETTE DEFINITION (DARK - Deep Dark Navy, Gambar 1) ===== */
-:root {
---bg-deep: #060b16;
---bg-deeper: #040812;
---bg-card: #0c1426;
---bg-inner: #111c33;
---accent: #0284c7;
---accent-2: #38bdf8;
---text-main: #f8fafc;
---text-sub: #94a3b8;
---border-soft: rgba(56, 189, 248, 0.15);
---border-strong: rgba(56, 189, 248, 0.3);
---hover-bg: #16233d;
---hover-bg-strong: #1e2f52;
---hover-text: #ffffff;
-}
-/* ===== [FIX] LIGHT THEME - Warm Cream, hindari #ffffff silau ===== */
-[data-theme="light"] {
---bg-deep: #f4f1ea;
---bg-card: #fbf8f1;
---bg-inner: #ece7dc;
---bg-deeper: #e6e0d3;
---accent: #5f7d6b;
---accent-2: #8a9482;
---text-main: #2d2b26;
---text-sub: #5c564c;
---border-soft: rgba(95, 125, 107, 0.28);
---border-strong: rgba(95, 125, 107, 0.55);
---hover-bg: #e5dfd6;
---hover-bg-strong: #ddd6c9;
---hover-text: #2d2b26;
-}
+
 /* ===== OVERRIDE app-theme.css ===== */
 html, body {
 background-color: var(--bg-deep) !important;
@@ -5939,7 +5876,7 @@ html, body.dashboard-scope, body.dashboard-page {
 /* ==========================================================
    FULL DASHBOARD STYLES (EXACT RESTORATION FROM 6a26473)
    ========================================================== */
-/* ===== PALETTE DEFINITION (DARK - Deep Dark Navy, Gambar 1) ===== */
+/* [FROZEN DASHBOARD PALETTE - DO NOT MODIFY HEX VALUES] */
 :root {
 --bg-deep: #060b16;
 --bg-deeper: #040812;
