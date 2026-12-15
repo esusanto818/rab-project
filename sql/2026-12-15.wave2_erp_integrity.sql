@@ -32,18 +32,10 @@ CREATE INDEX IF NOT EXISTS idx_material_out_grn_id
   ON material_out_header (grn_hdr_id)
   WHERE grn_hdr_id IS NOT NULL;
 
--- GAP-4-01: Subcontractor retention AR integration
--- Add RETENTION_RELEASE fiscal rule for proper accounting when retention is released
--- This rule: Dr 2120 (Hutang Retensi) / Cr 54 (PPh Terkumpul)
-INSERT INTO fiscal_config (rule_code, rule_name, debit_account_id, credit_account_id, is_active)
-VALUES (
-    'RETENTION_RELEASE',
-    'Pelepasan Retensi Subkontraktor ke AR',
-    (SELECT id FROM chart_of_accounts WHERE account_code = '2120' LIMIT 1),
-    (SELECT id FROM chart_of_accounts WHERE account_code = '54' LIMIT 1),
-    true
-)
-ON CONFLICT (rule_code) DO NOTHING;
+-- GAP-4-01: Subcontractor Retention AR Integration
+-- NOTE: subconCRD.php already uses SUBCON_PAY_RET rule (Dr 2120 / Cr Kas Bank)
+-- No additional fiscal rule needed - existing rules are correct
+-- RETENTION_RELEASE rule removed - SUBCON_PAY_RET is the correct rule
 
 -- GAP-3-02: Add check constraint to material_out_items for non-negative unit_cost
 ALTER TABLE material_out_items
