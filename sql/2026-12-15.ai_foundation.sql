@@ -100,71 +100,39 @@ CREATE INDEX IF NOT EXISTS idx_approval_queue_status ON approval_queue(status);
 CREATE INDEX IF NOT EXISTS idx_approval_queue_ref ON approval_queue(module_code, ref_table, ref_id);
 CREATE INDEX IF NOT EXISTS idx_approval_queue_level ON approval_queue(current_level);
 
--- 5. Tambah kolom whatsapp_no pada m_user_system (bukan m_user)
--- ============================================================================
+-- 5. Tambah kolom whatsapp_no pada m_user_system (jika belum ada)
+-- Note: kolom sudah ada dari migrasi sebelumnya
 ALTER TABLE m_user_system ADD COLUMN IF NOT EXISTS whatsapp_no VARCHAR(30);
-CREATE INDEX IF NOT EXISTS idx_m_user_system_whatsapp ON m_user_system(whatsapp_no);
 
 -- 6. Menu registration untuk Konfigurasi AI dan Matriks Approval
 -- ============================================================================
 -- Buat grup menu 'AI & Otomasi' jika belum ada
 INSERT INTO m_form_group (seq, name, remark, active)
-VALUES (999, 'AI & Otomasi', 'AI System Configuration & Approval Matrix', TRUE)
-ON CONFLICT DO NOTHING;
+VALUES ('99', 'AI & Otomasi', 'AI System Configuration & Approval Matrix', TRUE);
 
--- Dapatkan group_id untuk menu baru
-WITH new_group AS (
-    SELECT id FROM m_form_group WHERE seq = 999 AND name = 'AI & Otomasi'
-)
 -- Konfigurasi AI Provider
 INSERT INTO m_form_name (group_id, seq, title, php_url, remark, active)
-SELECT id, 1, 'Konfigurasi AI Provider', 'ai_provider_settings.php', 'AI Provider Configuration', TRUE
-FROM new_group
-WHERE NOT EXISTS (SELECT 1 FROM m_form_name WHERE php_url = 'ai_provider_settings.php');
+SELECT id, '01', 'Konfigurasi AI Provider', 'ai_provider_settings.php', 'AI Provider Configuration', TRUE
+FROM m_form_group WHERE seq = '99' AND name = 'AI & Otomasi'
+ON CONFLICT DO NOTHING;
 
 -- Matriks Approval
 INSERT INTO m_form_name (group_id, seq, title, php_url, remark, active)
-SELECT id, 2, 'Matriks Approval', 'approval_matrix.php', 'Approval Workflow Configuration', TRUE
-FROM new_group
-WHERE NOT EXISTS (SELECT 1 FROM m_form_name WHERE php_url = 'approval_matrix.php');
+SELECT id, '02', 'Matriks Approval', 'approval_matrix.php', 'Approval Workflow Configuration', TRUE
+FROM m_form_group WHERE seq = '99' AND name = 'AI & Otomasi'
+ON CONFLICT DO NOTHING;
 
 -- 7. User access untuk menu baru
 -- Grant akses ke user admin aktif di m_user_system (user_id = 1)
--- Dan juga ke role admin di m_role_access_menu
 -- ============================================================================
--- Akses untuk user_id 1 (admin default) - idempotent
+-- Akses untuk user_id 1 (admin default)
 INSERT INTO m_user_access_menu (user_id, form_id, access_level)
-SELECT
-    1 as user_id,
-    (SELECT id FROM m_form_name WHERE php_url = 'ai_provider_settings.php') as form_id,
-    3 as access_level
-WHERE EXISTS (SELECT 1 FROM m_user_system WHERE id = 1 AND active IS TRUE)
-ON CONFLICT DO NOTHING;
+SELECT 1, (SELECT id FROM m_form_name WHERE php_url = 'ai_provider_settings.php'), 3
+WHERE EXISTS (SELECT 1 FROM m_user_system WHERE id = 1 AND active IS TRUE);
 
 INSERT INTO m_user_access_menu (user_id, form_id, access_level)
-SELECT
-    1 as user_id,
-    (SELECT id FROM m_form_name WHERE php_url = 'approval_matrix.php') as form_id,
-    3 as access_level
-WHERE EXISTS (SELECT 1 FROM m_user_system WHERE id = 1 AND active IS TRUE)
-ON CONFLICT DO NOTHING;
-
--- Akses untuk role admin (role_id = 1) - idempotent
-INSERT INTO m_role_access_menu (role_id, form_id, access_level)
-SELECT
-    1 as role_id,
-    (SELECT id FROM m_form_name WHERE php_url = 'ai_provider_settings.php') as form_id,
-    3 as access_level
-WHERE EXISTS (SELECT 1 FROM m_role WHERE id = 1)
-ON CONFLICT DO NOTHING;
-
-INSERT INTO m_role_access_menu (role_id, form_id, access_level)
-SELECT
-    1 as role_id,
-    (SELECT id FROM m_form_name WHERE php_url = 'approval_matrix.php') as form_id,
-    3 as access_level
-WHERE EXISTS (SELECT 1 FROM m_role WHERE id = 1)
-ON CONFLICT DO NOTHING;
+SELECT 1, (SELECT id FROM m_form_name WHERE php_url = 'approval_matrix.php'), 3
+WHERE EXISTS (SELECT 1 FROM m_user_system WHERE id = 1 AND active IS TRUE);
 
 -- 8. Seed provider default (tidak aktif - user harus konfigurasi)
 -- ============================================================================
@@ -179,8 +147,7 @@ VALUES
      'llama-3.1-70b-versatile', 'llama-3.2-90b-vision-preview', FALSE)
 ON CONFLICT (provider_code) DO NOTHING;
 
--- 9. Default approval rules untuk modul utama (idempotent, no duplicates)
--- Hanya seed rules pertama untuk masing-masing module
+-- 9. Default approval rules untuk modul utama
 -- ============================================================================
 INSERT INTO approval_matrix_rules
     (module_code, rule_name, condition_type, min_value, max_value, approver_level, allow_wa_approval, allow_desktop_approval, is_active)
