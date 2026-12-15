@@ -50,11 +50,12 @@ Ext.onReady(function() {
         idIndex: 0
     });
 
-    // Tab panel - render to divMainGrid
-    var tabPanel = new Ext.tab.Panel({
+    // Tab panel - ExtJS 3.4.1 uses Ext.TabPanel (not Ext.tab.Panel)
+    var tabPanel = new Ext.TabPanel({
         activeTab: 0,
         border: false,
         renderTo: 'divMainGrid',
+        height: maxGridHeight(document.getElementById('divMainGrid')),
         items: [
             {
                 title: 'Aturan Approval',
@@ -79,8 +80,7 @@ Ext.onReady(function() {
                             {text: 'Tambah Aturan', handler: function() { openRuleModal(); }},
                             '-',
                             {text: 'Refresh', handler: function() { loadRules(); }}
-                        ],
-                        autoHeight: true
+                        ]
                     })
                 ]
             },
@@ -101,8 +101,7 @@ Ext.onReady(function() {
                         ],
                         tbar: [
                             {text: 'Refresh', handler: function() { loadQueue(); }}
-                        ],
-                        autoHeight: true
+                        ]
                     })
                 ]
             }
@@ -137,118 +136,7 @@ Ext.onReady(function() {
         });
     }
 
-    // Modal for rule
-    var ruleModal;
-    function openRuleModal(rule) {
-        if (!ruleModal) {
-            var form = new Ext.form.FormPanel({
-                labelWidth: 120,
-                bodyStyle: 'padding: 10px',
-                items: [
-                    {xtype: 'hidden', name: 'id', id: 'rule-id'},
-                    {
-                        xtype: 'textfield',
-                        fieldLabel: 'Module Code *',
-                        name: 'module_code',
-                        allowBlank: false,
-                        anchor: '60%'
-                    },
-                    {
-                        xtype: 'textfield',
-                        fieldLabel: 'Rule Name *',
-                        name: 'rule_name',
-                        allowBlank: false,
-                        anchor: '60%'
-                    },
-                    {
-                        xtype: 'combobox',
-                        fieldLabel: 'Condition Type',
-                        name: 'condition_type',
-                        store: [['AMOUNT', 'AMOUNT'], ['OVER_DELIVERY_PCT', 'OVER_DELIVERY_PCT'], ['ALL', 'ALL']],
-                        displayField: 'text', valueField: 'value',
-                        value: 'AMOUNT',
-                        anchor: '60%'
-                    },
-                    {
-                        xtype: 'numberfield',
-                        fieldLabel: 'Min Value',
-                        name: 'min_value',
-                        value: 0,
-                        anchor: '60%'
-                    },
-                    {
-                        xtype: 'numberfield',
-                        fieldLabel: 'Max Value',
-                        name: 'max_value',
-                        anchor: '60%'
-                    },
-                    {
-                        xtype: 'numberfield',
-                        fieldLabel: 'Approver Level',
-                        name: 'approver_level',
-                        value: 1,
-                        minValue: 1,
-                        anchor: '60%'
-                    },
-                    {
-                        xtype: 'checkbox',
-                        fieldLabel: 'Allow WA',
-                        name: 'allow_wa_approval',
-                        checked: true
-                    },
-                    {
-                        xtype: 'checkbox',
-                        fieldLabel: 'Allow Desktop',
-                        name: 'allow_desktop_approval',
-                        checked: true
-                    },
-                    {
-                        xtype: 'checkbox',
-                        fieldLabel: 'Active',
-                        name: 'is_active',
-                        checked: true
-                    }
-                ]
-            });
-
-            if (rule) {
-                form.loadRecord(new Ext.data.Record(rule, rule.keys));
-            }
-
-            ruleModal = new Ext.window.Window({
-                title: rule ? 'Edit Aturan' : 'Tambah Aturan',
-                width: 450,
-                layout: 'fit',
-                modal: true,
-                items: [form],
-                buttons: [
-                    {
-                        text: 'Simpan',
-                        handler: function() {
-                            if (form.getForm().isValid()) {
-                                var data = form.getForm().getValues();
-                                data.task = 'save_rule';
-                                ajax(data, function(res) {
-                                    if (res.success) {
-                                        Ext.Msg.alert('Berhasil', res.message);
-                                        loadRules();
-                                        ruleModal.close();
-                                    } else {
-                                        Ext.Msg.alert('Error', res.message);
-                                    }
-                                });
-                            }
-                        }
-                    },
-                    {text: 'BATAL', handler: function() { ruleModal.close(); }}
-                ]
-            });
-        }
-
-        ruleModal.show();
-    }
-
-    // Initial load
+    // Load initial data
     loadRules();
     loadQueue();
 });

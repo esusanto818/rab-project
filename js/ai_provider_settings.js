@@ -58,12 +58,11 @@ Ext.onReady(function() {
         });
     }
 
-    // Grid Panel - render to divMainGrid
-    var grid = new Ext.grid.GridPanel({
+    // Grid Panel - render to divMainGrid (ExtJS 3.4.1 pattern)
+    var gridMain = new Ext.grid.GridPanel({
         store: providerStore,
-        border: false,
         renderTo: 'divMainGrid',
-        viewConfig: { forceFit: true },
+        height: maxGridHeight(document.getElementById('divMainGrid')),
         columns: [
             {header: 'Provider', dataIndex: 'provider_name', flex: 1},
             {header: 'Code', dataIndex: 'provider_code', width: 80},
@@ -75,140 +74,9 @@ Ext.onReady(function() {
             {header: 'Active', dataIndex: 'is_active', width: 70,
              renderer: function(v) { return v ? '<span style="color:green">Y</span>' : '<span style="color:red">N</span>'; }}
         ],
-        tbar: [
-            {
-                text: 'Tambah',
-                iconCls: 'add',
-                handler: function() { openModal(); }
-            },
-            '-',
-            {
-                text: 'Refresh',
-                iconCls: 'refresh',
-                handler: function() { loadProviders(); }
-            }
-        ],
-        autoHeight: true
+        viewConfig: { forceFit: true },
+        loadMask: true
     });
-
-    // Modal form
-    var modalWin;
-    function openModal(provider) {
-        if (!modalWin) {
-            var form = new Ext.form.FormPanel({
-                labelWidth: 120,
-                bodyStyle: 'padding: 10px',
-                items: [
-                    {xtype: 'hidden', name: 'id', id: 'provider-id'},
-                    {
-                        xtype: 'textfield',
-                        fieldLabel: 'Provider Code *',
-                        name: 'provider_code',
-                        allowBlank: false,
-                        anchor: '60%'
-                    },
-                    {
-                        xtype: 'textfield',
-                        fieldLabel: 'Provider Name *',
-                        name: 'provider_name',
-                        allowBlank: false,
-                        anchor: '60%'
-                    },
-                    {
-                        xtype: 'textfield',
-                        fieldLabel: 'Base URL *',
-                        name: 'base_url',
-                        allowBlank: false,
-                        anchor: '60%'
-                    },
-                    {
-                        xtype: 'textfield',
-                        fieldLabel: 'API Key *',
-                        name: 'api_key',
-                        inputType: 'password',
-                        allowBlank: false,
-                        anchor: '60%'
-                    },
-                    {
-                        xtype: 'textfield',
-                        fieldLabel: 'Default Model *',
-                        name: 'default_model',
-                        value: 'gemini-3.5-flash-lite',
-                        anchor: '60%'
-                    },
-                    {
-                        xtype: 'textfield',
-                        fieldLabel: 'Vision Model',
-                        name: 'vision_model',
-                        anchor: '60%'
-                    },
-                    {
-                        xtype: 'numberfield',
-                        fieldLabel: 'Temperature',
-                        name: 'temperature',
-                        value: 0.3,
-                        minValue: 0, maxValue: 1,
-                        anchor: '60%'
-                    },
-                    {
-                        xtype: 'numberfield',
-                        fieldLabel: 'Max Tokens',
-                        name: 'max_tokens',
-                        value: 4096,
-                        anchor: '60%'
-                    },
-                    {
-                        xtype: 'numberfield',
-                        fieldLabel: 'Timeout (sec)',
-                        name: 'timeout_sec',
-                        value: 45,
-                        anchor: '60%'
-                    },
-                    {
-                        xtype: 'checkbox',
-                        fieldLabel: 'Active',
-                        name: 'is_active',
-                        checked: true
-                    }
-                ]
-            });
-
-            if (provider) {
-                form.loadRecord(new Ext.data.Record(provider, provider.keys));
-            }
-
-            modalWin = new Ext.window.Window({
-                title: provider ? 'Edit Provider' : 'Tambah Provider',
-                width: 500,
-                layout: 'fit',
-                modal: true,
-                items: [form],
-                buttons: [
-                    {
-                        text: 'Simpan',
-                        handler: function() {
-                            if (form.getForm().isValid()) {
-                                var data = form.getForm().getValues();
-                                data.task = 'save';
-                                ajax(data, function(res) {
-                                    if (res.success) {
-                                        Ext.Msg.alert('Berhasil', res.message);
-                                        loadProviders();
-                                        modalWin.close();
-                                    } else {
-                                        Ext.Msg.alert('Error', res.message);
-                                    }
-                                });
-                            }
-                        }
-                    },
-                    {text: 'BATAL', handler: function() { modalWin.close(); }}
-                ]
-            });
-        }
-
-        modalWin.show();
-    }
 
     // Initial load
     loadProviders();
