@@ -1,4 +1,5 @@
 - [Audit & Patching Business Gaps (GAP-01 s/d GAP-08)](docs/SESSION_LOG.md) — Selesai.
+- [2026-12-15] Created Slash Command `/erp-full-cycle` (commands/erp-full-cycle.md) & Master Leader Skill erp-master-leader (skills/erp-master-leader/SKILL.md) for sequential ERP Full Cycle orchestration. Ran git diff --check OK.
 - [Audit & Perbaikan Akhir (Tahap 0 s/d Tahap 7)](docs/PRE_DELIVERY_07_FINAL_QA_SIGN_OFF.md) — Sign-off QA Final.
 - [Final Independent Audit (Tahap 8)](docs/PRE_DELIVERY_08_FINAL_INDEPENDENT_AUDIT.md) — READY FOR HANDOVER.
 - [Handover Package (Tahap 9)](docs/PRE_DELIVERY_09_HANDOVER_PACKAGE.md) — Paket dokumen handover dibuat.
