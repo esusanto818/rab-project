@@ -41,10 +41,10 @@ $mainMenus = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 <link rel="shortcut icon" href="../favicon.ico?v=<?=$favVer?>" type="image/x-icon">
 <link rel="icon" href="../favicon.ico?v=<?=$favVer?>" type="image/x-icon">
 <link rel="apple-touch-icon" href="../favicon.ico?v=<?=$favVer?>">
-<body class="min-h-screen flex flex-col bg-[#020b14]">
+<body class="min-h-screen flex flex-col bg-[#060b16]">
 
 <!-- HEADER & NAV -->
-<header class="bg-[#000000] border-b border-[#0a2d4a] sticky top-0 z-50 shadow-lg">
+<header class="bg-[#060b16] border-b border-[#0a2d4a] sticky top-0 z-50 shadow-lg">
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 <div class="flex items-center justify-between h-14">
 <div class="flex items-center space-x-6">
@@ -118,7 +118,7 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-6">
 
 <!-- HEADER & SELECTOR PROYEK -->
-<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-[#04101c] p-4 rounded-xl border border-[#0a2d4a] gap-4">
+<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-[#0f172a] p-4 rounded-xl border border-[#0a2d4a] gap-4">
 <div>
 <h1 class="text-3xl font-medium text-white tracking-wide font-rajdhani uppercase">RAB-PROJECT MONITORING DASHBOARD</h1>
 <p class="text-base text-slate-400">Monitoring Proyek, Arus Kas, Inventory & Profitabilitas Real-time</p>
@@ -132,7 +132,7 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 </div>
 
 <!-- TAB BAR -->
-<div id="tab_bar" class="flex flex-wrap gap-2 bg-[#04101c] p-3 rounded-xl border border-[#0a2d4a]" role="tablist" aria-label="Area dashboard">
+<div id="tab_bar" class="flex flex-wrap gap-2 bg-[#0f172a] p-3 rounded-xl border border-[#0a2d4a]" role="tablist" aria-label="Area dashboard">
 <button type="button" class="tab-btn active" id="tabbtn_ringkasan" data-tab="ringkasan" role="tab" aria-selected="true" aria-controls="tab_ringkasan">Ringkasan Proyek</button>
 <button type="button" class="tab-btn" id="tabbtn_keuangan" data-tab="keuangan" role="tab" aria-selected="false" aria-controls="tab_keuangan" tabindex="-1">Keuangan</button>
 <button type="button" class="tab-btn" id="tabbtn_material" data-tab="material" role="tab" aria-selected="false" aria-controls="tab_material" tabindex="-1">Material &amp; RAB</button>
@@ -143,22 +143,22 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
 <!-- GRID STATISTIK UTAMA -->
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-<div class="bg-[#04101c] p-4 rounded-xl border border-[#0a2d4a] flex flex-col justify-between">
+<div class="bg-[#0f172a] p-4 rounded-xl border border-[#0a2d4a] flex flex-col justify-between">
 <span class="text-base text-slate-400">Total Nilai RAB</span>
 <span id="stat_total_rab" class="text-3xl font-bold text-white font-rajdhani mt-2">Rp 0</span>
 <span id="stat_rab_desc" class="text-[11px] text-slate-500 mt-1">Anggaran awal proyek</span>
 </div>
-<div class="bg-[#04101c] p-4 rounded-xl border border-[#0a2d4a] flex flex-col justify-between">
+<div class="bg-[#0f172a] p-4 rounded-xl border border-[#0a2d4a] flex flex-col justify-between">
 <span class="text-base text-slate-400">Realisasi Pengeluaran</span>
 <span id="stat_total_exp" class="text-3xl font-bold text-yellow-400 font-rajdhani mt-2">Rp 0</span>
 <span id="stat_exp_desc" class="text-[11px] text-slate-500 mt-1">Total PO, GRN & Biaya</span>
 </div>
-<div class="bg-[#04101c] p-4 rounded-xl border border-[#0a2d4a] flex flex-col justify-between">
+<div class="bg-[#0f172a] p-4 rounded-xl border border-[#0a2d4a] flex flex-col justify-between">
 <span class="text-base text-slate-400">Sisa Anggaran</span>
 <span id="stat_remaining" class="text-3xl font-bold text-cyan-400 font-rajdhani mt-2">Rp 0</span>
 <span id="stat_rem_desc" class="text-[11px] text-slate-500 mt-1">Selisih RAB & Realisasi</span>
 </div>
-<div class="bg-[#04101c] p-4 rounded-xl border border-[#0a2d4a] flex flex-col justify-between">
+<div class="bg-[#0f172a] p-4 rounded-xl border border-[#0a2d4a] flex flex-col justify-between">
 <span class="text-base text-slate-400">Progres Fisik</span>
 <span id="stat_physical_prog" class="text-3xl font-bold text-emerald-400 font-rajdhani mt-2">0%</span>
 <span id="stat_prog_desc" class="text-[11px] text-slate-500 mt-1">Berdasarkan bobot pekerjaan</span>
@@ -166,7 +166,7 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 </div>
 
 <!-- HEALTH SCORE & PROGRESS BAR -->
-<div class="bg-[#04101c] p-5 rounded-xl border border-[#0a2d4a] grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
+<div class="bg-[#0f172a] p-5 rounded-xl border border-[#0a2d4a] grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
 <div class="lg:col-span-2 space-y-3">
 <div class="flex justify-between items-center">
 <h2 class="text-xl font-bold text-white uppercase tracking-wider font-rajdhani">Status Kesehatan & Progres Keseluruhan</h2>
@@ -187,7 +187,7 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 <!-- ACTION CENTER & MILESTONES -->
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 <!-- Action Center -->
-<div class="bg-[#04101c] p-5 rounded-xl border border-[#0a2d4a] flex flex-col justify-between">
+<div class="bg-[#0f172a] p-5 rounded-xl border border-[#0a2d4a] flex flex-col justify-between">
 <div>
 <div class="flex justify-between items-center pb-3 border-b border-[#0a2d4a] mb-4">
 <h2 class="text-xl font-bold text-cyan-400 uppercase tracking-wider font-rajdhani">Action Center (Perlu Perhatian)</h2>
@@ -199,7 +199,7 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 </div>
 </div>
 <!-- Milestone Tracker -->
-<div class="bg-[#04101c] p-5 rounded-xl border border-[#0a2d4a] flex flex-col justify-between">
+<div class="bg-[#0f172a] p-5 rounded-xl border border-[#0a2d4a] flex flex-col justify-between">
 <div>
 <div class="flex justify-between items-center pb-3 border-b border-[#0a2d4a] mb-4">
 <h2 class="text-xl font-bold text-cyan-400 uppercase tracking-wider font-rajdhani">Milestone & Tenggat Waktu</h2>
@@ -213,7 +213,7 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 </div>
 
 <!-- PROFITABILITAS PERKATEGORI -->
-<div class="bg-[#04101c] p-5 rounded-xl border border-[#0a2d4a]">
+<div class="bg-[#0f172a] p-5 rounded-xl border border-[#0a2d4a]">
 <div class="flex justify-between items-center pb-3 border-b border-[#0a2d4a] mb-4">
 <h2 class="text-xl font-bold text-cyan-400 uppercase tracking-wider font-rajdhani">Profitabilitas Proyek (Biaya Riil vs Kontrak)</h2>
 <span class="text-base text-slate-400">Kontrak DPP vs Biaya Riil</span>
@@ -242,7 +242,7 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 <section id="tab_keuangan" class="tab-panel space-y-6" role="tabpanel" aria-labelledby="tabbtn_keuangan">
 
 <!-- AGING PIUTANG & HUTANG -->
-<div class="bg-[#04101c] p-5 rounded-xl border border-[#0a2d4a]">
+<div class="bg-[#0f172a] p-5 rounded-xl border border-[#0a2d4a]">
 <div class="flex justify-between items-center pb-3 border-b border-[#0a2d4a] mb-4">
 <h2 class="text-xl font-bold text-cyan-400 uppercase tracking-wider font-rajdhani">Aging Piutang &amp; Hutang Usaha (Invoice Pipeline)</h2>
 <span class="text-base text-slate-400">Umur Piutang Klien &amp; Hutang Supplier</span>
@@ -268,7 +268,7 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 </div>
 
 <!-- INVOICE PIPELINE (TERMIN KLIEN) -->
-<div class="bg-[#04101c] p-5 rounded-xl border border-[#0a2d4a]">
+<div class="bg-[#0f172a] p-5 rounded-xl border border-[#0a2d4a]">
 <div class="flex justify-between items-center pb-3 border-b border-[#0a2d4a] mb-4">
 <h2 class="text-xl font-bold text-cyan-400 uppercase tracking-wider font-rajdhani">Invoice Pipeline (Tagihan Termin Klien)</h2>
 <span class="text-base text-slate-400">Status tagihan resmi</span>
@@ -280,7 +280,7 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
 <!-- PERFORMA KEUANGAN & KURS PAJAK -->
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-<div class="bg-[#04101c] p-5 rounded-xl border border-[#0a2d4a] flex flex-col justify-between">
+<div class="bg-[#0f172a] p-5 rounded-xl border border-[#0a2d4a] flex flex-col justify-between">
 <div>
 <div class="flex justify-between items-center pb-3 border-b border-[#0a2d4a] mb-3">
 <h2 class="text-xl font-bold text-cyan-400 uppercase tracking-wider font-rajdhani">Performa Keuangan (Bulanan)</h2>
@@ -291,7 +291,7 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 <canvas id="finChartCanvas"></canvas>
 <div id="fin_empty" class="hidden absolute inset-0 flex items-center justify-center text-center px-6 text-[11px] text-slate-400 font-sans pointer-events-none"></div>
 </div></div></div>
-<div class="bg-[#04101c] rounded-xl border border-[#0a2d4a] p-5 flex flex-col justify-between">
+<div class="bg-[#0f172a] rounded-xl border border-[#0a2d4a] p-5 flex flex-col justify-between">
 <div>
 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-3 border-b border-[#0a2d4a] mb-3 gap-2">
 <div>
@@ -325,22 +325,22 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
 <!-- EXTRA FINANCIAL SUMMARY CARDS -->
 <div id="extra_financial_cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-<div class="bg-[#04101c] p-4 rounded-xl border border-[#0a2d4a]">
+<div class="bg-[#0f172a] p-4 rounded-xl border border-[#0a2d4a]">
 <span class="text-base text-slate-400">Total Piutang (AR)</span>
 <span id="extra_ar_total" class="text-2xl font-bold text-white font-rajdhani mt-1 block">Rp 0</span>
 <span id="extra_ar_sub" class="text-[11px] text-slate-500">Invoice tertagih</span>
 </div>
-<div class="bg-[#04101c] p-4 rounded-xl border border-[#0a2d4a]">
+<div class="bg-[#0f172a] p-4 rounded-xl border border-[#0a2d4a]">
 <span class="text-base text-slate-400">Total Hutang (AP)</span>
 <span id="extra_ap_total" class="text-2xl font-bold text-yellow-400 font-rajdhani mt-1 block">Rp 0</span>
 <span id="extra_ap_sub" class="text-[11px] text-slate-500">Kewajiban supplier/vendor</span>
 </div>
-<div class="bg-[#04101c] p-4 rounded-xl border border-[#0a2d4a]">
+<div class="bg-[#0f172a] p-4 rounded-xl border border-[#0a2d4a]">
 <span class="text-base text-slate-400">Saldo Kas &amp; Bank</span>
 <span id="extra_net_cash" class="text-2xl font-bold text-cyan-400 font-rajdhani mt-1 block">Rp 0</span>
 <span id="extra_net_sub" class="text-[11px] text-slate-500">Jurnal terposting (semua proyek)</span>
 </div>
-<div class="bg-[#04101c] p-4 rounded-xl border border-[#0a2d4a]">
+<div class="bg-[#0f172a] p-4 rounded-xl border border-[#0a2d4a]">
 <span class="text-base text-slate-400">PPN Bulan Berjalan (Netto)</span>
 <span id="extra_ppn_total" class="text-2xl font-bold text-white font-rajdhani mt-1 block">Rp 0</span>
 <span id="extra_ppn_sub" class="text-[11px] text-slate-500">Keluaran - Masukan</span>
@@ -354,18 +354,18 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
 <!-- MATERIAL CHARTS -->
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-<div class="bg-[#04101c] p-5 rounded-xl border border-[#0a2d4a]">
+<div class="bg-[#0f172a] p-5 rounded-xl border border-[#0a2d4a]">
 <h2 class="text-xl font-bold text-cyan-400 uppercase tracking-wider font-rajdhani mb-3">Status Pemakaian Material vs RAB</h2>
 <div class="relative w-full h-52 flex items-center justify-center"><canvas id="doughnutChartCanvas"></canvas></div>
 </div>
-<div class="bg-[#04101c] p-5 rounded-xl border border-[#0a2d4a]">
+<div class="bg-[#0f172a] p-5 rounded-xl border border-[#0a2d4a]">
 <h2 class="text-xl font-bold text-cyan-400 uppercase tracking-wider font-rajdhani mb-3">Top 5 Pemakaian Material (% dari RAB)</h2>
 <div class="relative w-full h-52"><canvas id="barMaterialCanvas"></canvas></div>
 </div>
 </div>
 
 <!-- MATERIAL MONITORING TABLE -->
-<div class="bg-[#04101c] p-5 rounded-xl border border-[#0a2d4a]">
+<div class="bg-[#0f172a] p-5 rounded-xl border border-[#0a2d4a]">
 <div class="flex justify-between items-center pb-3 border-b border-[#0a2d4a] mb-4">
 <h2 class="text-xl font-bold text-cyan-400 uppercase tracking-wider font-rajdhani">Monitoring Material &amp; Inventaris Proyek</h2>
 <span id="material_kpi" class="text-base text-slate-400">RAB vs material keluar (posted)</span>
