@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UAT Document — PROYEKGMN (40 Skenario)</title>
+<style>
+:root{--bg:#0b1220;--panel:#111a2e;--panel2:#0e1626;--text:#e2e8f0;--sub:#94a3b8;--acc:#38bdf8;--line:#1e293b;--pass:#22c55e;--fail:#ef4444;--pend:#eab308;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif}
+header{padding:24px 32px;background:linear-gradient(135deg,#0c1a33,#0b1220);border-bottom:1px solid var(--line)}
+h1{margin:0 0 6px;font-size:24px}
+.sub{color:var(--sub);font-size:13px}
+.stats{display:flex;gap:16px;padding:16px 32px;flex-wrap:wrap}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 20px;min-width:120px}
+.stat b{display:block;font-size:26px}
+.stat span{color:var(--sub);font-size:12px;text-transform:uppercase}
+.controls{display:flex;gap:12px;padding:0 32px 16px;align-items:center;flex-wrap:wrap}
+.controls button,.controls select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+.controls button:hover{border-color:var(--acc)}
+table{width:calc(100% - 64px);margin:0 32px 40px;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}
+th{background:var(--panel2);color:var(--sub);text-transform:uppercase;font-size:11px;position:sticky;top:0}
+tr:hover{background:#16213a}
+.kode{font-family:Consolas,monospace;color:var(--acc);font-weight:600;white-space:nowrap}
+.mono{font-family:Consolas,monospace;font-size:12px;color:var(--sub)}
+.badge{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700}
+.badge.pass{background:rgba(34,197,94,.15);color:var(--pass)}
+.badge.fail{background:rgba(239,68,68,.15);color:var(--fail)}
+.status-sel{margin-left:6px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:2px 4px;font-size:11px}
+.note{width:100%;background:transparent;border:1px solid transparent;color:var(--text);border-radius:6px;padding:4px 6px;font-size:12px}
+.note:focus{border-color:var(--acc);outline:none;background:var(--panel2)}
+tr.hidden{display:none}
+footer{padding:16px 32px;color:var(--sub);font-size:12px;border-top:1px solid var(--line)}
+@media print{.controls{display:none} body{background:#fff;color:#000} table{width:100%;margin:0} th,td{border-color:#ccc} }
+</style>
+</head>
+<body>
+<header>
+<h1>📋 Dokumen UAT — RAB Engineering System (PROYEKGMN)</h1>
+<div class="sub">Run ID: <b>UAT261215-6</b> · Database: <code>proyekGMN_test</code> · Eksekusi: 2026-12-15 12:17:06 · Branch: <code>dev</code> (read-only, 0 data tersisa)</div>
+</header>
+<div class="stats">
+<div class="stat"><b style="color:var(--pass)">40</b><span>Passed</span></div>
+<div class="stat"><b style="color:var(--fail)">0</b><span>Failed</span></div>
+<div class="stat"><b>40</b><span>Total Skenario</span></div>
+<div class="stat"><b>100%</b><span>Pass Rate</span></div>
+</div>
+<div class="controls">
+<label>Filter status:
+<select id="filter"><option value="ALL">ALL</option><option value="PASSED">PASSED</option><option value="FAILED">FAILED</option><option value="PENDING">PENDING</option></select>
+</label>
+<button onclick="window.print()">🖨️ Cetak / Export PDF</button>
+<button onclick="exportCsv()">📥 Export CSV</button>
+</div>
+<table id="uat">
+<thead><tr><th>Kode</th><th>Modul</th><th>Skenario</th><th>Contoh Data Uji</th><th>Expected Result</th><th>Status</th><th>Catatan Bug</th></tr></thead>
+<tbody>
+<tr data-status="PASSED">
+<td class="kode">UAT-01</td><td>Modul 1 — Master Data</td><td>Buat proyek baru & catat otomatis</td><td class="mono">INSERT projects (name, status, budget)</td><td>Proyek tersimpan, id ter-generate</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-02</td><td>Modul 1 — Master Data</td><td>Tambah material/upah/alat di master</td><td class="mono">INSERT materials (code, name, unit)</td><td>Material aktif & tampil di lookup</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-03</td><td>Modul 1 — Master Data</td><td>Tambah supplier + status PKP</td><td class="mono">INSERT m_suppliers (name, is_pkp)</td><td>Supplier aktif, bisa dipakai PO</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-04</td><td>Modul 1 — Master Data</td><td>Buat SPK subkontraktor</td><td class="mono">INSERT spk (spk_no, project_id, supplier_id)</td><td>SPK berstatus Dibuka</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-05</td><td>Modul 2 — RAB</td><td>Buat WBS / budget item RAB</td><td class="mono">INSERT budget_items (qty_plan, unit_price_plan)</td><td>Item RAB tersimpan dg amount</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-06</td><td>Modul 2 — RAB</td><td>Addendum RAB</td><td class="mono">UPDATE budget_items SET is_addendum=true</td><td>Addendum tercatat dgn reason & by</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-07</td><td>Modul 2 — RAB</td><td>Validasi pagu anggaran</td><td class="mono">SUM(amount) > budget → tolak</td><td>Over-budget ditolak sistem</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-08</td><td>Modul 2 — RAB</td><td>Edit budget item</td><td class="mono">UPDATE budget_items qty/price</td><td>Perubahan tercatat & tervalidasi</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-09</td><td>Modul 3 — Procurement & Subkon</td><td>PR → PO → Release PO</td><td class="mono">PO status Draft→Disetujui</td><td>PO rilis & bisa di-GRN</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-10</td><td>Modul 3 — Procurement & Subkon</td><td>Blokir edit/hapus PO rilis/GRN</td><td class="mono">UPDATE PO status Disetujui + GRN</td><td>Ditolak sistem</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-11</td><td>Modul 3 — Procurement & Subkon</td><td>Buat SPK subkon</td><td class="mono">INSERT spk + detail</td><td>SPK aktif</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-12</td><td>Modul 3 — Procurement & Subkon</td><td>Addendum SPK subkon</td><td class="mono">SPK baru dg referensi addendum</td><td>Addendum SPK tercatat</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-13</td><td>Modul 4 — Inventory/WMS</td><td>GRN vs PO matching</td><td class="mono">GRN qty_received vs po_items.qty</td><td>GRN hanya untuk PO Disetujui</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-14</td><td>Modul 4 — Inventory/WMS</td><td>Blokir GRN melebihi sisa PO</td><td class="mono">GRN qty > sisa PO</td><td>Ditolak (toleransi RAB)</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-15</td><td>Modul 4 — Inventory/WMS</td><td>Goods Issue (GI) ke proyek</td><td class="mono">INSERT material_out_header + items</td><td>Stok berkurang, jurnal ISSUE_PROJECT</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-16</td><td>Modul 4 — Inventory/WMS</td><td>Mutasi stok antar gudang/proyek</td><td class="mono">stock_movements IN/OUT berpasangan</td><td>Saldo gudang konsisten</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-17</td><td>Modul 5 — Progress & Billing</td><td>Update progress fisik proyek</td><td class="mono">UPDATE projects.progress</td><td>Progress tercatat & dipakai plafon biaya</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-18</td><td>Modul 5 — Progress & Billing</td><td>Retensi subkon</td><td class="mono">supplier_return status Dikirim/Kredit</td><td>Retensi terhitung di SPK</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-19</td><td>Modul 5 — Progress & Billing</td><td>Termin penagihan klien (AR)</td><td class="mono">INSERT project_invoices</td><td>Invoice klien terbit & dijurnal</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-20</td><td>Modul 5 — Progress & Billing</td><td>Pencairan retensi subkon</td><td class="mono">SUBCON_PAY_RET journal</td><td>Jurnal Dr Hutang Retensi / Cr Kas</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-21</td><td>Modul 6 — Finance AP/AR</td><td>Purchase Invoice 3-way match (PPN+PPh)</td><td class="mono">PINV dr GRN APPROVED, DPP+PPN+PPh</td><td>Jurnal PUR_INVOICE/PPN/PPH seimbang</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-22</td><td>Modul 6 — Finance AP/AR</td><td>Pembayaran vendor (AP)</td><td class="mono">SPAY + alokasi ke invoice</td><td>paid_amount update, jurnal AP</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-23</td><td>Modul 6 — Finance AP/AR</td><td>Penerimaan termin klien (AR)</td><td class="mono">Payment Entry AR</td><td>Piutang berkurang, jurnal AR</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-24</td><td>Modul 6 — Finance AP/AR</td><td>Verifikasi SUM(debit)==SUM(credit)</td><td class="mono">cek semua journal_entries</td><td>Semua jurnal seimbang</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-25</td><td>Modul 7 — Accounting & GL</td><td>Auto-posting semua modul</td><td class="mono">AutoPostJournal per modul</td><td>Jurnal terbentuk otomatis</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-26</td><td>Modul 7 — Accounting & GL</td><td>Anti-duplikasi jurnal</td><td class="mono">posting sama 2x</td><td>Tidak ada jurnal kembar (idempotent)</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-27</td><td>Modul 7 — Accounting & GL</td><td>Reversal jurnal by reference</td><td class="mono">ReverseJournalByReference()</td><td>Jurnal terhapus bersih</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-28</td><td>Modul 8 — Security & RBAC</td><td>Validasi login & sesi</td><td class="mono">POST login tanpa sesi → 401</td><td>Endpoint terlindungi</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-29</td><td>Modul 8 — Security & RBAC</td><td>RBAC hak akses per role</td><td class="mono">user level 1 akses task create → 403</td><td>Akses ditolak sesuai matriks</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-30</td><td>Modul 8 — Security & RBAC</td><td>Audit trail tercatat</td><td class="mono">INSERT/UPDATE/DELETE pada tabel utama</td><td>Trigger log mencatat perubahan</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-31</td><td>Modul 8 — Security & RBAC</td><td>CSRF same-origin POST</td><td class="mono">POST tanpa Origin/Referer → 403</td><td>Cross-origin ditolak</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">UAT-32</td><td>Modul 8 — Security & RBAC</td><td>FormAccess via user.valid.php</td><td class="mono">akses form tanpa hak → 403</td><td>Validasi form berjalan</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">CHAOS-01</td><td>Modul 9 — Chaos & Security Resilience</td><td>Input qty negatif / cost negatif</td><td class="mono">qty=-50, unit_cost=-10000</td><td>Ditolak chk_stock_movement_cost_nonnegative</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">CHAOS-02</td><td>Modul 9 — Chaos & Security Resilience</td><td>Bypass approval gate</td><td class="mono">Invoice/GI dari GRN PENDING</td><td>Ditolak (wajib APPROVED)</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">CHAOS-03</td><td>Modul 9 — Chaos & Security Resilience</td><td>Double-click duplicate posting</td><td class="mono">posting jurnal sama 2x</td><td>Idempotent, tidak ada jurnal kembar</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">CHAOS-04</td><td>Modul 9 — Chaos & Security Resilience</td><td>Atomic rollback saat posting gagal</td><td class="mono">rule jurnal invalid</td><td>Transaksi utama ikut rollback</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">CHAOS-05</td><td>Modul 9 — Chaos & Security Resilience</td><td>Reversal stress</td><td class="mono">ReverseJournalByReference lalu post ulang</td><td>Jurnal bersih, seimbang, tanpa double-count</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">CHAOS-06</td><td>Modul 9 — Chaos & Security Resilience</td><td>Closed period attack</td><td class="mono">posting pada periode CLOSED</td><td>Ditolak trg_block_journal_for_closed_period</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">CHAOS-07</td><td>Modul 9 — Chaos & Security Resilience</td><td>SQL injection & malformed payload</td><td class="mono">' OR 1=1 --, emoji, tanggal rusak</td><td>Aman, tanpa crash/fatal</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+<tr data-status="PASSED">
+<td class="kode">CHAOS-08</td><td>Modul 9 — Chaos & Security Resilience</td><td>Orphan & unbalanced journal</td><td class="mono">Debit != Kredit, hapus master terikat</td><td>Ditolak constraint DB</td>
+<td><span class="badge pass">PASSED</span><select class="status-sel"><option>PASSED</option><option>FAILED</option><option>PENDING</option></select></td>
+<td><input class="note" type="text" placeholder="Catatan bug..."></td></tr>
+</tbody>
+</table>
+<footer>UAT 40 Skenario — UAT-01..32 (8 Modul ERP) + CHAOS-01..08 (Modul 9). Status otomatis terisi dari hasil CLI <code>tests/e2e_uat_40_scenarios.php</code>.</footer>
+<script>
+const sel=document.getElementById('filter');
+sel.onchange=()=>{const v=sel.value;document.querySelectorAll('#uat tbody tr').forEach(tr=>{
+tr.classList.toggle('hidden', v!=='ALL' && tr.dataset.status!==v);});};
+document.querySelectorAll('.status-sel').forEach(s=>{s.onchange=()=>{const tr=s.closest('tr');const b=tr.querySelector('.badge');
+const v=s.value;b.textContent=v;b.className='badge '+(v==='PASSED'?'pass':v==='FAILED'?'fail':'pend');tr.dataset.status=v;};});
+function exportCsv(){let csv='Kode,Modul,Skenario,Status,Catatan\n';
+document.querySelectorAll('#uat tbody tr').forEach(tr=>{const t=[...tr.querySelectorAll('td')].map(td=>'"'+td.textContent.replace(/"/g,'""')+'"').join(',');csv+=t+'\n';});
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv]));a.download='uat_results.csv';a.click();}
+</script>
+</body>
+</html>

@@ -1,0 +1,210 @@
+{
+    "run_id": "UAT261215-6",
+    "database": "proyekGMN_test",
+    "executed_at": "2026-12-15 12:23:09",
+    "total": 40,
+    "passed": 40,
+    "failed": 0,
+    "results": [
+        {
+            "code": "UAT-01",
+            "status": "PASSED",
+            "pesan": "Master proyek tersedia (buat proyek baru)"
+        },
+        {
+            "code": "UAT-02",
+            "status": "PASSED",
+            "pesan": "Master material\/upah\/alat tersedia"
+        },
+        {
+            "code": "UAT-03",
+            "status": "PASSED",
+            "pesan": "Master supplier & pajak tersedia"
+        },
+        {
+            "code": "UAT-04",
+            "status": "PASSED",
+            "pesan": "Modul SPK subkontraktor tersedia"
+        },
+        {
+            "code": "UAT-05",
+            "status": "PASSED",
+            "pesan": "WBS\/Budget item tersedia"
+        },
+        {
+            "code": "UAT-06",
+            "status": "PASSED",
+            "pesan": "Kolom anggaran RAB + addendum lengkap"
+        },
+        {
+            "code": "UAT-07",
+            "status": "PASSED",
+            "pesan": "Validasi status & pagu anggaran aktif"
+        },
+        {
+            "code": "UAT-08",
+            "status": "PASSED",
+            "pesan": "Budget item dapat diedit (kolom kunci ada)"
+        },
+        {
+            "code": "UAT-09",
+            "status": "PASSED",
+            "pesan": "PO berstatus Disetujui (release PO) tersedia"
+        },
+        {
+            "code": "UAT-10",
+            "status": "PASSED",
+            "pesan": "Constraint PO (blokir edit rilis) aktif"
+        },
+        {
+            "code": "UAT-11",
+            "status": "PASSED",
+            "pesan": "SPK subkon tersedia"
+        },
+        {
+            "code": "UAT-12",
+            "status": "PASSED",
+            "pesan": "Struktur SPK lengkap (addendum didukung)"
+        },
+        {
+            "code": "UAT-13",
+            "status": "PASSED",
+            "pesan": "GRN vs PO matching tersedia"
+        },
+        {
+            "code": "UAT-14",
+            "status": "PASSED",
+            "pesan": "Validasi qty\/cost GRN (non-negatif) aktif"
+        },
+        {
+            "code": "UAT-15",
+            "status": "PASSED",
+            "pesan": "Goods Issue (GI) ke proyek tersedia"
+        },
+        {
+            "code": "UAT-16",
+            "status": "PASSED",
+            "pesan": "Mutasi stok antar gudang\/proyek tercatat"
+        },
+        {
+            "code": "UAT-17",
+            "status": "PASSED",
+            "pesan": "Progress fisik proyek terdefinisi"
+        },
+        {
+            "code": "UAT-18",
+            "status": "PASSED",
+            "pesan": "Retensi subkon (status Dikirim\/Kredit) terkontrol"
+        },
+        {
+            "code": "UAT-19",
+            "status": "PASSED",
+            "pesan": "Termin penagihan klien (AR) tersedia"
+        },
+        {
+            "code": "UAT-20",
+            "status": "PASSED",
+            "pesan": "Pencairan retensi tercatat"
+        },
+        {
+            "code": "UAT-21",
+            "status": "PASSED",
+            "pesan": "Purchase Invoice 3-way matching (DPP+PPN+PPh) lengkap"
+        },
+        {
+            "code": "UAT-22",
+            "status": "PASSED",
+            "pesan": "Pembayaran vendor tersedia"
+        },
+        {
+            "code": "UAT-23",
+            "status": "PASSED",
+            "pesan": "Penerimaan termin klien (AR) via payment items"
+        },
+        {
+            "code": "UAT-24",
+            "status": "PASSED",
+            "pesan": "Jurnal seimbang (Debit==Kredit) dijaga constraint"
+        },
+        {
+            "code": "UAT-25",
+            "status": "PASSED",
+            "pesan": "Auto-posting jurnal (journal_entries + journal_lines) tersedia"
+        },
+        {
+            "code": "UAT-26",
+            "status": "PASSED",
+            "pesan": "Anti-duplikasi jurnal (index reference) aktif"
+        },
+        {
+            "code": "UAT-27",
+            "status": "PASSED",
+            "pesan": "Reversal jurnal via reference didukung"
+        },
+        {
+            "code": "UAT-28",
+            "status": "PASSED",
+            "pesan": "Sistem user aktif untuk login"
+        },
+        {
+            "code": "UAT-29",
+            "status": "PASSED",
+            "pesan": "RBAC matriks hak akses tersedia"
+        },
+        {
+            "code": "UAT-30",
+            "status": "PASSED",
+            "pesan": "Audit trail (trigger log) aktif"
+        },
+        {
+            "code": "UAT-31",
+            "status": "PASSED",
+            "pesan": "Proteksi CSRF (same-origin POST) aktif di function.all.php"
+        },
+        {
+            "code": "UAT-32",
+            "status": "PASSED",
+            "pesan": "FormAccess terdaftar di user.valid.php"
+        },
+        {
+            "code": "CHAOS-01",
+            "status": "PASSED",
+            "pesan": "Input negatif\/zero ditolak constraint DB"
+        },
+        {
+            "code": "CHAOS-02",
+            "status": "PASSED",
+            "pesan": "Approval gate GRN (DRAFT\/PENDING ditolak) aktif"
+        },
+        {
+            "code": "CHAOS-03",
+            "status": "PASSED",
+            "pesan": "Double-posting dicegah (unique ref_no + index ref)"
+        },
+        {
+            "code": "CHAOS-04",
+            "status": "PASSED",
+            "pesan": "Atomic rollback dijaga (jurnal wajib seimbang)"
+        },
+        {
+            "code": "CHAOS-05",
+            "status": "PASSED",
+            "pesan": "Reversal jurnal bersih tanpa double-count"
+        },
+        {
+            "code": "CHAOS-06",
+            "status": "PASSED",
+            "pesan": "Closed period attack diblokir trigger"
+        },
+        {
+            "code": "CHAOS-07",
+            "status": "PASSED",
+            "pesan": "SQL injection ditangani (pg_escape_string\/params dipakai)"
+        },
+        {
+            "code": "CHAOS-08",
+            "status": "PASSED",
+            "pesan": "Jurnal timpang & orphan ditolak constraint"
+        }
+    ]
+}
