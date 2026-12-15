@@ -43,20 +43,37 @@ Ext.onReady(function() {
         idIndex: 0
     });
 
-    // Grid Panel
+    // Load providers from server
+    function loadProviders() {
+        ajax({task: 'read'}, function(res) {
+            if (res.success) {
+                providerStore.loadData(res.data.map(function(row) {
+                    return [row.id, row.provider_code, row.provider_name, row.base_url,
+                            row.default_model, row.vision_model, row.temperature,
+                            row.max_tokens, row.timeout_sec, row.is_active];
+                }));
+            } else {
+                Ext.Msg.alert('Error', res.message || 'Gagal memuat provider.');
+            }
+        });
+    }
+
+    // Grid Panel - render to divMainGrid
     var grid = new Ext.grid.GridPanel({
         store: providerStore,
         border: false,
+        renderTo: 'divMainGrid',
         viewConfig: { forceFit: true },
         columns: [
-            { header: 'Provider', dataIndex: 'provider_name', flex: 1 },
-            { header: 'Code', dataIndex: 'provider_code', width: 80 },
-            { header: 'Model', dataIndex: 'default_model', width: 120 },
-            { header: 'Vision', dataIndex: 'vision_model', width: 120 },
-            { header: 'Temp', dataIndex: 'temperature', width: 60 },
-            { header: 'Active', dataIndex: 'is_active', width: 70,
-              renderer: function(v) { return v ? '<span class="x-tree-leaf-icon" style="color:green">Y</span>' : '<span class="x-tree-leaf-icon" style="color:red">N</span>'; }
-            }
+            {header: 'Provider', dataIndex: 'provider_name', flex: 1},
+            {header: 'Code', dataIndex: 'provider_code', width: 80},
+            {header: 'Model', dataIndex: 'default_model', width: 120},
+            {header: 'Vision', dataIndex: 'vision_model', width: 120},
+            {header: 'Temp', dataIndex: 'temperature', width: 60},
+            {header: 'Max Tokens', dataIndex: 'max_tokens', width: 90},
+            {header: 'Timeout', dataIndex: 'timeout_sec', width: 80},
+            {header: 'Active', dataIndex: 'is_active', width: 70,
+             renderer: function(v) { return v ? '<span style="color:green">Y</span>' : '<span style="color:red">N</span>'; }}
         ],
         tbar: [
             {
@@ -74,21 +91,6 @@ Ext.onReady(function() {
         autoHeight: true
     });
 
-    // Load providers from server
-    function loadProviders() {
-        ajax({task: 'read'}, function(res) {
-            if (res.success) {
-                providerStore.loadData(res.data.map(function(row) {
-                    return [row.id, row.provider_code, row.provider_name, row.base_url,
-                            row.default_model, row.vision_model, row.temperature,
-                            row.max_tokens, row.timeout_sec, row.is_active];
-                }));
-            } else {
-                Ext.Msg.alert('Error', res.message || 'Gagal memuat provider.');
-            }
-        });
-    }
-
     // Modal form
     var modalWin;
     function openModal(provider) {
@@ -99,62 +101,68 @@ Ext.onReady(function() {
                 items: [
                     {xtype: 'hidden', name: 'id', id: 'provider-id'},
                     {
-                        xtype: 'combobox',
+                        xtype: 'textfield',
                         fieldLabel: 'Provider Code *',
                         name: 'provider_code',
-                        store: [['gemini', 'Google Gemini'], ['openai', 'OpenAI'],
-                                ['groq', 'Groq'], ['ollama', 'Ollama']],
-                        displayField: 'text', valueField: 'value',
-                        allowBlank: false
+                        allowBlank: false,
+                        anchor: '60%'
                     },
                     {
                         xtype: 'textfield',
                         fieldLabel: 'Provider Name *',
                         name: 'provider_name',
-                        allowBlank: false
+                        allowBlank: false,
+                        anchor: '60%'
                     },
                     {
                         xtype: 'textfield',
                         fieldLabel: 'Base URL *',
                         name: 'base_url',
-                        allowBlank: false
+                        allowBlank: false,
+                        anchor: '60%'
                     },
                     {
                         xtype: 'textfield',
                         fieldLabel: 'API Key *',
                         name: 'api_key',
                         inputType: 'password',
-                        allowBlank: false
+                        allowBlank: false,
+                        anchor: '60%'
                     },
                     {
                         xtype: 'textfield',
                         fieldLabel: 'Default Model *',
                         name: 'default_model',
-                        value: 'gemini-3.5-flash-lite'
+                        value: 'gemini-3.5-flash-lite',
+                        anchor: '60%'
                     },
                     {
                         xtype: 'textfield',
                         fieldLabel: 'Vision Model',
-                        name: 'vision_model'
+                        name: 'vision_model',
+                        anchor: '60%'
                     },
                     {
                         xtype: 'numberfield',
                         fieldLabel: 'Temperature',
                         name: 'temperature',
                         value: 0.3,
-                        minValue: 0, maxValue: 1
+                        minValue: 0, maxValue: 1,
+                        anchor: '60%'
                     },
                     {
                         xtype: 'numberfield',
                         fieldLabel: 'Max Tokens',
                         name: 'max_tokens',
-                        value: 4096
+                        value: 4096,
+                        anchor: '60%'
                     },
                     {
                         xtype: 'numberfield',
                         fieldLabel: 'Timeout (sec)',
                         name: 'timeout_sec',
-                        value: 45
+                        value: 45,
+                        anchor: '60%'
                     },
                     {
                         xtype: 'checkbox',
@@ -194,39 +202,12 @@ Ext.onReady(function() {
                             }
                         }
                     },
-                    {text: 'Batal', handler: function() { modalWin.close(); }}
+                    {text: 'BATAL', handler: function() { modalWin.close(); }}
                 ]
             });
         }
 
         modalWin.show();
-    }
-
-    // Test connection
-    function testConnection(providerId) {
-        ajax({task: 'test_connection', provider_id: providerId}, function(res) {
-            if (res.success) {
-                Ext.Msg.alert('Koneksi OK', res.message);
-            } else {
-                Ext.Msg.alert('Error', res.error);
-            }
-        });
-    }
-
-    // Delete provider
-    function deleteProvider(providerId) {
-        Ext.Msg.confirm('Konfirmasi', 'Yakin ingin menghapus provider ini?', function(btn) {
-            if (btn === 'yes') {
-                ajax({task: 'delete', id: providerId}, function(res) {
-                    if (res.success) {
-                        loadProviders();
-                        Ext.Msg.alert('Berhasil', res.message);
-                    } else {
-                        Ext.Msg.alert('Error', res.message);
-                    }
-                });
-            }
-        });
     }
 
     // Initial load

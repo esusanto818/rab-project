@@ -17,6 +17,11 @@
         <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
     </head>
     <body>
+        <div id="divMainGrid"></div>
+        <div id="editorWdw" style="display:none">
+        <div id="editorFormHeaderText"></div>
+        <div id="editorFormMain"></div>
+        </div>
     </body>
     <script type="text/javascript" src="/rab-project/dev/js/approval_matrix.js"></script>
     <script type="text/javascript">

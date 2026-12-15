@@ -50,10 +50,11 @@ Ext.onReady(function() {
         idIndex: 0
     });
 
-    // Tab panel
+    // Tab panel - render to divMainGrid
     var tabPanel = new Ext.tab.Panel({
         activeTab: 0,
         border: false,
+        renderTo: 'divMainGrid',
         items: [
             {
                 title: 'Aturan Approval',
@@ -149,13 +150,15 @@ Ext.onReady(function() {
                         xtype: 'textfield',
                         fieldLabel: 'Module Code *',
                         name: 'module_code',
-                        allowBlank: false
+                        allowBlank: false,
+                        anchor: '60%'
                     },
                     {
                         xtype: 'textfield',
                         fieldLabel: 'Rule Name *',
                         name: 'rule_name',
-                        allowBlank: false
+                        allowBlank: false,
+                        anchor: '60%'
                     },
                     {
                         xtype: 'combobox',
@@ -163,25 +166,29 @@ Ext.onReady(function() {
                         name: 'condition_type',
                         store: [['AMOUNT', 'AMOUNT'], ['OVER_DELIVERY_PCT', 'OVER_DELIVERY_PCT'], ['ALL', 'ALL']],
                         displayField: 'text', valueField: 'value',
-                        value: 'AMOUNT'
+                        value: 'AMOUNT',
+                        anchor: '60%'
                     },
                     {
                         xtype: 'numberfield',
                         fieldLabel: 'Min Value',
                         name: 'min_value',
-                        value: 0
+                        value: 0,
+                        anchor: '60%'
                     },
                     {
                         xtype: 'numberfield',
                         fieldLabel: 'Max Value',
-                        name: 'max_value'
+                        name: 'max_value',
+                        anchor: '60%'
                     },
                     {
                         xtype: 'numberfield',
                         fieldLabel: 'Approver Level',
                         name: 'approver_level',
                         value: 1,
-                        minValue: 1
+                        minValue: 1,
+                        anchor: '60%'
                     },
                     {
                         xtype: 'checkbox',
@@ -233,7 +240,7 @@ Ext.onReady(function() {
                             }
                         }
                     },
-                    {text: 'Batal', handler: function() { ruleModal.close(); }}
+                    {text: 'BATAL', handler: function() { ruleModal.close(); }}
                 ]
             });
         }
