@@ -1,5 +1,6 @@
 - [Audit & Patching Business Gaps (GAP-01 s/d GAP-08)](docs/SESSION_LOG.md) — Selesai.
 - [2026-12-15] Created Slash Command `/erp-full-cycle` (commands/erp-full-cycle.md) & Master Leader Skill erp-master-leader (skills/erp-master-leader/SKILL.md) for sequential ERP Full Cycle orchestration. Ran git diff --check OK.
+- [2026-12-15] ERP Full Cycle Gap Audit — Created comprehensive audit report `docs/ERP_GAP_AUDIT.md` covering all 6 ERP cycles (RAB/BOQ, Procurement, Warehouse, Subcontractor, Client Billing, Auto-Journal). Identified CRITICAL gaps: PPh Supplier columns/rules MISSING from database, GRN approval gate not enforced in whrcvCRD.php, missing COA accounts 2140/54. Status: AUDIT_ONLY mode — awaiting user approval for patches.
 - [Audit & Perbaikan Akhir (Tahap 0 s/d Tahap 7)](docs/PRE_DELIVERY_07_FINAL_QA_SIGN_OFF.md) — Sign-off QA Final.
 - [Final Independent Audit (Tahap 8)](docs/PRE_DELIVERY_08_FINAL_INDEPENDENT_AUDIT.md) — READY FOR HANDOVER.
 - [Handover Package (Tahap 9)](docs/PRE_DELIVERY_09_HANDOVER_PACKAGE.md) — Paket dokumen handover dibuat.
@@ -7,3 +8,4 @@
 - [20261207_130433] Upgrade RAB Engineering System ke v2.1.0 selesai. Rollback: /home/myadmin/proyekgmn-dev/.claude/backup_v20_20261207_130433/restore_v20.sh
 - [20261208] Penyeragaman hover & selected baris grid/tabel seluruh modul (dark: hover #18352C/teks #6EE7B7, selected #3B1D26/teks #FCA5A5 + inset #F87171; light: adaptasi terang) via SSOT css/app-theme.css + grddetail/app-standard/mainCSS + dashboard.cldweb.php. Detail: [2026-12-08_GRID_ROW_HOVER_SELECTED_UNIFICATION](docs/2026-12-08_GRID_ROW_HOVER_SELECTED_UNIFICATION.md). Backup di tmp_bak/, verifikasi diff PASS, php -l OK. Visual browser test: NOT_TESTED.
 - [20261208] Patch MM-01: cache-buster `?v=filemtime` pada link app-theme.css di views/m.materials.php (router?id=124, Master Material) agar browser tidak menyajikan CSS cache lama saat hover/selected. Detail: [2026-12-08_CACHE_BUSTER_APP_THEME_CSS](docs/2026-12-08_CACHE_BUSTER_APP_THEME_CSS.md). Backup tmp_bak/20261208T020159Z-279776, verify_patch_diff PASS, php -l OK. Visual browser test: NOT_TESTED (butuh hard refresh Ctrl+Shift+R). OPEN: 74 file views/includes lain masih memuat app-theme.css tanpa ?v=.
+test line

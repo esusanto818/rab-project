@@ -136,6 +136,7 @@ if ($formAccess === null) {
     // Endpoint AJAX/CRUD harus memetakan dirinya ke menu induk, bukan memakai FormAccess
     // dari halaman lain yang kebetulan terakhir dibuka pada sesi yang sama.
     $endpointAliases = array(
+        'purchaseinvoiceCRD.php'  => array('purchaseinvoice.php'),
         'project.invoiceCRD.php' => array('project.invoice.php', 'projectinvoice.php'),
         'projectprogressCRD.php' => array('project.progress.php', 'project.progress.m.php'),
         'ppn.backfillCRD.php'    => array('ppn.report.php'),
