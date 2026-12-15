@@ -1,242 +1,247 @@
 /**
  * js/approval_matrix.js
  * UI JavaScript untuk Approval Matrix
+ * ExtJS 3.4.1 compatible
  */
 
-(function() {
-    'use strict';
+/* [CSS-UNIFIED] Style sudah dipindah ke css/app-theme.css */
 
-    // Modal state
-    var modalState = {
-        isOpen: false,
-        ruleId: 0,
-        rule: null
-    };
+Ext.onReady(function() {
+    Ext.QuickTips.init();
+    document.getElementById("mainHeaderText").innerHTML = "Matriks Approval <em>Berjenjang</em>";
 
-    // Initialize when DOM ready
-    document.addEventListener('DOMContentLoaded', function() {
-        initApprovalMatrix();
+    var CRD = '../php-crud/approval_matrixCRD.php';
+    var ACCESS_WRITE = 3;
+
+    function getFormAccess() {
+        return (typeof formAccess !== 'undefined') ? formAccess : (window.formAccess || 0);
+    }
+    var canWrite = getFormAccess() >= ACCESS_WRITE;
+
+    function enc(v) { return Ext.util.Format.htmlEncode(v == null ? '' : v); }
+
+    function ajax(params, onOk) {
+        Ext.Ajax.request({
+            url: CRD,
+            method: 'POST',
+            params: params,
+            success: function(response) {
+                var res;
+                try { res = Ext.util.JSON.decode(response.responseText); }
+                catch(e) { Ext.Msg.alert('Error', 'Respons server tidak valid.'); return; }
+                onOk(res);
+            },
+            failure: function() { Ext.Msg.alert('Error', 'Gagal menghubungi server.'); },
+            timeout: 60000
+        });
+    }
+
+    // Store for rules
+    var ruleStore = new Ext.data.ArrayStore({
+        fields: ['id', 'module_code', 'rule_name', 'condition_type', 'min_value',
+                 'max_value', 'approver_level', 'allow_wa', 'allow_desktop', 'is_active'],
+        idIndex: 0
     });
 
-    function initApprovalMatrix() {
-        setupModalValidation();
-    }
+    // Store for pending approvals
+    var queueStore = new Ext.data.ArrayStore({
+        fields: ['id', 'module_code', 'ref_table', 'ref_id', 'current_level',
+                 'required_max_level', 'status', 'requested_by', 'created_at'],
+        idIndex: 0
+    });
 
-    function setupModalValidation() {
-        var form = document.getElementById('approval-form');
-        if (!form) return;
-
-        form.addEventListener('submit', function(e) {
-            var requiredFields = form.querySelectorAll('[required]');
-            var isValid = true;
-
-            for (var i = 0; i < requiredFields.length; i++) {
-                var field = requiredFields[i];
-                if (!field.value.trim()) {
-                    isValid = false;
-                    field.classList.add('error');
-                } else {
-                    field.classList.remove('error');
-                }
+    // Tab panel
+    var tabPanel = new Ext.tab.Panel({
+        activeTab: 0,
+        border: false,
+        items: [
+            {
+                title: 'Aturan Approval',
+                items: [
+                    new Ext.grid.GridPanel({
+                        store: ruleStore,
+                        border: false,
+                        viewConfig: { forceFit: true },
+                        columns: [
+                            {header: 'Modul', dataIndex: 'module_code', width: 80},
+                            {header: 'Rule', dataIndex: 'rule_name', flex: 1},
+                            {header: 'Kondisi', dataIndex: 'condition_type', width: 100},
+                            {header: 'Level', dataIndex: 'approver_level', width: 60},
+                            {header: 'WA', dataIndex: 'allow_wa', width: 50,
+                             renderer: function(v) { return v ? 'Y' : 'N'; }},
+                            {header: 'Desktop', dataIndex: 'allow_desktop', width: 80,
+                             renderer: function(v) { return v ? 'Y' : 'N'; }},
+                            {header: 'Aktif', dataIndex: 'is_active', width: 60,
+                             renderer: function(v) { return v ? '<span style="color:green">Y</span>' : '<span style="color:red">N</span>'; }}
+                        ],
+                        tbar: [
+                            {text: 'Tambah Aturan', handler: function() { openRuleModal(); }},
+                            '-',
+                            {text: 'Refresh', handler: function() { loadRules(); }}
+                        ],
+                        autoHeight: true
+                    })
+                ]
+            },
+            {
+                title: 'Queue Approval',
+                items: [
+                    new Ext.grid.GridPanel({
+                        store: queueStore,
+                        border: false,
+                        viewConfig: { forceFit: true },
+                        columns: [
+                            {header: 'Modul', dataIndex: 'module_code', width: 80},
+                            {header: 'Reference', dataIndex: 'ref_table', width: 120,
+                             renderer: function(v, p, r) { return r.data.ref_table + ' #' + r.data.ref_id; }},
+                            {header: 'Level', dataIndex: 'current_level', width: 70},
+                            {header: 'Status', dataIndex: 'status', width: 80},
+                            {header: 'Dibuat', dataIndex: 'created_at', width: 120}
+                        ],
+                        tbar: [
+                            {text: 'Refresh', handler: function() { loadQueue(); }}
+                        ],
+                        autoHeight: true
+                    })
+                ]
             }
+        ]
+    });
 
-            if (!isValid) {
-                e.preventDefault();
-                alert('Mohon lengkapi semua field yang wajib diisi.');
-                return false;
+    // Load rules
+    function loadRules() {
+        ajax({task: 'read_rules'}, function(res) {
+            if (res.success) {
+                ruleStore.loadData(res.data.map(function(row) {
+                    return [row.id, row.module_code, row.rule_name, row.condition_type,
+                            row.min_value, row.max_value, row.approver_level,
+                            row.allow_wa_approval, row.allow_desktop_approval, row.is_active];
+                }));
+            } else {
+                Ext.Msg.alert('Error', res.message || 'Gagal memuat aturan.');
             }
-
-            return true;
         });
     }
 
-    // Open modal for adding/editing rule
-    window.openApprovalModal = function(ruleId) {
-        modalState.ruleId = ruleId || 0;
-        modalState.isOpen = true;
+    // Load queue
+    function loadQueue() {
+        ajax({task: 'read_pending'}, function(res) {
+            if (res.success) {
+                queueStore.loadData(res.data.map(function(row) {
+                    return [row.id, row.module_code, row.ref_table, row.ref_id,
+                            row.current_level, row.required_max_level, row.status,
+                            row.requested_by, row.created_at];
+                }));
+            }
+        });
+    }
 
-        if (ruleId) {
-            // Load rule data via AJAX
-            fetch('php-crud/approval_matrixCRD.php?task=read_one_rule&id=' + ruleId, {
-                method: 'GET',
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
-            })
-            .then(function(response) { return response.json(); })
-            .then(function(data) {
-                if (data.success) {
-                    fillRuleForm(data.data);
-                }
-            })
-            .catch(function(error) {
-                console.error('Error loading rule:', error);
+    // Modal for rule
+    var ruleModal;
+    function openRuleModal(rule) {
+        if (!ruleModal) {
+            var form = new Ext.form.FormPanel({
+                labelWidth: 120,
+                bodyStyle: 'padding: 10px',
+                items: [
+                    {xtype: 'hidden', name: 'id', id: 'rule-id'},
+                    {
+                        xtype: 'textfield',
+                        fieldLabel: 'Module Code *',
+                        name: 'module_code',
+                        allowBlank: false
+                    },
+                    {
+                        xtype: 'textfield',
+                        fieldLabel: 'Rule Name *',
+                        name: 'rule_name',
+                        allowBlank: false
+                    },
+                    {
+                        xtype: 'combobox',
+                        fieldLabel: 'Condition Type',
+                        name: 'condition_type',
+                        store: [['AMOUNT', 'AMOUNT'], ['OVER_DELIVERY_PCT', 'OVER_DELIVERY_PCT'], ['ALL', 'ALL']],
+                        displayField: 'text', valueField: 'value',
+                        value: 'AMOUNT'
+                    },
+                    {
+                        xtype: 'numberfield',
+                        fieldLabel: 'Min Value',
+                        name: 'min_value',
+                        value: 0
+                    },
+                    {
+                        xtype: 'numberfield',
+                        fieldLabel: 'Max Value',
+                        name: 'max_value'
+                    },
+                    {
+                        xtype: 'numberfield',
+                        fieldLabel: 'Approver Level',
+                        name: 'approver_level',
+                        value: 1,
+                        minValue: 1
+                    },
+                    {
+                        xtype: 'checkbox',
+                        fieldLabel: 'Allow WA',
+                        name: 'allow_wa_approval',
+                        checked: true
+                    },
+                    {
+                        xtype: 'checkbox',
+                        fieldLabel: 'Allow Desktop',
+                        name: 'allow_desktop_approval',
+                        checked: true
+                    },
+                    {
+                        xtype: 'checkbox',
+                        fieldLabel: 'Active',
+                        name: 'is_active',
+                        checked: true
+                    }
+                ]
             });
-        } else {
-            resetForm();
-        }
 
-        showApprovalModal();
-    };
-
-    // Fill edit form with rule data
-    function fillRuleForm(rule) {
-        setFieldValue('id', rule.id);
-        setSelectValue('module_code', rule.module_code);
-        setFieldValue('rule_name', rule.rule_name);
-        setSelectValue('condition_type', rule.condition_type);
-        setFieldValue('min_value', rule.min_value);
-        setFieldValue('max_value', rule.max_value || '');
-        setFieldValue('approver_level', rule.approver_level);
-        setCheckboxChecked('allow_wa_approval', rule.allow_wa_approval);
-        setCheckboxChecked('allow_desktop_approval', rule.allow_desktop_approval);
-        setCheckboxChecked('is_active', rule.is_active);
-
-        document.getElementById('approval-modal-title').textContent = 'Edit Aturan Approval';
-    }
-
-    // Reset form to default state
-    function resetForm() {
-        var form = document.getElementById('approval-form');
-        if (form) {
-            form.reset();
-        }
-        setFieldValue('id', 0);
-        document.getElementById('approval-modal-title').textContent = 'Tambah Aturan Approval';
-    }
-
-    // Set field value
-    function setFieldValue(name, value) {
-        var field = document.querySelector('[name="' + name + '"]');
-        if (field) {
-            field.value = value || '';
-        }
-    }
-
-    // Set select value
-    function setSelectValue(name, value) {
-        var select = document.querySelector('select[name="' + name + '"]');
-        if (select) {
-            select.value = value || '';
-        }
-    }
-
-    // Set checkbox checked
-    function setCheckboxChecked(name, checked) {
-        var checkbox = document.querySelector('input[name="' + name + '"]');
-        if (checkbox) {
-            checkbox.checked = !!checked;
-        }
-    }
-
-    // Show modal
-    function showApprovalModal() {
-        var modal = document.getElementById('approval-modal');
-        if (modal) {
-            modal.style.display = 'block';
-        }
-    }
-
-    // Close modal
-    window.closeApprovalModal = function() {
-        var modal = document.getElementById('approval-modal');
-        if (modal) {
-            modal.style.display = 'none';
-        }
-        modalState.isOpen = false;
-        modalState.ruleId = 0;
-        modalState.rule = null;
-    };
-
-    // Delete rule
-    window.deleteRule = function(ruleId) {
-        if (!confirm('Yakin ingin menghapus aturan ini? Tindakan ini tidak dapat dibatalkan.')) {
-            return;
-        }
-
-        fetch('php-crud/approval_matrixCRD.php', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: 'task=delete_rule&id=' + ruleId
-        })
-        .then(function(response) { return response.json(); })
-        .then(function(data) {
-            if (data.success) {
-                location.reload();
-            } else {
-                alert('Error: ' + data.message);
+            if (rule) {
+                form.loadRecord(new Ext.data.Record(rule, rule.keys));
             }
-        })
-        .catch(function(error) {
-            console.error('Error:', error);
-            alert('Terjadi kesalahan: ' + error.message);
-        });
-    };
 
-    // Approve item from queue
-    window.approveItem = function(queueId) {
-        var note = prompt('Berikan catatan (opsional):', 'Disetujui');
+            ruleModal = new Ext.window.Window({
+                title: rule ? 'Edit Aturan' : 'Tambah Aturan',
+                width: 450,
+                layout: 'fit',
+                modal: true,
+                items: [form],
+                buttons: [
+                    {
+                        text: 'Simpan',
+                        handler: function() {
+                            if (form.getForm().isValid()) {
+                                var data = form.getForm().getValues();
+                                data.task = 'save_rule';
+                                ajax(data, function(res) {
+                                    if (res.success) {
+                                        Ext.Msg.alert('Berhasil', res.message);
+                                        loadRules();
+                                        ruleModal.close();
+                                    } else {
+                                        Ext.Msg.alert('Error', res.message);
+                                    }
+                                });
+                            }
+                        }
+                    },
+                    {text: 'Batal', handler: function() { ruleModal.close(); }}
+                ]
+            });
+        }
 
-        fetch('php-crud/approval_matrixCRD.php', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: 'task=approve&queue_id=' + queueId + '&note=' + encodeURIComponent(note || 'Disetujui')
-        })
-        .then(function(response) { return response.json(); })
-        .then(function(data) {
-            if (data.success) {
-                location.reload();
-            } else {
-                alert('Error: ' + data.message);
-            }
-        })
-        .catch(function(error) {
-            console.error('Error:', error);
-            alert('Terjadi kesalahan: ' + error.message);
-        });
-    };
+        ruleModal.show();
+    }
 
-    // Reject item from queue
-    window.rejectItem = function(queueId) {
-        var note = prompt('Berikan alasan penolakan:', '');
-        if (note === null) return;
-
-        fetch('php-crud/approval_matrixCRD.php', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: 'task=reject&queue_id=' + queueId + '&note=' + encodeURIComponent(note)
-        })
-        .then(function(response) { return response.json(); })
-        .then(function(data) {
-            if (data.success) {
-                location.reload();
-            } else {
-                alert('Error: ' + data.message);
-            }
-        })
-        .catch(function(error) {
-            console.error('Error:', error);
-            alert('Terjadi kesalahan: ' + error.message);
-        });
-    };
-
-    // Export utilities
-    window.approvalMatrix = {
-        openModal: openApprovalModal,
-        deleteRule: deleteRule,
-        approveItem: approveItem,
-        rejectItem: rejectItem,
-        getState: function() { return modalState; },
-        resetState: function() { modalState = { isOpen: false, ruleId: 0, rule: null }; }
-    };
-
-})();
+    // Initial load
+    loadRules();
+    loadQueue();
+});

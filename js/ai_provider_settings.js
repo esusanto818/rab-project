@@ -1,278 +1,234 @@
 /**
  * js/ai_provider_settings.js
  * UI JavaScript untuk AI Provider Settings
+ * ExtJS 3.4.1 compatible
  */
 
-(function() {
-    'use strict';
+/* [CSS-UNIFIED] Style sudah dipindah ke css/app-theme.css */
 
-    // Modal state
-    var modalState = {
-        isOpen: false,
-        providerId: 0,
-        provider: null
-    };
+Ext.onReady(function() {
+    Ext.QuickTips.init();
+    document.getElementById("mainHeaderText").innerHTML = "AI <em>Provider Settings</em>";
 
-    // Initialize when DOM ready
-    document.addEventListener('DOMContentLoaded', function() {
-        initAiProviderSettings();
+    var CRD = '../php-crud/ai_provider_settingsCRD.php';
+    var ACCESS_WRITE = 3;
+
+    function getFormAccess() {
+        return (typeof formAccess !== 'undefined') ? formAccess : (window.formAccess || 0);
+    }
+    var canWrite = getFormAccess() >= ACCESS_WRITE;
+
+    function enc(v) { return Ext.util.Format.htmlEncode(v == null ? '' : v); }
+
+    function ajax(params, onOk) {
+        Ext.Ajax.request({
+            url: CRD,
+            method: 'POST',
+            params: params,
+            success: function(response) {
+                var res;
+                try { res = Ext.util.JSON.decode(response.responseText); }
+                catch(e) { Ext.Msg.alert('Error', 'Respons server tidak valid.'); return; }
+                onOk(res);
+            },
+            failure: function() { Ext.Msg.alert('Error', 'Gagal menghubungi server.'); },
+            timeout: 60000
+        });
+    }
+
+    // Store for providers
+    var providerStore = new Ext.data.ArrayStore({
+        fields: ['id', 'provider_code', 'provider_name', 'base_url', 'default_model',
+                 'vision_model', 'temperature', 'max_tokens', 'timeout_sec', 'is_active'],
+        idIndex: 0
     });
 
-    function initAiProviderSettings() {
-        // Add event listeners
-        setupModalEvents();
-        setupFormValidation();
+    // Grid Panel
+    var grid = new Ext.grid.GridPanel({
+        store: providerStore,
+        border: false,
+        viewConfig: { forceFit: true },
+        columns: [
+            { header: 'Provider', dataIndex: 'provider_name', flex: 1 },
+            { header: 'Code', dataIndex: 'provider_code', width: 80 },
+            { header: 'Model', dataIndex: 'default_model', width: 120 },
+            { header: 'Vision', dataIndex: 'vision_model', width: 120 },
+            { header: 'Temp', dataIndex: 'temperature', width: 60 },
+            { header: 'Active', dataIndex: 'is_active', width: 70,
+              renderer: function(v) { return v ? '<span class="x-tree-leaf-icon" style="color:green">Y</span>' : '<span class="x-tree-leaf-icon" style="color:red">N</span>'; }
+            }
+        ],
+        tbar: [
+            {
+                text: 'Tambah',
+                iconCls: 'add',
+                handler: function() { openModal(); }
+            },
+            '-',
+            {
+                text: 'Refresh',
+                iconCls: 'refresh',
+                handler: function() { loadProviders(); }
+            }
+        ],
+        autoHeight: true
+    });
+
+    // Load providers from server
+    function loadProviders() {
+        ajax({task: 'read'}, function(res) {
+            if (res.success) {
+                providerStore.loadData(res.data.map(function(row) {
+                    return [row.id, row.provider_code, row.provider_name, row.base_url,
+                            row.default_model, row.vision_model, row.temperature,
+                            row.max_tokens, row.timeout_sec, row.is_active];
+                }));
+            } else {
+                Ext.Msg.alert('Error', res.message || 'Gagal memuat provider.');
+            }
+        });
     }
 
-    function setupModalEvents() {
-        var modal = document.getElementById('provider-modal');
-        if (modal) {
-            // Close on outside click
-            modal.addEventListener('click', function(e) {
-                if (e.target === modal) {
-                    closeProviderModal();
-                }
+    // Modal form
+    var modalWin;
+    function openModal(provider) {
+        if (!modalWin) {
+            var form = new Ext.form.FormPanel({
+                labelWidth: 120,
+                bodyStyle: 'padding: 10px',
+                items: [
+                    {xtype: 'hidden', name: 'id', id: 'provider-id'},
+                    {
+                        xtype: 'combobox',
+                        fieldLabel: 'Provider Code *',
+                        name: 'provider_code',
+                        store: [['gemini', 'Google Gemini'], ['openai', 'OpenAI'],
+                                ['groq', 'Groq'], ['ollama', 'Ollama']],
+                        displayField: 'text', valueField: 'value',
+                        allowBlank: false
+                    },
+                    {
+                        xtype: 'textfield',
+                        fieldLabel: 'Provider Name *',
+                        name: 'provider_name',
+                        allowBlank: false
+                    },
+                    {
+                        xtype: 'textfield',
+                        fieldLabel: 'Base URL *',
+                        name: 'base_url',
+                        allowBlank: false
+                    },
+                    {
+                        xtype: 'textfield',
+                        fieldLabel: 'API Key *',
+                        name: 'api_key',
+                        inputType: 'password',
+                        allowBlank: false
+                    },
+                    {
+                        xtype: 'textfield',
+                        fieldLabel: 'Default Model *',
+                        name: 'default_model',
+                        value: 'gemini-3.5-flash-lite'
+                    },
+                    {
+                        xtype: 'textfield',
+                        fieldLabel: 'Vision Model',
+                        name: 'vision_model'
+                    },
+                    {
+                        xtype: 'numberfield',
+                        fieldLabel: 'Temperature',
+                        name: 'temperature',
+                        value: 0.3,
+                        minValue: 0, maxValue: 1
+                    },
+                    {
+                        xtype: 'numberfield',
+                        fieldLabel: 'Max Tokens',
+                        name: 'max_tokens',
+                        value: 4096
+                    },
+                    {
+                        xtype: 'numberfield',
+                        fieldLabel: 'Timeout (sec)',
+                        name: 'timeout_sec',
+                        value: 45
+                    },
+                    {
+                        xtype: 'checkbox',
+                        fieldLabel: 'Active',
+                        name: 'is_active',
+                        checked: true
+                    }
+                ]
             });
 
-            // Close on ESC key
-            document.addEventListener('keydown', function(e) {
-                if (e.key === 'Escape' && modalState.isOpen) {
-                    closeProviderModal();
-                }
+            if (provider) {
+                form.loadRecord(new Ext.data.Record(provider, provider.keys));
+            }
+
+            modalWin = new Ext.window.Window({
+                title: provider ? 'Edit Provider' : 'Tambah Provider',
+                width: 500,
+                layout: 'fit',
+                modal: true,
+                items: [form],
+                buttons: [
+                    {
+                        text: 'Simpan',
+                        handler: function() {
+                            if (form.getForm().isValid()) {
+                                var data = form.getForm().getValues();
+                                data.task = 'save';
+                                ajax(data, function(res) {
+                                    if (res.success) {
+                                        Ext.Msg.alert('Berhasil', res.message);
+                                        loadProviders();
+                                        modalWin.close();
+                                    } else {
+                                        Ext.Msg.alert('Error', res.message);
+                                    }
+                                });
+                            }
+                        }
+                    },
+                    {text: 'Batal', handler: function() { modalWin.close(); }}
+                ]
             });
         }
+
+        modalWin.show();
     }
 
-    function setupFormValidation() {
-        var form = document.getElementById('ai-provider-form');
-        if (!form) return;
-
-        form.addEventListener('submit', function(e) {
-            var requiredFields = form.querySelectorAll('[required]');
-            var isValid = true;
-
-            for (var i = 0; i < requiredFields.length; i++) {
-                var field = requiredFields[i];
-                if (!field.value.trim()) {
-                    isValid = false;
-                    field.classList.add('error');
-                } else {
-                    field.classList.remove('error');
-                }
-            }
-
-            if (!isValid) {
-                e.preventDefault();
-                alert('Mohon lengkapi semua field yang wajib diisi.');
-                return false;
-            }
-
-            return true;
-        });
-    }
-
-    // Open modal for adding new provider
-    window.openProviderModal = function(providerId) {
-        modalState.providerId = providerId || 0;
-        modalState.isOpen = true;
-
-        if (providerId) {
-            // Load provider data via AJAX
-            fetch('php-crud/ai_provider_settingsCRD.php?task=get_one&id=' + providerId, {
-                method: 'GET',
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
-            })
-            .then(handleResponse)
-            .then(function(data) {
-                if (data.success) {
-                    var p = data.data;
-                    fillEditForm(p);
-                }
-            })
-            .catch(handleError);
-        } else {
-            resetForm();
-        }
-
-        showModal();
-    };
-
-    // Fill edit form with provider data
-    function fillEditForm(provider) {
-        setFieldValue('provider-id', provider.id);
-        setSelectValue('provider_code', provider.provider_code);
-        setFieldValue('provider_name', provider.provider_name);
-        setFieldValue('base_url', provider.base_url);
-        setFieldValue('default_model', provider.default_model);
-        setFieldValue('vision_model', provider.vision_model || '');
-        setFieldValue('temperature', provider.temperature || 0.3);
-        setFieldValue('max_tokens', provider.max_tokens || 4096);
-        setFieldValue('timeout_sec', provider.timeout_sec || 45);
-        setCheckboxChecked('is_active', provider.is_active);
-
-        document.getElementById('modal-title').textContent = 'Edit Provider';
-    }
-
-    // Reset form to default state
-    function resetForm() {
-        var form = document.getElementById('ai-provider-form');
-        if (form) {
-            form.reset();
-        }
-        setFieldValue('provider-id', 0);
-        document.getElementById('modal-title').textContent = 'Tambah Provider';
-    }
-
-    // Set field value
-    function setFieldValue(name, value) {
-        var field = document.querySelector('[name="' + name + '"]');
-        if (field) {
-            field.value = value || '';
-        }
-    }
-
-    // Set select value
-    function setSelectValue(name, value) {
-        var select = document.querySelector('select[name="' + name + '"]');
-        if (select) {
-            select.value = value || '';
-        }
-    }
-
-    // Set checkbox checked
-    function setCheckboxChecked(name, checked) {
-        var checkbox = document.querySelector('input[name="' + name + '"]');
-        if (checkbox) {
-            checkbox.checked = !!checked;
-        }
-    }
-
-    // Show modal
-    function showModal() {
-        var modal = document.getElementById('provider-modal');
-        if (modal) {
-            modal.style.display = 'block';
-        }
-    }
-
-    // Close modal
-    window.closeProviderModal = function() {
-        var modal = document.getElementById('provider-modal');
-        if (modal) {
-            modal.style.display = 'none';
-        }
-        modalState.isOpen = false;
-        modalState.providerId = 0;
-        modalState.provider = null;
-    };
-
-    // Test connection to AI provider
-    window.testConnection = function(providerId) {
-        if (!confirm('Yakin ingin menguji koneksi ke provider ini?')) {
-            return;
-        }
-
-        // Show loading state
-        var btn = event.target.closest('button');
-        if (btn) {
-            btn.innerHTML = '<span class="material-icons">hourglass_top</span> Menguji...';
-            btn.disabled = true;
-        }
-
-        fetch('php-crud/ai_provider_settingsCRD.php', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: 'task=test_connection&provider_id=' + providerId
-        })
-        .then(handleResponse)
-        .then(function(data) {
-            if (data.success) {
-                alert('Koneksi OK: ' + data.message);
+    // Test connection
+    function testConnection(providerId) {
+        ajax({task: 'test_connection', provider_id: providerId}, function(res) {
+            if (res.success) {
+                Ext.Msg.alert('Koneksi OK', res.message);
             } else {
-                alert('Error: ' + (data.error || data.message));
-            }
-        })
-        .catch(handleError)
-        .finally(function() {
-            if (btn) {
-                btn.innerHTML = '<span class="material-icons">test_base</span>';
-                btn.disabled = false;
+                Ext.Msg.alert('Error', res.error);
             }
         });
-    };
-
-    // Handle fetch response
-    function handleResponse(response) {
-        return response.json().then(function(data) {
-            return data;
-        });
     }
-
-    // Handle fetch error
-    function handleError(error) {
-        console.error('Error:', error);
-        alert('Terjadi kesalahan: ' + error.message);
-    }
-
-    // Toggle provider active status
-    window.toggleProviderActive = function(providerId, isActive) {
-        fetch('php-crud/ai_provider_settingsCRD.php', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: 'task=toggle_active&provider_id=' + providerId + '&is_active=' + (isActive ? '1' : '0')
-        })
-        .then(handleResponse)
-        .then(function(data) {
-            if (data.success) {
-                location.reload();
-            } else {
-                alert('Error: ' + data.message);
-            }
-        })
-        .catch(handleError);
-    };
 
     // Delete provider
-    window.deleteProvider = function(providerId) {
-        if (!confirm('Yakin ingin menghapus provider ini? Tindakan ini tidak dapat dibatalkan.')) {
-            return;
-        }
-
-        fetch('php-crud/ai_provider_settingsCRD.php', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: 'task=delete&id=' + providerId
-        })
-        .then(handleResponse)
-        .then(function(data) {
-            if (data.success) {
-                location.reload();
-            } else {
-                alert('Error: ' + data.message);
+    function deleteProvider(providerId) {
+        Ext.Msg.confirm('Konfirmasi', 'Yakin ingin menghapus provider ini?', function(btn) {
+            if (btn === 'yes') {
+                ajax({task: 'delete', id: providerId}, function(res) {
+                    if (res.success) {
+                        loadProviders();
+                        Ext.Msg.alert('Berhasil', res.message);
+                    } else {
+                        Ext.Msg.alert('Error', res.message);
+                    }
+                });
             }
-        })
-        .catch(handleError);
-    };
+        });
+    }
 
-    // Export utilities for global access
-    window.aiProviderSettings = {
-        openModal: openProviderModal,
-        testConnection: testConnection,
-        toggleActive: toggleProviderActive,
-        deleteProvider: deleteProvider,
-        getState: function() { return modalState; },
-        resetState: function() { modalState = { isOpen: false, providerId: 0, provider: null }; }
-    };
-
-})();
+    // Initial load
+    loadProviders();
+});
