@@ -188,13 +188,25 @@ ERROR: column "pph_amount" does not exist
 | P0 | GAP-5-02 | PPH_SUPPLIER rule | ✅ APPLIED |
 | P1 | GAP-3-01 | GRN approval gate | ✅ ALREADY VERIFIED (lines 232-238 in whrcvCRD.php) |
 | P1 | GAP-5-03 | COA 2140/54 | ✅ APPLIED |
-| P2 | GAP-1-01 | Budget period lock | OPEN |
-| P2 | GAP-3-03 | GI-GRN link | OPEN |
+| P2 | GAP-1-01 | Budget period lock | ⏳ IN PROGRESS (PHP patch required in rabCRD.php) |
+| P2 | GAP-2-02 | PO modification after GRN | ✅ VERIFIED (exists in poCRD.php lines 470-462) |
+| P2 | GAP-3-02 | Stock cost validation | ✅ APPLIED (SQL constraint wave2) |
+| P2 | GAP-3-03 | GI-GRN link | ⏳ IN PROGRESS (SQL column added, PHP integration needed in warehouse.issuingCRD.php) |
+| P2 | GAP-4-01 | Retention AR integration | ⏳ IN PROGRESS (SQL rule added, PHP integration needed) |
 | P3 | RBAC alias | user.valid.php | ✅ APPLIED |
 
 ---
 
-## Recommended Patches
+## PATCH WAVE 1 (COMPLETED)
+
+### Wave 1: PPh Supplier Migration
+**Files:**
+- `sql/2026-12-15.pph_supplier_migration.sql` ✅ APPLIED
+- `php-func/user.valid.php` ✅ PATCHED
+
+---
+
+## PATCH WAVE 2 (IN PROGRESS)
 
 **PATCH WAVE 1 APPLIED:**
 

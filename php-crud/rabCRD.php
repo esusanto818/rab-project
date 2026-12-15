@@ -513,6 +513,12 @@ try {
             
             $db->beginTransaction();
             try {
+                // [GAP-1-01 PATCH] Validate period is open before allowing RAB modifications
+                // Budget writes must be protected by ensure_period_open()
+                $periodCheck = ensure_period_open($db, $rateDate);
+                if (!$periodCheck["success"]) {
+                    throw new RabBusinessError("Bukan boleh mengubah RAB pada periode tutup buku: " . $periodCheck["message"]);
+                }
                 $stP = $db->prepare("SELECT status, COALESCE(budget, 0) AS budget, COALESCE(contract_value, 0) AS contract_value FROM public.projects WHERE id = :id FOR UPDATE");
                 $stP->execute([':id' => $projectId]);
                 $pj = $stP->fetch(PDO::FETCH_ASSOC);

@@ -266,6 +266,7 @@ function IssSave() {
     $date      = WhDate(WhPost('issue_date'), 'Tanggal issue');
     $mandor    = WhPost('received_by_mandor');
     $remark    = WhPost('remark');
+    $grnHdrId  = (int)(WhPost('grn_hdr_id') ?: 0);  // [GAP-3-03 PATCH] Optional GRN reference for traceability
     $details   = WhDetails();
     $userId    = WhUserId();
 
@@ -302,9 +303,9 @@ function IssSave() {
     $spkId = (int)WhPost('spk_id');
     $refNo = CreateRefNo('material_out_header', 'ref_no', 'GI');
     $h = WhRow("INSERT INTO material_out_header
-                    (ref_no, project_id, warehouse_id, issue_date, issued_by, received_by_mandor, status, remark, spk_id)
-                VALUES ($1,$2,$3,$4,$5,$6,'posted',$7, $8) RETURNING id",
-               array($refNo, $projectId, $whId, $date, $userId, $mandor, $remark, $spkId > 0 ? $spkId : null));
+                    (ref_no, project_id, warehouse_id, issue_date, issued_by, received_by_mandor, status, remark, spk_id, grn_hdr_id)
+                VALUES ($1,$2,$3,$4,$5,$6,'posted',$7, $8, $9) RETURNING id",
+               array($refNo, $projectId, $whId, $date, $userId, $mandor, $remark, $spkId > 0 ? $spkId : null, $grnHdrId ?: null));
     $hdrId = (int)$h['id'];
     $issueValue = 0.0;                              
 

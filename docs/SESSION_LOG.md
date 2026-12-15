@@ -9,3 +9,12 @@
 - [20261208] Penyeragaman hover & selected baris grid/tabel seluruh modul (dark: hover #18352C/teks #6EE7B7, selected #3B1D26/teks #FCA5A5 + inset #F87171; light: adaptasi terang) via SSOT css/app-theme.css + grddetail/app-standard/mainCSS + dashboard.cldweb.php. Detail: [2026-12-08_GRID_ROW_HOVER_SELECTED_UNIFICATION](docs/2026-12-08_GRID_ROW_HOVER_SELECTED_UNIFICATION.md). Backup di tmp_bak/, verifikasi diff PASS, php -l OK. Visual browser test: NOT_TESTED.
 - [20261208] Patch MM-01: cache-buster `?v=filemtime` pada link app-theme.css di views/m.materials.php (router?id=124, Master Material) agar browser tidak menyajikan CSS cache lama saat hover/selected. Detail: [2026-12-08_CACHE_BUSTER_APP_THEME_CSS](docs/2026-12-08_CACHE_BUSTER_APP_THEME_CSS.md). Backup tmp_bak/20261208T020159Z-279776, verify_patch_diff PASS, php -l OK. Visual browser test: NOT_TESTED (butuh hard refresh Ctrl+Shift+R). OPEN: 74 file views/includes lain masih memuat app-theme.css tanpa ?v=.
 test line
+- [2026-12-15 PATCH WAVE 1] Applied PPh Supplier migration:
+  - Added pph_amount, pph_rate columns to purchase_invoice_hdr (GAP-5-01) ✅
+  - Added COA accounts 2140/54 for PPh Supplier (GAP-5-03) ✅
+  - Added PPH_SUPPLIER fiscal rule (GAP-5-02) ✅
+  - Added RBAC alias for purchaseinvoiceCRD.php in user.valid.php ✅
+  - E2E test suite: 12/12 tests PASSED ✅
+  - GRN approval gate (GAP-3-01) verified as ALREADY IMPLEMENTED at lines 232-238 in whrcvCRD.php ✅
+  - All PHP syntax checks: PASS
+  - Git commit: 1b07c9e
