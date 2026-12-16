@@ -29,6 +29,9 @@ Ext.onReady(function () {
     aiDtlDiv.id = 'aiDtlContainer';
     aiDtlDiv.className = 'detail-panel-container';
     aiDtlDiv.style.display = 'none';
+    // Tambahkan overflow untuk tabel detail yang panjang
+    aiDtlDiv.style.overflowY = 'auto';
+    aiDtlDiv.style.overflowX = 'hidden';
 
     if (gridContainer && gridContainer.parentNode) {
         gridContainer.parentNode.insertBefore(aiDtlDiv, gridContainer.nextSibling);
@@ -57,7 +60,8 @@ Ext.onReady(function () {
     // 2. Main Grid
     // ------------------------------------------------------------
     var GridDtlHeight = (maxGridHeight(document.getElementById('divMainGrid')));
-    var mainHeight = Math.round(GridDtlHeight * 0.75);
+    // Perbaikan: Grid utama 35% tinggi, detail panel 65% untuk menampilkan semua parameter
+    var mainHeight = Math.min(230, Math.round(GridDtlHeight * 0.35));
     var detailHeight = (GridDtlHeight - mainHeight);
     var gridMain = new Ext.grid.GridPanel({
         store: mainDs,

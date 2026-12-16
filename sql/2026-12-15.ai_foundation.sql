@@ -156,7 +156,7 @@ VALUES
     ('GRN', 'GRN Above 50J', 'AMOUNT', 50000000, NULL, 2, TRUE, TRUE, TRUE),
     ('PO', 'PO Up to 100J', 'AMOUNT', 0, 100000000, 1, TRUE, TRUE, TRUE),
     ('PO', 'PO Above 100J', 'AMOUNT', 100000000, NULL, 2, TRUE, TRUE, TRUE)
-ON CONFLICT DO NOTHING;
+ON CONFLICT (module_code, rule_name) DO NOTHING;
 
 -- ============================================================================
 -- END OF MIGRATION
