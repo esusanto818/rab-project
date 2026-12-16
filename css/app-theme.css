@@ -7999,3 +7999,181 @@ html body table tbody tr.active:not(.x-grid3-row) td:first-child,
 html body table tbody tr.row-selected:not(.x-grid3-row) td:first-child {
   box-shadow: inset 3px 0 0 var(--grid-selected-border, #F87171) !important;
 }
+
+/* ==========================================================================
+   SMART GRN MULTIMODAL - AI Vision Extraction UI
+   ========================================================================== */
+#detailPanelContainer {
+  margin-top: 20px;
+  padding: 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  border-left: 4px solid var(--accent, #0284c7);
+}
+
+#detailPanelContainer h3.detail-title {
+  color: var(--text-main, #f8fafc);
+  margin-top: 0;
+  margin-bottom: 15px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 10px;
+}
+
+#detailPanelContainer .detail-summary .detail-row {
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+#detailPanelContainer .detail-summary strong {
+  color: var(--text-sub, #94a3b8);
+}
+
+#detailPanelContainer .detail-section h4 {
+  color: var(--accent, #0284c7);
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+#detailPanelContainer .detail-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+#detailPanelContainer .detail-table th,
+#detailPanelContainer .detail-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 13px;
+}
+
+#detailPanelContainer .detail-table th {
+  background: rgba(2, 132, 199, 0.2);
+  color: var(--text-main, #f8fafc);
+  text-align: left;
+}
+
+#detailPanelContainer .detail-table td {
+  color: var(--text-main, #f8fafc);
+}
+
+/* Match Status Colors */
+.status-match { color: #22c55e; font-weight: 500; }
+.status-warning { color: #f59e0b; font-weight: 500; }
+.status-error { color: #ef4444; font-weight: 500; }
+.status-pending { color: #94a3b8; font-weight: 500; }
+
+/* Approval Badge Styles */
+.badge-success { 
+  background: #22c55e; 
+  color: #fff; 
+  padding: 4px 10px; 
+  border-radius: 12px; 
+  font-size: 12px; 
+  font-weight: 500;
+}
+.badge-warning { 
+  background: #f59e0b; 
+  color: #fff; 
+  padding: 4px 10px; 
+  border-radius: 12px; 
+  font-size: 12px; 
+  font-weight: 500;
+}
+.badge-error { 
+  background: #ef4444; 
+  color: #fff; 
+  padding: 4px 10px; 
+  border-radius: 12px; 
+  font-size: 12px; 
+  font-weight: 500;
+}
+
+/* Modal styles for upload */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.7);
+  z-index: 1000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-content {
+  background: #0c1426;
+  max-width: 500px;
+  margin: 5% auto;
+  padding: 20px;
+  border-radius: 8px;
+  position: relative;
+  color: #f8fafc;
+}
+
+.modal-content h3 {
+  color: var(--text-main, #f8fafc);
+  margin-top: 0;
+  margin-bottom: 15px;
+}
+
+.close-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  cursor: pointer;
+  font-size: 24px;
+  color: #94a3b8;
+}
+
+.close-btn:hover {
+  color: var(--text-main, #f8fafc);
+}
+
+/* Two-column detail layout */
+.detail-grid-wrapper {
+  display: flex;
+  gap: 20px;
+  margin-top: 15px;
+}
+
+.detail-grid-wrapper .left-panel,
+.detail-grid-wrapper .right-panel {
+  flex: 1;
+  min-width: 300px;
+}
+
+.detail-grid-wrapper .left-panel {
+  background: rgba(0, 0, 0, 0.3);
+  padding: 15px;
+  border-radius: 8px;
+}
+
+.detail-grid-wrapper .right-panel {
+  background: rgba(0, 0, 0, 0.3);
+  padding: 15px;
+  border-radius: 8px;
+}
+
+/* Smart GRN Grid specific overrides */
+html body .x-grid3-cell-inner .grn-item-name,
+html body .x-grid3-cell-inner .grn-supplier-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Button styles for Smart GRN */
+.btn-upload { background: #0284c7 !important; }
+.btn-upload:hover { background: #0273b3 !important; }
+.btn-refresh { background: #64748b !important; }
+.btn-refresh:hover { background: #475569 !important; }
+
+/* Empty message styling */
+.empty-msg {
+  text-align: center;
+  padding: 30px;
+  color: #94a3b8;
+  font-style: italic;
+}
