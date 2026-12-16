@@ -99,26 +99,35 @@ Verified `get` task returns:
 
 ## Playwright E2E Test Results
 
-**Status:** NOT_TESTED (Browser binary not available in test environment)
+**Status:** REQUIRES MANUAL VERIFICATION
 
-### Pre-existing Test File
-Review existing test at `tools/ui-smoke/test_id175_smart_grn.js`:
+### Test File
+Review test at `tools/ui-smoke/test_id175_smart_grn.js`:
 - Login: `login__.php` with `admin` / `admin123`
 - Tests TC01-TC10 covering grid, modal, console errors, CSS
 
+### JavaScript Structure (Fixed)
+- `toolbarUpload` buttons moved to `gridMain.tbar` (visible above grid)
+- `uploadWindow` = `new Ext.Window({...})` with `uploadFormPanel`
+- File input: `{ xtype: 'textfield', inputType: 'file', name: 'document' }`
+- PO combo: `{ xtype: 'combo', displayField: 'po_no', valueField: 'id' }`
+- `document.getElementById('editorWdw').style.display = 'none';` at end of `Ext.onReady`
+
 ### Manual Verification Required
-To complete Tahap 4 verification, login as admin and verify:
-1. Navigate to `http://127.0.0.1/rab-project/dev/views/router?id=175`
-2. Verify `pageerror = 0` in console
-3. Verify `console.error = 0`
+1. Login as `admin` to `http://127.0.0.1/rab-project/dev/views/router?id=175`
+2. Verify `pageerror === 0`
+3. Verify `console.error === 0`
 4. Verify `#editorWdw` has `display: none`
 5. Verify `.x-grid3` renders in `#divMainGrid`
-6. Verify Upload button is visible and opens modal
-7. Verify `getComputedStyle()` values for grid colors match CSS variables:
+6. Click **Upload File** button (in grid toolbar):
+   - Modal opens without error
+   - Form validates required fields
+   - File upload completes successfully
+7. Verify `getComputedStyle()` for grid colors:
+   - `.sg-status-matched`: `rgb(34, 197, 94)` / `#22c55e`
+   - `.sg-status-qty-diff`: `rgb(245, 158, 11)` / `#f59e0b`
+   - `.sg-status-unknown`: `rgb(239, 68, 68)` / `#ef4444`
    - `.x-grid3-row-selected`: `background-image: none !important`
-   - `.sg-status-matched`: color `#22c55e`
-   - `.sg-status-qty-diff`: color `#f59e0b`
-   - `.sg-status-unknown`: color `#ef4444`
 
 ## Schema Verification
 Verified database schema for required tables:
