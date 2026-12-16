@@ -307,17 +307,39 @@ Ext.onReady(function () {
             failure: function(form, action) {
                 Ext.Msg.hide();
                 var msg = 'Gagal mengunggah file';
-                try {
-                    var response = Ext.util.JSON.decode(action.response.responseText);
-                    if (response && response.message) {
-                        msg = response.message;
-                    }
-                } catch (e) {
-                    if (action.response && action.response.status) {
-                        msg = 'HTTP Error: ' + action.response.status;
+                
+                // Show detailed debug info for iframe upload responses in ExtJS 3.4.1
+                if (action && action.failureType) {
+                    msg = 'Failure: ' + action.failureType;
+                }
+                if (action.response) {
+                    try {
+                        var responseText = action.response.responseText || '';
+                        var statusCode = action.response.status || 0;
+                        
+                        // Try to parse as JSON first
+                        try {
+                            var jsonResp = Ext.util.JSON.decode(responseText);
+                            if (jsonResp && jsonResp.message) {
+                                msg = jsonResp.message;
+                            } else if (jsonResp && jsonResp.success === false) {
+                                msg = jsonResp.message || 'Upload gagal';
+                            }
+                        } catch (jsonErr) {
+                            // Not JSON - check for text response
+                            if (responseText.length > 0) {
+                                msg = responseText.substring(0, 200);
+                            } else if (statusCode) {
+                                msg = 'HTTP Status: ' + statusCode;
+                            }
+                        }
+                    } catch (e) {
+                        if (action.failureType) {
+                            msg = action.failureType;
+                        }
                     }
                 }
-                Ext.Msg.alert('Gagal', msg || 'Gagal mengunggah file');
+                Ext.Msg.alert('Gagal', msg);
             }
         });
     }
