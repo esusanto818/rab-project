@@ -102,14 +102,23 @@ UPDATE m_form_name
 SET group_id = (SELECT id FROM m_form_group WHERE name = 'WAREHOUSE' AND seq = '4030')
 WHERE title = 'Smart GRN Multimodal' AND group_id IS NULL;
 
+-- Register menu: Smart GRN Multimodal under WAREHOUSE group (seq 4030)
+-- Note: php_url should be just the filename, NOT 'views/' prefix (router.php adds views/ automatically)
+UPDATE m_form_name
+SET group_id = (SELECT id FROM m_form_group WHERE name = 'WAREHOUSE' AND seq = '4030')
+WHERE title = 'Smart GRN Multimodal' AND group_id IS NULL;
+
 INSERT INTO m_form_name
     (group_id, seq, title, php_url, js_url, remark, department_id, main_table, tna, active)
 SELECT
-    g.id, '4041', 'Smart GRN Multimodal', 'views/smart_grn.php', 'js/smart_grn.js',
+    g.id, '4041', 'Smart GRN Multimodal', 'smart_grn.php', 'js/smart_grn.js',
     'AI-powered GRN extraction and matching with auto-approval', NULL, 'grn_ai_extractions', false, true
 FROM m_form_group g
 WHERE g.name = 'WAREHOUSE' AND g.seq = '4030'
 AND NOT EXISTS (SELECT 1 FROM m_form_name WHERE title = 'Smart GRN Multimodal');
+
+-- If the existing menu has wrong php_url, fix it now
+UPDATE m_form_name SET php_url = 'smart_grn.php' WHERE title = 'Smart GRN Multimodal' AND php_url != 'smart_grn.php';
 
 -- If the existing menu has NULL group_id, fix it now
 UPDATE m_form_name SET group_id = 41 WHERE title = 'Smart GRN Multimodal' AND group_id IS NULL;
