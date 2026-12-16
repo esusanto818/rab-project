@@ -378,10 +378,6 @@ function evaluate_approval($totalAmount, string $matchStatus, $db = null): array
     return ['status' => 'PENDING_APPROVAL', 'queue_id' => null, 'rule_id' => null];
 }
 
-// ============================================================================
-// END OF SMART GRN PARSER
-// ============================================================================
-?>
 /**
  * Get open PO items for matching
  * @return array List of open PO items with details
@@ -424,3 +420,8 @@ if (!function_exists('get_open_po_items_for_matching')) {
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 }
+
+// ============================================================================
+// END OF SMART GRN PARSER
+// ============================================================================
+?>

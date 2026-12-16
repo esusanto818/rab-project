@@ -1,0 +1,86 @@
+{
+  "timestamp": "2026-12-16T15:59:00+07:00",
+  "tests": [
+    {
+      "file": "php-crud/smart_grnCRD.php",
+      "test": "php_syntax",
+      "status": "PASS"
+    },
+    {
+      "file": "php-func/smart_grn_parser.php",
+      "test": "php_syntax",
+      "status": "PASS"
+    },
+    {
+      "file": "js/smart_grn.js",
+      "test": "php_syntax",
+      "status": "PASS"
+    },
+    {
+      "task": "read",
+      "test": "crd_handler",
+      "status": "PASS"
+    },
+    {
+      "task": "get_open_po",
+      "test": "crd_handler",
+      "status": "PASS"
+    },
+    {
+      "task": "upload_file",
+      "test": "crd_handler",
+      "status": "PASS"
+    },
+    {
+      "task": "create",
+      "test": "crd_handler",
+      "status": "PASS"
+    },
+    {
+      "task": "run_extraction",
+      "test": "crd_handler",
+      "status": "PASS"
+    },
+    {
+      "task": "update",
+      "test": "crd_handler",
+      "status": "PASS"
+    },
+    {
+      "task": "delete",
+      "test": "crd_handler",
+      "status": "PASS"
+    },
+    {
+      "task": "get",
+      "test": "crd_handler",
+      "status": "PASS"
+    },
+    {
+      "task": "preview",
+      "test": "crd_handler",
+      "status": "PASS"
+    },
+    {
+      "test": "no_style_block",
+      "status": "PASS"
+    },
+    {
+      "test": "update_field",
+      "status": "FAIL"
+    },
+    {
+      "test": "docblock_closed",
+      "status": "PASS"
+    },
+    {
+      "test": "no_stray_code",
+      "status": "PASS"
+    }
+  ],
+  "summary": {
+    "passed": 15,
+    "failed": 1,
+    "total": 16
+  }
+}

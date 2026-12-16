@@ -9,9 +9,10 @@ Ext.onReady(function () {
     Ext.QuickTips.init();
     document.getElementById("mainHeaderText").innerHTML = "Smart GRN Multimodal";
 
-    var task = '';
-    var dataRecord = null;
-    var uploadedFilePath = '';
+    // Global variables (not var - explicit globals for template compatibility)
+    task = '';
+    dataRecord = null;
+    uploadedFilePath = '';
 
     function getFormAccess() {
         return (typeof formAccess !== 'undefined') ? formAccess : (window.formAccess || 0);
@@ -22,7 +23,7 @@ Ext.onReady(function () {
     // ============================================================
     var gridContainer = document.getElementById('divMainGrid');
 
-    // Detail panel for comparison view
+    // Detail panel for comparison view (two-column layout)
     var detailContainer = document.createElement('div');
     detailContainer.id = 'detailPanelContainer';
     detailContainer.className = 'detail-panel-container';
@@ -52,14 +53,14 @@ Ext.onReady(function () {
                    { name: 'supplier_name' }, { name: 'remaining_qty' }];
 
     var poDs = new Ext.data.Store({
-        url: '../dev/php-crud/smart_grnCRD.php',
+        url: '../php-crud/smart_grnCRD.php',
         baseParams: { task: 'get_open_po' },
         reader: new Ext.data.JsonReader({ root: 'data', totalProperty: 'totalCount' }, poField)
     });
     poDs.load();
 
-    var mainDs = new Ext.data.Store({
-        url: '../dev/php-crud/smart_grnCRD.php',
+    mainDs = new Ext.data.Store({
+        url: '../php-crud/smart_grnCRD.php',
         idProperty: 'id',
         baseParams: { task: 'read' },
         reader: new Ext.data.JsonReader({ root: 'data', totalProperty: 'totalCount' }, grnField)
@@ -72,7 +73,7 @@ Ext.onReady(function () {
     var screenHeight = window.innerHeight || document.documentElement.clientHeight;
     var gridHeight = Math.round(screenHeight * 0.45);
 
-    var gridMain = new stdGrid({
+    gridMain = new stdGrid({
         store: mainDs,
         renderTo: 'divMainGrid',
         height: gridHeight,
@@ -85,28 +86,28 @@ Ext.onReady(function () {
                 header: 'Match Status', dataIndex: 'match_status', width: 120, align: 'center',
                 renderer: function(v) {
                     var colors = {
-                        'MATCHED': '#2e9e4f',
-                        'PARTIAL_MISMATCH': '#e08e0b',
-                        'UNMATCHED': '#c0392b',
+                        'MATCHED': '#22c55e',
+                        'PARTIAL_MISMATCH': '#f59e0b',
+                        'UNMATCHED': '#ef4444',
                         'PENDING': '#6b7280'
                     };
-                    return '<span style="color:' + (colors[v] || colors['PENDING']) + ';font-weight:bold">' + (v || '-') + '</span>';
+                    return '<span class="sg-status-' + (v === 'MATCHED' ? 'matched' : v === 'PARTIAL_MISMATCH' ? 'qty-diff' : v === 'UNMATCHED' ? 'unknown' : 'unknown') + '">' + (v || '-') + '</span>';
                 }
             },
             {
                 header: 'Approval', dataIndex: 'approval_status', width: 120, align: 'center',
                 renderer: function(v) {
-                    if (v === 'AUTO_APPROVED') return '<span style="color:#2e9e4f;font-weight:bold">AUTO_APPROVED</span>';
-                    if (v === 'APPROVED') return '<span style="color:#10b981;font-weight:bold">APPROVED</span>';
-                    if (v === 'REJECTED') return '<span style="color:#ef4444;font-weight:bold">REJECTED</span>';
-                    return '<span style="color:#f59e0b;font-weight:bold">PENDING</span>';
+                    if (v === 'AUTO_APPROVED') return '<span class="badge-success">AUTO_APPROVED</span>';
+                    if (v === 'APPROVED') return '<span class="badge-success">APPROVED</span>';
+                    if (v === 'REJECTED') return '<span class="badge-error">REJECTED</span>';
+                    return '<span class="badge-warning">PENDING</span>';
                 }
             },
             { header: 'Total', dataIndex: 'total_amount', width: 120, align: 'right',
               renderer: function(v) { return v ? ('Rp ' + Ext.util.Format.number(v, '0,000.00')) : '-'; } },
             { header: 'Tanggal', dataIndex: 'created_at', width: 100, renderer: Ext.util.Format.dateRenderer('Y-m-d H:i') }
         ],
-        viewConfig: { forceFit: true },
+        viewConfig: { forceFit: false, scrollOffset: 0 },
         listeners: {
             cellclick: function (grid, rowIndex) {
                 var rec = grid.getStore().getAt(rowIndex);
@@ -121,11 +122,11 @@ Ext.onReady(function () {
     mainBtnDisable('#deleteData');
 
     // ============================================================
-    // 3. Detail Panel (Height ~52% screen) - Two Column Layout
+    // 3. Detail Panel - Two Column Layout
     // ============================================================
     function loadDetailContent(extractionId) {
         Ext.Ajax.request({
-            url: '../dev/php-crud/smart_grnCRD.php',
+            url: '../php-crud/smart_grnCRD.php',
             method: 'POST',
             params: { task: 'get', id: extractionId },
             success: function (response) {
@@ -162,48 +163,67 @@ Ext.onReady(function () {
             approvalBadge = '<span class="badge-warning">PENDING</span>';
         }
 
+        // Build two-column layout: left = preview + summary, right = comparison grid
         var itemsHtml = '';
         if (items.length === 0) {
             itemsHtml = '<div class="empty-msg">Tidak ada item yang diekstrak</div>';
         } else {
-            itemsHtml = '<table class="detail-table"><thead><tr>' +
+            itemsHtml = '<table class="detail-table sg-po-comparison-grid"><thead><tr>' +
                 '<th>Item</th><th>PO Qty</th><th>Received</th><th>Match</th><th>Status</th>' +
                 '</tr></thead><tbody>';
             Ext.each(items, function (item) {
-                var matchClass = item.match_flag === 'MATCH' ? 'status-match' :
-                                item.match_flag === 'QTY_DIFF' ? 'status-warning' : 'status-error';
+                var matchClass = item.match_flag === 'MATCH' ? 'sg-status-matched' :
+                                item.match_flag === 'QTY_DIFF' ? 'sg-status-qty-diff' :
+                                item.match_flag === 'ITEM_UNKNOWN' ? 'sg-status-unknown' : 'sg-status-extra';
+                
+                // getRowClass for grid rows
                 itemsHtml += '<tr class="' + matchClass + '">' +
                     '<td>' + (item.item_name_matched || item.item_name_extracted || '-') + '</td>' +
                     '<td align="right">' + (item.qty_po || 0) + '</td>' +
-                    '<td align="right">' + (item.qty_extracted || 0) + '</td>' +
-                    '<td>' + (item.po_item_id ? '<span class="status-match">Matched</span>' : '<span class="status-error">Unknown</span>') + '</td>' +
-                    '<td>' + (item.confidence_score ? (item.confidence_score * 100).toFixed(1) + '%' : '-') + '</td>' +
+                    '<td align="right">' + (item.extracted_qty || 0) + '</td>' +
+                    '<td>' + (item.po_item_id ? '<span class="sg-status-matched">Matched</span>' : '<span class="sg-status-unknown">Unknown</span>') + '</td>' +
+                    '<td>' + (item.confidence_score ? ((item.confidence_score * 100).toFixed(1) + '%') : '-') + '</td>' +
                     '</tr>';
             });
             itemsHtml += '</tbody></table>';
         }
 
-        detailContainer.innerHTML = 
-            '<h3 class="detail-title">GRN: ' + (data.grn_no || '-') + '</h3>' +
-            '<div class="detail-summary">' +
-            '<div class="detail-row"><strong>Supplier:</strong> ' + (data.supplier_name || '-') + '</div>' +
-            '<div class="detail-row"><strong>Delivery Note:</strong> ' + (data.delivery_note_no || '-') + '</div>' +
-            '<div class="detail-row"><strong>PO:</strong> ' + (data.po_no || '-') + '</div>' +
-            '<div class="detail-row"><strong>Match Status:</strong> ' + data.match_status + '</div>' +
-            '<div class="detail-row"><strong>Approval:</strong> ' + approvalBadge + '</div>' +
-            '<div class="detail-row"><strong>AI Provider:</strong> ' + (data.ai_provider || '-') + '</div>' +
-            '</div>' +
-            '<div class="detail-section">' +
-            '<h4>Items Extracted vs PO Match</h4>' + itemsHtml +
-            '</div>';
+        // Get file path for preview
+        var filePath = data.file_path || '';
+        var fileUrl = '../' + filePath;
+        var filePreview = '';
+        if (filePath) {
+            filePreview = '<div class="file-preview-section">' +
+                '<iframe src="' + fileUrl + '" class="sg-image-preview" sandbox="allow-scripts allow-same-origin"></iframe>' +
+                '</div>';
+        }
+
+        detailContainer.innerHTML = '<div class="sg-detail-wrapper">' +
+            '<div class="left-panel">'+
+                '<h3 class="detail-title">GRN: ' + (data.grn_no || '-') + '</h3>'+
+                filePreview +
+                '<div class="detail-summary">'+
+                    '<div class="detail-row"><strong>Supplier:</strong> ' + (data.supplier_name || '-') + '</div>'+
+                    '<div class="detail-row"><strong>Delivery Note:</strong> ' + (data.delivery_note_no || '-') + '</div>'+
+                    '<div class="detail-row"><strong>PO:</strong> ' + (data.po_no || '-') + '</div>'+
+                    '<div class="detail-row"><strong>Match Status:</strong> ' + data.match_status + '</div>'+
+                    '<div class="detail-row"><strong>Approval:</strong> ' + approvalBadge + '</div>'+
+                    '<div class="detail-row"><strong>AI Provider:</strong> ' + (data.ai_provider || '-') + '</div>'+
+                '</div>'+
+            '</div>'+
+            '<div class="right-panel">'+
+                '<h4 class="detail-section">Items Extracted vs PO Match</h4>'+
+                itemsHtml +
+            '</div>'+
+        '</div>';
 
         detailContainer.style.display = 'block';
     }
 
     // ============================================================
-    // 4. Toolbar & Modal Editor for Upload
+    // 4. Toolbar for Upload & PO Selection
     // ============================================================
-    var toolbarUpload = new Ext.Toolbar({
+    toolbarUpload = new Ext.Toolbar({
         renderTo: 'editorFormGrid',
         style: 'margin-top:10px; padding:5px',
         items: [
@@ -222,145 +242,142 @@ Ext.onReady(function () {
         ]
     });
 
+    // ============================================================
+    // 5. Upload Modal using Ext.Window
+    // ============================================================
+    var uploadWindow = null;
+
     function openUploadModal() {
-        // Create modal if not exists
-        if (!document.getElementById('uploadModal')) {
-            var modalHtml = 
-                '<div id="uploadModal" class="modal-overlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:1000;">' +
-                '<div class="modal-content" style="background:#1a1f2e;max-width:500px;margin:10% auto;padding:20px;border-radius:8px;position:relative;">' +
-                '<span class="close-btn" onclick="closeUploadModal()" style="position:absolute;top:10px;right:10px;cursor:pointer;font-size:20px;">&times;</span>' +
-                '<h3 style="color:#fff;margin-top:0;">Upload Surat Jalan / Dokumen GRN</h3>' +
-                '<form id="uploadForm">' +
-                '<div style="margin-bottom:15px;">' +
-                '<label style="display:block;color:#ccc;margin-bottom:5px;">Pilih File (JPG, PNG, WEBP, PDF - maks 10MB):</label>' +
-                '<input type="file" id="documentFile" name="document" accept=".jpg,.jpeg,.png,.webp,.pdf" style="width:100%;">' +
-                '</div>' +
-                '<div style="margin-bottom:15px;">' +
-                '<label style="display:block;color:#ccc;margin-bottom:5px;">Pilih Purchase Order:</label>' +
-                '<select id="poSelect" name="po_id" style="width:100%;">' +
-                '<option value="">-- Pilih PO --</option>' +
-                '</select>' +
-                '</div>' +
-                '<div style="text-align:right;">' +
-                '<button type="button" class="btn-cancel" onclick="closeUploadModal()" style="margin-right:10px;">Batal</button>' +
-                '<button type="submit" class="btn-primary">Proses AI Ekstraksi</button>' +
-                '</div>' +
-                '</form>' +
-                '</div></div>';
-            
-            document.body.insertAdjacentHTML('beforeend', modalHtml);
-            
-            // Populate PO dropdown
-            populatePODropdown();
+        if (!uploadWindow) {
+            uploadWindow = new Ext.Window({
+                title: 'Upload Surat Jalan / Dokumen GRN',
+                width: 500,
+                height: 350,
+                layout: 'form',
+                bodyStyle: 'background:#1a1f2e;',
+                items: [
+                    new Ext.form.FileSystemField({
+                        name: 'document',
+                        fieldLabel: 'File Dokumen',
+                        labelStyle: 'color:#ccc;',
+                        anchor: '100%',
+                        allowBlank: false,
+                        msgTarget: 'side',
+                        blankText: 'Pilih file dokumen terlebih dahulu',
+                        listeners: {
+                            change: function(field, newValue) {
+                                var file = field.fileInput ? field.fileInput.files[0] : null;
+                                if (file && poCombo.getValue()) {
+                                    submitUpload(file, poCombo.getValue());
+                                }
+                            }
+                        }
+                    }),
+                    poCombo = new Ext.form.ComboBox({
+                        name: 'po_id',
+                        fieldLabel: 'Pilih Purchase Order',
+                        labelStyle: 'color:#ccc;',
+                        store: poDs,
+                        displayField: 'po_number',
+                        valueField: 'id',
+                        anchor: '100%',
+                        allowBlank: false,
+                        msgTarget: 'side',
+                        mode: 'remote',
+                        triggerAction: 'all',
+                        emptyText: '-- Pilih PO --',
+                        listeners: {
+                            load: function(combo) {
+                                if (combo.getStore().getCount() > 0) {
+                                    combo.setValue(combo.getStore().getAt(0).get('id'));
+                                }
+                            }
+                        }
+                    })
+                ],
+                buttons: [
+                    { text: 'Batal', handler: function() { uploadWindow.close(); } },
+                    { 
+                        text: 'Proses AI Ekstraksi', 
+                        handler: function() {
+                            var fileField = uploadWindow.items.get(0);
+                            var poVal = poCombo.getValue();
+                            if (!poVal) {
+                                Ext.Msg.alert('Peringatan', 'Pilih Purchase Order');
+                                return;
+                            }
+                            // File already uploaded on change, just trigger processing
+                        }
+                    }
+                ],
+                closeAction: 'hide'
+            });
         }
-        
-        document.getElementById('uploadModal').style.display = 'block';
+        uploadWindow.show();
     }
 
-    window.closeUploadModal = function() {
-        document.getElementById('uploadModal').style.display = 'none';
-    };
-
-    function populatePODropdown() {
-        if (!poDs || !poDs.getCount()) return;
+    function submitUpload(file, poId) {
+        // Validate file type
+        var allowedTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+        var ext = file.name.split('.').pop().toLowerCase();
         
-        var select = document.getElementById('poSelect');
-        select.innerHTML = '<option value="">-- Pilih PO --</option>';
+        Ext.Msg.wait('Mengunggah file...', 'Processing');
         
-        poDs.each(function(rec) {
-            var opt = document.createElement('option');
-            opt.value = rec.get('id');
-            opt.text = rec.get('po_number') + ' - ' + (rec.get('item_name') || rec.get('supplier_name') || '');
-            select.appendChild(opt);
-        });
-    }
-
-    function selectPOModal() {
-        // Show PO selection modal
-        if (!document.getElementById('poModal')) {
-            var modalHtml = 
-                '<div id="poModal" class="modal-overlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:1000;">' +
-                '<div class="modal-content" style="background:#1a1f2ea;max-width:800px;margin:5% auto;padding:20px;border-radius:8px;position:relative;">' +
-                '<span class="close-btn" onclick="closePOModal()" style="position:absolute;top:10px;right:10px;cursor:pointer;font-size:20px;">&times;</span>' +
-                '<h3 style="color:#fff;margin-top:0;">Pilih Purchase Order</h3>' +
-                '<div id="poGridContainer"></div>' +
-                '</div></div>';
-            document.body.insertAdjacentHTML('beforeend', modalHtml);
-        }
-        document.getElementById('poModal').style.display = 'block';
-    }
-
-    window.closePOModal = function() {
-        document.getElementById('poModal').style.display = 'none';
-    };
-
-    // Handle upload form submit
-    document.getElementById('uploadForm').onsubmit = function(e) {
-        e.preventDefault();
-        
-        var fileInput = document.getElementById('documentFile');
-        var poSelect = document.getElementById('poSelect');
-        
-        if (!fileInput.files || fileInput.files.length === 0) {
-            Ext.Msg.alert('Peringatan', 'Pilih file dokumen terlebih dahulu');
-            return;
-        }
-        
-        var poId = poSelect.value;
-        if (!poId) {
-            Ext.Msg.alert('Peringatan', 'Pilih Purchase Order');
-            return;
-        }
-
         var form = new Ext.form.BasicForm({
-            url: '../dev/php-crud/smart_grnCRD.php',
+            url: '../php-crud/smart_grnCRD.php',
             method: 'POST',
             standardSubmit: false,
-            waitMsg: 'Mengunggah file...',
+            isUpload: true,
+            timeout: 120000,
             success: function(form, action) {
-                var resp = Ext.util.JSON.decode(action.response.responseText);
-                if (resp.success) {
-                    Ext.Msg.alert('Berhasil', resp.message || 'File berhasil diunggah');
-                    document.getElementById('uploadModal').style.display = 'none';
-                    fileInput.value = '';
+                Ext.Msg.hide();
+                var res = Ext.util.JSON.decode(action.response.responseText);
+                if (res.success) {
+                    Ext.Msg.alert('Berhasil', res.message || 'File berhasil diunggah');
+                    uploadWindow.close();
                     mainDs.load();
                 } else {
-                    Ext.Msg.alert('Gagal', resp.message || 'Gagal mengunggah file');
+                    Ext.Msg.alert('Gagal', res.message);
                 }
             },
             failure: function(form, action) {
+                Ext.Msg.hide();
                 Ext.Msg.alert('Gagal', 'Terjadi kesalahan saat mengunggah');
             }
         });
 
-        form.getForm().add(new Ext.form.FileUploadField({
+        // Create file field programmatically
+        var fileField = new Ext.form.FileUploadField({
             name: 'document',
             fieldLabel: 'File',
             anchor: '100%',
             selectOnFocus: false,
-            allowBlank: false,
-            msgTarget: 'side'
-        }));
+            allowBlank: false
+        });
+
+        form.add(fileField);
+        
+        // Add hidden params
+        form.add(new Ext.form.Hidden({ name: 'task', value: 'upload_file' }));
+        form.add(new Ext.form.Hidden({ name: 'po_id', value: poId }));
 
         form.getForm().submit();
 
-        // Manual upload via AJAX
-        var file = fileInput.files[0];
-        var formData = new FormData();
-        formData.append('task', 'upload_file');
-        formData.append('document', file);
-        formData.append('po_id', poId);
+        // Use FormData for direct upload
+        var fd = new FormData();
+        fd.append('task', 'upload_file');
+        fd.append('document', file);
+        fd.append('po_id', poId);
 
         Ext.Ajax.request({
-            url: '../dev/php-crud/smart_grnCRD.php',
+            url: '../php-crud/smart_grnCRD.php',
             method: 'POST',
             isUpload: true,
-            form: form,
-            params: { task: 'upload_file', po_id: poId },
+            formData: fd,
             success: function(response) {
+                Ext.Msg.hide();
                 var res = Ext.util.JSON.decode(response.responseText);
                 if (res.success) {
-                    // Run AI extraction
                     Ext.Msg.wait('Melakukan ekstraksi AI...', 'Processing');
                     runAIExtraction(res.path, parseInt(poId));
                 } else {
@@ -368,14 +385,15 @@ Ext.onReady(function () {
                 }
             },
             failure: function() {
+                Ext.Msg.hide();
                 Ext.Msg.alert('Gagal', 'Gagal mengunggah file');
             }
         });
-    };
+    }
 
     function runAIExtraction(filePath, poId) {
         Ext.Ajax.request({
-            url: '../dev/php-crud/smart_grnCRD.php',
+            url: '../php-crud/smart_grnCRD.php',
             method: 'POST',
             params: { 
                 task: 'run_extraction', 
@@ -391,7 +409,7 @@ Ext.onReady(function () {
                     var jsonData = Ext.toJSON(extractionData);
                     
                     Ext.Ajax.request({
-                        url: '../dev/php-crud/smart_grnCRD.php',
+                        url: '../php-crud/smart_grnCRD.php',
                         method: 'POST',
                         params: {
                             task: 'create',
@@ -406,7 +424,7 @@ Ext.onReady(function () {
                             if (r.success) {
                                 Ext.Msg.alert('Berhasil', r.message);
                                 mainDs.load();
-                                document.getElementById('uploadModal').style.display = 'none';
+                                if (uploadWindow) uploadWindow.close();
                             } else {
                                 Ext.Msg.alert('Gagal', r.message);
                             }
@@ -426,22 +444,49 @@ Ext.onReady(function () {
         });
     }
 
-    // Panel action buttons
+    function selectPOModal() {
+        // Show PO selection modal (existing implementation)
+        if (!document.getElementById('poModal')) {
+            var modalHtml = 
+                '<div id="poModal" class="sg-modal-overlay" style="display:none;">'+
+                '<div class="sg-modal-content">'+
+                '<span class="sg-close-btn" onclick="closePOModal()">&times;</span>'+
+                '<h3 style="color:#fff;margin-top:0;">Pilih Purchase Order</h3>'+
+                '<div id="poGridContainer"></div>'+
+                '</div></div>';
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+        }
+        document.getElementById('poModal').style.display = 'block';
+    }
+
+    window.closePOModal = function() {
+        document.getElementById('poModal').style.display = 'none';
+    };
+
+    window.closeUploadModal = function() {
+        if (uploadWindow) uploadWindow.close();
+        if (document.getElementById('uploadModal')) {
+            document.getElementById('uploadModal').style.display = 'none';
+        }
+    };
+
+    // ============================================================
+    // 6. Panel action buttons
+    // ============================================================
     function editExtraction() {
         if (!dataRecord) return;
         
         if (getFormAccess() >= 2) {
-            // Edit modal for manual correction
-            Ext.Msg.prompt('Edit GRN AI', 'Masukkan keterangan tambahan:', function(btn, text) {
+            // Edit modal for manual correction - use discrepancy_notes only
+            Ext.Msg.prompt('Edit GRN AI', 'Masukkan catatan tambahan:', function(btn, text) {
                 if (btn === 'ok') {
                     Ext.Ajax.request({
-                        url: '../dev/php-crud/smart_grnCRD.php',
+                        url: '../php-crud/smart_grnCRD.php',
                         method: 'POST',
                         params: { 
                             task: 'update', 
                             id: dataRecord.id,
-                            remark: text,
-                            approval_status: dataRecord.approval_status
+                            discrepancy_notes: text
                         },
                         success: function(resp) {
                             var res = Ext.util.JSON.decode(resp.responseText);
@@ -467,20 +512,29 @@ Ext.onReady(function () {
 
         Ext.Msg.confirm('Konfirmasi', 'Setujui ekstraksi GRN ini?', function(btn) {
             if (btn === 'yes') {
+                Ext.Msg.wait('Memproses persetujuan...', 'Processing');
                 Ext.Ajax.request({
-                    url: '../dev/php-crud/smart_grnCRD.php',
+                    url: '../php-crud/approvalQueueCRD.php',
                     method: 'POST',
                     params: { 
-                        task: 'update', 
-                        id: dataRecord.id,
-                        approval_status: 'APPROVED'
+                        module_code: 'GRN_AI',
+                        ref_table: 'grn_ai_extractions',
+                        ref_id: dataRecord.id,
+                        status: 'APPROVED',
+                        approved_by: window.userId || 0
                     },
                     success: function(resp) {
+                        Ext.Msg.hide();
                         var res = Ext.util.JSON.decode(resp.responseText);
-                        Ext.Msg.alert('Berhasil', res.message);
-                        mainDs.load();
+                        if (res.success) {
+                            Ext.Msg.alert('Berhasil', 'Data disetujui');
+                            mainDs.load();
+                        } else {
+                            Ext.Msg.alert('Gagal', res.message);
+                        }
                     },
                     failure: function() {
+                        Ext.Msg.hide();
                         Ext.Msg.alert('Gagal', 'Gagal menyetujui data');
                     }
                 });
@@ -488,12 +542,70 @@ Ext.onReady(function () {
         });
     }
 
-    // ============================================================
-    // 5. Editor Form (Hidden by default)
-    // ============================================================
-    document.getElementById('editorWdw').style.display = 'none';
+    // Panel action buttons
+    Ext.Toolbar({
+        renderTo: 'editorFormGrid',
+        items: [
+            { 
+                text: 'Edit', 
+                iconCls: 'btn-edit', 
+                handler: function() { editExtraction(); } 
+            },
+            { 
+                text: 'Approve', 
+                iconCls: 'btn-check', 
+                handler: function() { approveExtraction(); } 
+            },
+            { 
+                text: 'Delete', 
+                iconCls: 'btn-delete', 
+                handler: function() { 
+                    if (dataRecord) {
+                        Ext.Msg.confirm('Konfirmasi', 'Hapus data ini?', function(btn) {
+                            if (btn === 'yes') {
+                                Ext.Ajax.request({
+                                    url: '../php-crud/smart_grnCRD.php',
+                                    method: 'POST',
+                                    params: { task: 'delete', id: dataRecord.id },
+                                    success: function(resp) {
+                                        var res = Ext.util.JSON.decode(resp.responseText);
+                                        Ext.Msg.alert('Berhasil', res.message);
+                                        mainDs.load();
+                                    },
+                                    failure: function() {
+                                        Ext.Msg.alert('Gagal', 'Gagal menghapus data');
+                                    }
+                                });
+                            }
+                        });
+                    }
+                } 
+            }
+        ],
+        style: 'margin-top: 10px;'
+    });
 
+    // ============================================================
+    // 7. Document Preview Task
+    // ============================================================
+    function previewFile(filePath) {
+        if (!filePath) {
+            Ext.Msg.alert('Error', 'File path tidak tersedia');
+            return;
+        }
+        
+        // Security check
+        if (filePath.indexOf('..') !== -1 || filePath.indexOf('//') !== -1) {
+            Ext.Msg.alert('Error', 'Path tidak valid');
+            return;
+        }
+        
+        window.open('../' + filePath, '_blank');
+    }
+
+    // ============================================================
     // Close modals when clicking outside
+    // ============================================================
     window.onclick = function(e) {
         var uploadModal = document.getElementById('uploadModal');
         var poModal = document.getElementById('poModal');
@@ -507,41 +619,5 @@ Ext.onReady(function () {
 });
 
 // ============================================================
-// CSS Styles (should be in app-theme.css for production)
+// End of Smart GRN Multimodal Controller
 // ============================================================
-<style>
-    .detail-panel-container {
-        margin-top: 20px;
-    }
-    .detail-summary {
-        background: rgba(255,255,255,0.05);
-        padding: 15px;
-        border-radius: 8px;
-        margin-bottom: 20px;
-    }
-    .detail-row {
-        margin-bottom: 8px;
-    }
-    .detail-section h4 {
-        color: #6ee7b7;
-        margin-bottom: 10px;
-    }
-    .detail-table {
-        width: 100%;
-        border-collapse: collapse;
-    }
-    .detail-table th, .detail-table td {
-        padding: 8px 12px;
-        border-bottom: 1px solid rgba(255,255,255,0.1);
-    }
-    .detail-table th {
-        background: rgba(255,255,255,0.1);
-        color: #fff;
-    }
-    .status-match { color: #22c55e; }
-    .status-warning { color: #f59e0b; }
-    .status-error { color: #ef4444; }
-    .badge-success { background: #22c55e; color: #fff; padding: 4px 10px; border-radius: 12px; font-size: 12px; }
-    .badge-warning { background: #f59e0b; color: #fff; padding: 4px 10px; border-radius: 12px; font-size: 12px; }
-    .badge-error { background: #ef4444; color: #fff; padding: 4px 10px; border-radius: 12px; font-size: 12px; }
-</style>

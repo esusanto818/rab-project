@@ -6,6 +6,7 @@
  * Supports: file upload, AI extraction, PO matching, auto-approval
  * Database: proyekGMN_test
  * ============================================================
+ */
 
 require_once __DIR__ . '/../php-func/user.valid.php';
 require_once __DIR__ . '/../php-func/function.all.php';
@@ -74,7 +75,8 @@ try {
         // LIST: Get open PO items for matching
         case 'get_open_po':
             $sql = "
-                SELECT poi.id, po.po_number, m.material_code, m.name AS item_name,
+                SELECT poi.id, po.po_number AS po_no,
+                       m.material_code, m.name AS item_name,
                        poi.qty, poi.unit_price, poi.uom,
                        sup.name AS supplier_name, po.supplier_id,
                        (SELECT COALESCE(SUM(gd.qty_received), 0)
@@ -123,7 +125,7 @@ try {
         case 'create':
             $jsonInput = $_REQUEST['extraction_data'] ?? '';
             $poId = (int)($_REQUEST['po_id'] ?? 0);
-            $grnNo = $_REQUEST['grn_no'] ?? null;
+            $filePath = $_REQUEST['file_path'] ?? null;
 
             if (empty($jsonInput)) {
                 echo json_encode(['success' => false, 'message' => 'Data ekstraksi tidak ditemukan']);
@@ -137,13 +139,14 @@ try {
             }
 
             // Get supplier info from PO if not in extraction
+            $supplierName = $extractedData['supplier_name'] ?? null;
             if ($poId > 0) {
                 $supRes = $db->query("SELECT supplier_id, supplier_name FROM purchase_orders WHERE id = $poId");
                 grnPgOrFail($supRes);
                 $poRow = pg_fetch_assoc($supRes);
                 if ($poRow) {
-                    if (empty($extractedData['supplier_name'])) {
-                        $extractedData['supplier_name'] = $poRow['supplier_name'];
+                    if (empty($supplierName)) {
+                        $supplierName = $poRow['supplier_name'];
                     }
                 }
             }
@@ -157,7 +160,15 @@ try {
             $matchStatus = calculate_match_status($discrepancies);
             $totalAmount = calculate_total_amount($matchedItems);
             $discrepancyNotes = generate_discrepancy_notes($discrepancies);
-            $approvalStatus = ($matchStatus === 'MATCHED') ? 'AUTO_APPROVED' : 'PENDING_APPROVAL';
+
+            // Get next GRN number using sequence
+            $grnNoRes = $db->query("SELECT nextval('grn_ai_extractions_id_seq') AS id");
+            $nextId = $grnNoRes ? pg_fetch_result($grnNoRes, 0, 'id') : (time());
+            $grnNo = 'GRN-AI-' . date('ym') . '-' . str_pad((int)$nextId, 5, '0', STR_PAD_LEFT);
+
+            // Evaluate approval based on rules
+            $approvalInfo = evaluate_approval($totalAmount, $matchStatus, $db);
+            $approvalStatus = $approvalInfo['status'];
 
             // Start transaction
             $db->beginTransaction();
@@ -182,15 +193,15 @@ try {
 
                 $stmt = $db->prepare($insertSql);
                 $stmt->execute([
-                    ':grn_no' => $grnNo ?: ('GRN-AI-' . date('ym') . '-' . str_pad((int)pg_fetch_result($db->query("SELECT COALESCE(MAX(id), 0) FROM grn_ai_extractions"), 0, 0) + 1, 5, '0', STR_PAD_LEFT)),
+                    ':grn_no' => $grnNo,
                     ':po_id' => $poId,
                     ':po_no' => $extractedData['po_reference'] ?? null,
                     ':supplier_id' => $extractedData['supplier_id'] ?? null,
-                    ':supplier_name' => $extractedData['supplier_name'] ?? null,
+                    ':supplier_name' => $supplierName,
                     ':delivery_note_no' => $extractedData['delivery_note_no'] ?? null,
                     ':delivery_date' => $extractedData['delivery_date'] ?? null,
-                    ':file_path' => $_REQUEST['file_path'] ?? null,
-                    ':file_type' => pathinfo($_REQUEST['file_path'] ?? '', PATHINFO_EXTENSION),
+                    ':file_path' => $filePath,
+                    ':file_type' => $filePath ? pathinfo($filePath, PATHINFO_EXTENSION) : null,
                     ':ai_provider' => $_REQUEST['ai_provider'] ?? 'gemini',
                     ':ai_model' => $_REQUEST['ai_model'] ?? 'gemini-1.5-pro',
                     ':raw_ai_json' => json_encode($extractedData),
@@ -257,7 +268,7 @@ try {
                         ':ref_id' => $extractionId,
                         ':payload' => json_encode([
                             'grn_no' => $grnNo,
-                            'supplier_name' => $extractedData['supplier_name'],
+                            'supplier_name' => $supplierName,
                             'total_amount' => $totalAmount,
                             'match_status' => $matchStatus,
                             'discrepancies' => $discrepancies
@@ -309,7 +320,7 @@ try {
             }
 
             // Run AI extraction
-            $fullPath = BASE_PATH . '/' . $filePath;
+            $fullPath = dirname(__DIR__) . '/' . $filePath;
             if (!file_exists($fullPath)) {
                 echo json_encode(['success' => false, 'message' => 'File tidak ditemukan: ' . $filePath]);
                 exit;
@@ -338,7 +349,7 @@ try {
             ]);
             break;
 
-        // UPDATE: Manual correction/verification
+        // UPDATE: Manual correction/verification - only qty_received and discrepancy_notes
         case 'update':
             $id = (int)($_REQUEST['id'] ?? 0);
             if ($id <= 0) {
@@ -355,28 +366,16 @@ try {
                 exit;
             }
 
-            // Update fields
+            // Update discrepancy_notes only - cannot update approval_status via client
             $updateFields = [];
             $updateParams = [];
 
-            if (isset($_REQUEST['remark'])) {
-                $updateFields[] = 'remark = :remark';
-                $updateParams[':remark'] = $_REQUEST['remark'];
+            if (isset($_REQUEST['discrepancy_notes'])) {
+                $updateFields[] = 'discrepancy_notes = :discrepancy_notes';
+                $updateParams[':discrepancy_notes'] = $_REQUEST['discrepancy_notes'];
             }
 
-            if (isset($_REQUEST['approval_status'])) {
-                $status = $_REQUEST['approval_status'];
-                if (!in_array($status, ['AUTO_APPROVED', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED'])) {
-                    echo json_encode(['success' => false, 'message' => 'Status approval tidak valid']);
-                    exit;
-                }
-                $updateFields[] = 'approval_status = :approval_status';
-                $updateParams[':approval_status'] = $status;
-                if ($status === 'APPROVED') {
-                    $updateFields[] = 'approved_by = :approved_by';
-                    $updateParams[':approved_by'] = $_SESSION['user_id'];
-                }
-            }
+            // Note: Cannot update approval_status - only approval_queue workflow can change status
 
             if (empty($updateFields)) {
                 echo json_encode(['success' => false, 'message' => 'Tidak ada field yang akan diupdate']);
@@ -392,7 +391,7 @@ try {
             echo json_encode(['success' => true, 'message' => 'Data berhasil diupdate']);
             break;
 
-        // DELETE: Archive (soft delete)
+        // DELETE: Archive (soft delete) - only for PENDING_APPROVAL or REJECTED
         case 'delete':
             $id = (int)($_REQUEST['id'] ?? 0);
             if ($id <= 0) {
@@ -400,32 +399,56 @@ try {
                 exit;
             }
 
-            // Check for dependent records
-            $checkSql = "
-                SELECT COUNT(*)
-                FROM wh_receiving_dtl wrd
-                JOIN wh_receiving_hdr wrh ON wrh.id = wrd.wh_receiving_hdr_id
-                JOIN grn_dtl gd ON gd.id = wrd.grn_dtl_id
-                WHERE gd.po_item_id IN (
-                    SELECT po_item_id FROM grn_ai_extraction_items WHERE extraction_id = $id
-                )
-            ";
-            $checkResult = $db->query($checkSql);
-            grnPgOrFail($checkResult);
-            $hasDependent = (int)pg_fetch_result($checkResult, 0, 0) > 0;
+            // Check status - only allow delete for PENDING_APPROVAL or REJECTED
+            $statusSql = "SELECT approval_status, file_path, approval_queue_id FROM grn_ai_extractions WHERE id = $id";
+            $statusResult = $db->query($statusSql);
+            grnPgOrFail($statusResult);
 
-            if ($hasDependent) {
-                echo json_encode(['success' => false, 'message' => 'Data memiliki dependensi WH Receiving. Tidak dapat dihapus.']);
+            if (pg_num_rows($statusResult) === 0) {
+                echo json_encode(['success' => false, 'message' => 'Data tidak ditemukan']);
                 exit;
             }
 
-            // Delete items first
-            $db->query("DELETE FROM grn_ai_extraction_items WHERE extraction_id = $id");
+            $statusRow = pg_fetch_assoc($statusResult);
+            if (!in_array($statusRow['approval_status'], ['PENDING_APPROVAL', 'REJECTED'])) {
+                echo json_encode(['success' => false, 'message' => 'Hanya dapat menghapus data dengan status PENDING_APPROVAL atau REJECTED']);
+                exit;
+            }
 
-            // Delete extraction
-            $db->query("DELETE FROM grn_ai_extractions WHERE id = $id");
+            $queueId = $statusRow['approval_queue_id'] ?? null;
+            $filePath = $statusRow['file_path'] ?? null;
 
-            echo json_encode(['success' => true, 'message' => 'Data berhasil dihapus']);
+            // Start transaction
+            $db->beginTransaction();
+
+            try {
+                // Delete items first (CASCADE)
+                $db->query("DELETE FROM grn_ai_extraction_items WHERE extraction_id = $id");
+
+                // Cancel approval queue if exists
+                if ($queueId) {
+                    $db->query("UPDATE approval_queue SET status = 'CANCELLED', updated_at = NOW() WHERE id = $queueId");
+                }
+
+                // Delete file if exists
+                if ($filePath) {
+                    $fullPath = dirname(__DIR__) . '/' . $filePath;
+                    if (file_exists($fullPath)) {
+                        unlink($fullPath);
+                    }
+                }
+
+                // Delete extraction
+                $db->query("DELETE FROM grn_ai_extractions WHERE id = $id");
+
+                $db->commit();
+
+                echo json_encode(['success' => true, 'message' => 'Data berhasil dihapus']);
+            } catch (Exception $e) {
+                $db->rollback();
+                throw $e;
+            }
+
             break;
 
         // GET: Get single extraction detail
@@ -436,8 +459,25 @@ try {
                 exit;
             }
 
-            $sql = "
-                SELECT e.*, array_agg(
+            // Get header
+            $headerSql = "
+                SELECT e.*
+                FROM grn_ai_extractions e
+                WHERE e.id = $id
+            ";
+            $headerResult = $db->query($headerSql);
+            grnPgOrFail($headerResult);
+            $header = pg_fetch_assoc($headerResult);
+
+            if (!$header) {
+                echo json_encode(['success' => false, 'message' => 'Data tidak ditemukan']);
+                exit;
+            }
+
+            // Get items as array (decode JSON from server)
+            $items = [];
+            $itemsSql = "
+                SELECT COALESCE(json_agg(
                     json_build_object(
                         'id', i.id,
                         'po_item_id', i.po_item_id,
@@ -453,24 +493,47 @@ try {
                         'match_flag', i.match_flag,
                         'confidence_score', i.confidence_score
                     )
-                ) AS items
-                FROM grn_ai_extractions e
-                LEFT JOIN grn_ai_extraction_items i ON i.extraction_id = e.id
-                WHERE e.id = $id
-                GROUP BY e.id
+                ), '[]') AS items_json
+                FROM grn_ai_extraction_items i
+                WHERE i.extraction_id = $id
             ";
+            $itemsResult = $db->query($itemsSql);
+            if ($itemsResult) {
+                $itemsJson = pg_fetch_result($itemsResult, 0, 'items_json');
+                $items = $itemsJson ? json_decode($itemsJson, true) : [];
+            }
 
-            $result = $db->query($sql);
-            grnPgOrFail($result);
-            $row = pg_fetch_assoc($result);
+            // Build final response with decoded items array
+            $header['items'] = $items;
 
-            if (!$row) {
-                echo json_encode(['success' => false, 'message' => 'Data tidak ditemukan']);
+            echo json_encode(['success' => true, 'data' => $header]);
+            break;
+
+        // PREVIEW: Stream file with RBAC check
+        case 'preview':
+            $filePath = $_REQUEST['file_path'] ?? '';
+            if (empty($filePath)) {
+                echo json_encode(['success' => false, 'message' => 'File path tidak diberikan']);
                 exit;
             }
 
-            echo json_encode(['success' => true, 'data' => $row]);
-            break;
+            // Security: Reject path traversal attempts
+            if (strpos($filePath, '..') !== false || strpos($filePath, '//') !== false) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Path tidak valid']);
+                exit;
+            }
+
+            $fullPath = dirname(__DIR__) . '/' . $filePath;
+            if (!file_exists($fullPath)) {
+                echo json_encode(['success' => false, 'message' => 'File tidak ditemukan']);
+                exit;
+            }
+
+            $mimeType = mime_content_type($fullPath);
+            header('Content-Type: ' . $mimeType);
+            readfile($fullPath);
+            exit;
 
         default:
             echo json_encode(['success' => false, 'message' => 'Task tidak dikenali: ' . $task]);
@@ -478,7 +541,7 @@ try {
 
 } catch (Exception $e) {
     error_log('[smart_grnCRD] Error: ' . $e->getMessage());
-    echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    echo json_encode(['success' => false, 'message' => 'Terjadi kesalahan proses.']);
 }
 
 // ============================================================================
