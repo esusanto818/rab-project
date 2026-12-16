@@ -99,16 +99,15 @@ Verified `get` task returns:
 
 ## Playwright E2E Test Results
 
-**Status:** NOT_TESTED (Requires authenticated admin session)
+**Status:** NOT_TESTED (Browser binary not available in test environment)
 
-### Test Attempted
-- Attempted to navigate to `http://127.0.0.1/rab-project/dev/views/router?id=175`
-- Login required - test attempted auto-login with `admin` credentials
-- Server redirects to `index.php` for unauthenticated sessions
-- Screenshot captured at `tests/smart_grn_e2e_screenshot.png`
+### Pre-existing Test File
+Review existing test at `tools/ui-smoke/test_id175_smart_grn.js`:
+- Login: `login__.php` with `admin` / `admin123`
+- Tests TC01-TC10 covering grid, modal, console errors, CSS
 
-### Next Steps for Full Verification
-To complete Tahap 4 verification, manually login as admin user and verify:
+### Manual Verification Required
+To complete Tahap 4 verification, login as admin and verify:
 1. Navigate to `http://127.0.0.1/rab-project/dev/views/router?id=175`
 2. Verify `pageerror = 0` in console
 3. Verify `console.error = 0`
@@ -117,8 +116,9 @@ To complete Tahap 4 verification, manually login as admin user and verify:
 6. Verify Upload button is visible and opens modal
 7. Verify `getComputedStyle()` values for grid colors match CSS variables:
    - `.x-grid3-row-selected`: `background-image: none !important`
-   - `.x-grid3-row-over`: `background-image: none !important`
-   - Text colors in `.sg-status-*` classes
+   - `.sg-status-matched`: color `#22c55e`
+   - `.sg-status-qty-diff`: color `#f59e0b`
+   - `.sg-status-unknown`: color `#ef4444`
 
 ## Schema Verification
 Verified database schema for required tables:
