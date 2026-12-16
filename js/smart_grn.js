@@ -306,7 +306,18 @@ Ext.onReady(function () {
             },
             failure: function(form, action) {
                 Ext.Msg.hide();
-                Ext.Msg.alert('Gagal', 'Gagal mengunggah file');
+                var msg = 'Gagal mengunggah file';
+                try {
+                    var response = Ext.util.JSON.decode(action.response.responseText);
+                    if (response && response.message) {
+                        msg = response.message;
+                    }
+                } catch (e) {
+                    if (action.response && action.response.status) {
+                        msg = 'HTTP Error: ' + action.response.status;
+                    }
+                }
+                Ext.Msg.alert('Gagal', msg || 'Gagal mengunggah file');
             }
         });
     }

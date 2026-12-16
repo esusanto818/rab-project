@@ -105,16 +105,39 @@ try {
             echo json_encode(['success' => true, 'totalCount' => count($rows), 'data' => $rows]);
             break;
 
-        // UPLOAD: Handle file upload
+        // UPLOAD: Handle file upload with detailed error messages
         case 'upload_file':
-            if (!isset($_FILES['document']) || $_FILES['document']['error'] !== UPLOAD_ERR_OK) {
-                echo json_encode(['success' => false, 'message' => 'Gagal mengunggah file.']);
+            // Check if file was uploaded
+            if (!isset($_FILES['document'])) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'File belum dipilih']);
                 exit;
             }
 
-            $uploadResult = upload_grn_file($_FILES['document'], $_SESSION['user_id']);
+            $file = $_FILES['document'];
+            
+            // Check upload error code
+            if ($file['error'] !== UPLOAD_ERR_OK) {
+                $errorMessages = [
+                    UPLOAD_ERR_INI_SIZE   => 'Ukuran file melebihi batas upload_max_filesize PHP',
+                    UPLOAD_ERR_FORM_SIZE  => 'Ukuran file melebihi batas MAX_FILE_SIZE di form',
+                    UPLOAD_ERR_PARTIAL    => 'File hanya sebagian yang diunggah',
+                    UPLOAD_ERR_NO_FILE    => 'File belum dipilih',
+                    UPLOAD_ERR_NO_TMP_DIR => 'Folder temporary tidak tersedia',
+                    UPLOAD_ERR_CANT_WRITE => 'Gagal menulis file ke disk',
+                    UPLOAD_ERR_EXTENSION  => 'Ekstensi PHP memblokir unggahan'
+                ];
+                $msg = $errorMessages[$file['error']] ?? 'Gagal mengunggah file (kode error: ' . $file['error'] . ')';
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => $msg]);
+                exit;
+            }
+
+            // Use the upload function which provides detailed errors
+            $uploadResult = upload_grn_file($file, $_SESSION['user_id']);
             if (!$uploadResult['success']) {
-                echo json_encode(['success' => false, 'message' => $uploadResult['error']]);
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => $uploadResult['error'] ?? 'Gagal mengunggah file']);
                 exit;
             }
 
