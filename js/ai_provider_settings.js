@@ -33,10 +33,10 @@ Ext.onReady(function () {
     // ------------------------------------------------------------
     var configField = [
         { name: 'id' }, { name: 'provider_code' }, { name: 'provider_name' },
-        { name: 'base_url' }, { name: 'provider_name' }, { name: 'default_model' },
-        { name: 'vision_model' }, { name: 'temperature', type: 'float' },
-        { name: 'max_tokens', type: 'int' }, { name: 'timeout_sec', type: 'int' },
-        { name: 'is_active', type: 'boolean' }, { name: 'updated_by' }, { name: 'updated_at' }
+        { name: 'base_url' }, { name: 'default_model' }, { name: 'vision_model' },
+        { name: 'temperature', type: 'float' }, { name: 'max_tokens', type: 'int' },
+        { name: 'timeout_sec', type: 'int' }, { name: 'is_active', type: 'boolean' },
+        { name: 'updated_by' }, { name: 'updated_at' }
     ];
 
     var mainDs = new Ext.data.Store({
@@ -270,7 +270,7 @@ Ext.onReady(function () {
         }
     };
 
-    // Delete button - disabled for this module
+    // Delete button handler
     document.getElementById('deleteData').onclick = function () {
         if (!dataRecord) {
             document.getElementById('popWdwTxt').innerHTML = 'Pilih data terlebih dahulu.';
@@ -288,6 +288,7 @@ Ext.onReady(function () {
         }
     };
 
+    // Save handler
     document.getElementById('saveEdit').onclick = function () {
         frmEditor.getForm().submit({
             url: '../php-crud/ai_provider_settingsCRD.php',
@@ -370,6 +371,10 @@ Ext.onReady(function () {
     }
 
     // Hide editors when loaded (must be last)
-    document.getElementById('editorWdw').style.display = 'none';
-    document.getElementById('aiDtlContainer').style.display = 'none';
+    if (document.getElementById('editorWdw')) {
+        document.getElementById('editorWdw').style.display = 'none';
+    }
+    if (document.getElementById('aiDtlContainer')) {
+        document.getElementById('aiDtlContainer').style.display = 'none';
+    }
 });

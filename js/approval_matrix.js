@@ -64,7 +64,7 @@ Ext.onReady(function () {
             { header: 'Rentang', dataIndex: 'min_value', width: 120, renderer: function(v, m, r) {
                 var min = r.get('min_value') || 0;
                 var max = r.get('max_value') ? formatCurrency(r.get('max_value')) : '∞';
-                return min + ' - ' + max;
+                return formatCurrency(min) + ' - ' + max;
             }},
             { header: 'Level', dataIndex: 'approver_level', width: 80, renderer: CellWrap },
             { header: 'WA', dataIndex: 'allow_wa_approval', width: 60,
@@ -364,6 +364,10 @@ Ext.onReady(function () {
     }
 
     // Hide editors when loaded (must be last)
-    document.getElementById('editorWdw').style.display = 'none';
-    document.getElementById('approvalDtlContainer').style.display = 'none';
+    if (document.getElementById('editorWdw')) {
+        document.getElementById('editorWdw').style.display = 'none';
+    }
+    if (document.getElementById('approvalDtlContainer')) {
+        document.getElementById('approvalDtlContainer').style.display = 'none';
+    }
 });
