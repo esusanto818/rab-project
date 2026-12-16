@@ -872,36 +872,62 @@ td.x-date-mp-month a:hover, td.x-date-mp-year a:hover {
 .x-toolbar .xtb-sep {
 	background-image: none;
 }
-/* button grid icon*/
+/* button grid icon - ExtJS 3.4.1 PagingToolbar */
 .x-tbar-page-first, .x-item-disabled .x-tbar-page-first {
 	background-image: url(../img/icon/btn_first_white12.png)!important;
-	padding: 10px 14px !important;
-	border: 1px solid #FFF !important;
+	width: 16px !important;
+	height: 16px !important;
+	padding: 0 !important;
+	background-repeat: no-repeat !important;
+	border: none !important;
+	background-position: center !important;
 }
 .x-tbar-page-prev, .x-item-disabled .x-tbar-page-prev {
 	background-image: url(../img/icon/btn_prev_white12.png)!important;
-	padding: 10px 14px !important;
-	border: 1px solid #FFF !important;
+	width: 16px !important;
+	height: 16px !important;
+	padding: 0 !important;
+	background-repeat: no-repeat !important;
+	border: none !important;
+	background-position: center !important;
 }
 .x-tbar-page-next, .x-item-disabled .x-tbar-page-next {
 	background-image: url(../img/icon/btn_next_white12.png)!important;
-	padding: 10px 14px !important;
-	border: 1px solid #FFF !important;
+	width: 16px !important;
+	height: 16px !important;
+	padding: 0 !important;
+	background-repeat: no-repeat !important;
+	border: none !important;
+	background-position: center !important;
 }
 .x-tbar-page-last, .x-item-disabled .x-tbar-page-last {
 	background-image: url(../img/icon/btn_last_white12.png)!important;
-	padding: 10px 14px !important;
-	border: 1px solid #FFF !important;
+	width: 16px !important;
+	height: 16px !important;
+	padding: 0 !important;
+	background-repeat: no-repeat !important;
+	border: none !important;
+	background-position: center !important;
 }
 /* -- end of button grid icon*/
 .x-tbar-loading, .x-item-disabled .x-tbar-loading {
 	background-image: url(../img/icon/loop_white12.png)!important;
-	padding: 10px 14px !important;
-	border: 1px solid #FFF !important;
+	width: 16px !important;
+	height: 16px !important;
+	padding: 0 !important;
+	background-repeat: no-repeat !important;
+	border: none !important;
+	background-position: center !important;
 }
 .x-tbar-page-first:hover, .x-tbar-page-prev:hover, .x-tbar-page-next:hover, .x-tbar-page-last:hover, .x-tbar-loading:hover {
 	background-color: #c8dce1 !important;
-	border: 1px solid #c8dce1 !important;
+	border: none !important;
+	background-image: url(../img/icon/btn_first_white12.png)!important;
+}
+/* Disabled state - adjust icon color for visibility */
+.x-item-disabled .x-tbar-page-first, .x-item-disabled .x-tbar-page-prev,
+.x-item-disabled .x-tbar-page-next, .x-item-disabled .x-tbar-page-last {
+	opacity: 0.5 !important;
 }
 /* invalid form entry */
 .ext-webkit .x-form-invalid {
