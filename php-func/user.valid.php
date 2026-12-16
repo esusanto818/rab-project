@@ -153,6 +153,8 @@ if ($formAccess === null) {
         'subcon.progressCRD.php' => array('subcon.progress.php', 'subcon.php'),
         'subcon.invoiceCRD.php'  => array('subcon.invoice.php'),
         'inventory.status.php'   => array('inventory.recon.php', 'stock.card.php'),
+        // Smart GRN Multimodal - AI Vision extraction endpoint
+        'smart_grnCRD.php'       => array('smart_grn.php'),
     );
     $endpointCandidates = array_values(array_unique(array_merge(
         array($urlFile, $cleanUrlFile),

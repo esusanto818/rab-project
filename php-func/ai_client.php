@@ -28,6 +28,38 @@ if (!function_exists('ai_mask_key')) {
 }
 
 /**
+ * Decrypt API key from database (AES-256-CBC)
+ * Returns plain API key or empty string if decryption fails
+ */
+if (!function_exists('ai_decrypt_api_key')) {
+    function ai_decrypt_api_key(string $encryptedKey): string {
+        if (empty($encryptedKey)) return '';
+
+        // Try to decode from base64
+        $decoded = base64_decode($encryptedKey, true);
+
+        // Check if this looks like encrypted data (contains IV + ciphertext)
+        if ($decoded === false || strlen($decoded) < 48) {
+            // Assume it's a regular key (not encrypted)
+            return $encryptedKey;
+        }
+
+        // Get cipher configuration
+        $cipher = 'AES-256-CBC';
+        $key = hash('sha256', $encryptedKey ?: getenv('APP_SECRET_KEY') ?: 'default-secret-key-change-me', true);
+
+        // Extract IV (16 bytes) and ciphertext
+        $iv = substr($decoded, 0, 16);
+        $ciphertext = substr($decoded, 16);
+
+        // Decrypt
+        $decrypted = openssl_decrypt($ciphertext, $cipher, $key, OPENSSL_RAW_DATA, $iv);
+
+        return $decrypted ?: '';
+    }
+}
+
+/**
  * Dapatkan provider AI aktif dari database
  */
 if (!function_exists('ai_get_active_provider')) {
@@ -92,13 +124,16 @@ if (!function_exists('ai_request')) {
         $timeout = $options['timeout'] ?? $config['timeout_sec'] ?? 45;
 
         // Mendekripsi API key (asumsi sudah terenkripsi di DB)
-        $apiKey = $this->decrypt_api_key($config['api_key_encrypted'] ?? '');
+        $encryptedKey = $config['api_key_encrypted'] ?? '';
+        $apiKey = !empty($encryptedKey) ? ai_decrypt_api_key($encryptedKey) : '';
 
         if (empty($apiKey)) {
             // Fallback ke environment variable untuk kompatibilitas backward
             $apiKey = getenv(strtoupper($provider) . '_API_KEY') ?:
                       getenv('GOOGLE_API_KEY') ?:
-                      getenv('OPENAI_API_KEY');
+                      getenv('OPENAI_API_KEY') ?:
+                      getenv('GROQ_API_KEY') ?:
+                      getenv('OPENROUTER_API_KEY');
         }
 
         if (empty($apiKey)) {
@@ -586,7 +621,311 @@ function ai_call_openai_fallback(string $prompt, int $timeout = 30, string $apiK
     return trim(str_replace(['```json', '```'], '', $raw));
 }
 
+/**
+ * Vision API - OCR & Document Analysis for GRN/Delivery Notes
+ * Supports: PDF, JPG, PNG, WEBP
+ * Returns structured JSON with extraction results
+ */
+
+/**
+ * Vision extraction request - for document/image analysis
+ * Extracts supplier info, delivery details, and item list
+ *
+ * @param PDO $db Database connection
+ * @param string $imagePath Path to uploaded file (JPG, PNG, WEBP, PDF)
+ * @param string $prompt AI prompt for extraction
+ * @param array $options Vision model settings
+ * @return array ['success' => bool, 'response' => string (JSON), 'error' => string|null]
+ */
+if (!function_exists('ai_vision_extract')) {
+    function ai_vision_extract($db, string $imagePath, string $prompt, array $options = []): array {
+        $config = ai_get_active_provider($db);
+
+        if (!$config) {
+            return ['success' => false, 'response' => '', 'error' => 'Tidak ada provider AI yang aktif'];
+        }
+
+        // Use vision model if available, otherwise default model
+        $model = $options['model'] ?? $config['vision_model'] ?? $config['default_model'] ?? 'gemini-1.5-pro';
+        $provider = $config['provider_code'];
+
+        // Decrypt/get API key
+        $encryptedKey = $config['api_key_encrypted'] ?? '';
+        $apiKey = !empty($encryptedKey) ? ai_decrypt_api_key($encryptedKey) : '';
+        if (empty($apiKey)) {
+            $apiKey = getenv(strtoupper($provider) . '_API_KEY') ?:
+                      getenv('GOOGLE_API_KEY') ?:
+                      getenv('OPENAI_API_KEY') ?:
+                      getenv('GROQ_API_KEY') ?:
+                      getenv('OPENROUTER_API_KEY');
+        }
+
+        if (empty($apiKey)) {
+            return ['success' => false, 'response' => '', 'error' => 'API key tidak dikonfigurasi'];
+        }
+
+        // Check file exists and type
+        if (!file_exists($imagePath)) {
+            return ['success' => false, 'response' => '', 'error' => 'File tidak ditemukan: ' . $imagePath];
+        }
+
+        $fileType = mime_content_type($imagePath);
+        $allowedTypes = [
+            'application/pdf',
+            'image/jpeg', 'image/jpg',
+            'image/png',
+            'image/webp'
+        ];
+
+        if (!in_array($fileType, $allowedTypes, true)) {
+            return ['success' => false, 'response' => '', 'error' => 'Tipe file tidak didukung: ' . $fileType];
+        }
+
+        // Read file content
+        $fileContent = file_get_contents($imagePath);
+        if ($fileContent === false) {
+            return ['success' => false, 'response' => '', 'error' => 'Gagal membaca file'];
+        }
+
+        // Call appropriate provider's vision API
+        switch ($provider) {
+            case 'gemini':
+                $result = ai_call_gemini_vision($apiKey, $model, $prompt, $fileContent, $fileType);
+                break;
+            case 'openai':
+                $result = ai_call_openai_vision($apiKey, $model, $prompt, $fileContent, $fileType);
+                break;
+            case 'groq':
+                $result = ai_call_groq_vision($apiKey, $model, $prompt, $fileContent, $fileType);
+                break;
+            default:
+                $result = ai_call_gemini_vision($apiKey, $model, $prompt, $fileContent, $fileType);
+        }
+
+        return $result;
+    }
+}
+
+/**
+ * Call Gemini Vision API
+ */
+if (!function_exists('ai_call_gemini_vision')) {
+    function ai_call_gemini_vision(string $apiKey, string $model, string $prompt, string $fileContent, string $fileType): array {
+        $apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
+
+        // Build multipart request for file upload
+        $boundary = uniqid();
+        $base64Content = base64_encode($fileContent);
+        $mimeType = $fileType === 'application/pdf' ? 'application/pdf' :
+                   (strpos($fileType, 'image/') === 0 ? $fileType : 'image/jpeg');
+
+        $content = [
+            'role' => 'user',
+            'parts' => [
+                ['text' => $prompt],
+                [
+                    'inline_data' => [
+                        'mime_type' => $mimeType,
+                        'data' => $base64Content
+                    ]
+                ]
+            ]
+        ];
+
+        $payload = ['contents' => [$content]];
+
+        for ($attempt = 1; $attempt <= 2; $attempt++) {
+            $ch = curl_init($apiUrl);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Content-Type: application/json',
+                'x-goog-api-key: ' . $apiKey
+            ]);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+
+            $response = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlError = curl_error($ch);
+            curl_close($ch);
+
+            if ($httpCode === 200) {
+                $apiResult = json_decode($response, true);
+                $raw = $apiResult['candidates'][0]['content']['parts'][0]['text'] ?? '';
+                return [
+                    'success' => true,
+                    'response' => trim(str_replace(['```json', '```'], '', $raw))
+                ];
+            }
+
+            if ($httpCode === 503 || $httpCode === 429) sleep(1);
+        }
+
+        return [
+            'success' => false,
+            'error' => "Gemini Vision API gagal (HTTP {$httpCode}): " . ($response ?: $curlError)
+        ];
+    }
+}
+
+/**
+ * Call OpenAI Vision API (GPT-4V)
+ */
+if (!function_exists('ai_call_openai_vision')) {
+    function ai_call_openai_vision(string $apiKey, string $model, string $prompt, string $fileContent, string $fileType): array {
+        $apiUrl = "https://api.openai.com/v1/chat/completions";
+
+        $mimeType = $fileType === 'application/pdf' ? 'application/pdf' :
+                   (strpos($fileType, 'image/') === 0 ? $fileType : 'image/jpeg');
+        $base64Image = base64_encode($fileContent);
+
+        $payload = [
+            'model' => $model,
+            'messages' => [
+                [
+                    'role' => 'user',
+                    'content' => [
+                        ['type' => 'text', 'text' => $prompt],
+                        ['type' => 'image_url', 'image_url' => ['url' => "data:" . $mimeType . ";base64," . $base64Image]]
+                    ]
+                ]
+            ],
+            'temperature' => 0.3,
+            'max_tokens' => 4096,
+            'response_format' => ['type' => 'json_object']
+        ];
+
+        $ch = curl_init($apiUrl);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $apiKey
+        ]);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($httpCode === 200) {
+            $apiResult = json_decode($response, true);
+            $raw = $apiResult['choices'][0]['message']['content'] ?? '';
+            return [
+                'success' => true,
+                'response' => trim(str_replace(['```json', '```'], '', $raw))
+            ];
+        }
+
+        return [
+            'success' => false,
+            'error' => "OpenAI Vision API gagal (HTTP {$httpCode}): " . ($response ?: 'No response')
+        ];
+    }
+}
+
+/**
+ * Call Groq Vision API
+ */
+if (!function_exists('ai_call_groq_vision')) {
+    function ai_call_groq_vision(string $apiKey, string $model, string $prompt, string $fileContent, string $fileType): array {
+        $apiUrl = "https://api.groq.com/openai/v1/chat/completions";
+
+        $mimeType = $fileType === 'application/pdf' ? 'application/pdf' :
+                   (strpos($fileType, 'image/') === 0 ? $fileType : 'image/jpeg');
+        $base64Image = base64_encode($fileContent);
+
+        $payload = [
+            'model' => $model,
+            'messages' => [
+                [
+                    'role' => 'user',
+                    'content' => [
+                        ['type' => 'text', 'text' => $prompt],
+                        ['type' => 'image_url', 'image_url' => ['url' => "data:" . $mimeType . ";base64," . $base64Image]]
+                    ]
+                ]
+            ],
+            'temperature' => 0.3,
+            'max_tokens' => 4096
+        ];
+
+        $ch = curl_init($apiUrl);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $apiKey
+        ]);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($httpCode === 200) {
+            $apiResult = json_decode($response, true);
+            $raw = $apiResult['choices'][0]['message']['content'] ?? '';
+            return [
+                'success' => true,
+                'response' => trim($raw)
+            ];
+        }
+
+        return [
+            'success' => false,
+            'error' => "Groq Vision API gagal (HTTP {$httpCode}): " . ($response ?: 'No response')
+        ];
+    }
+}
+
+/**
+ * Get open PO items for matching
+ * @return array List of open PO items with details
+ */
+if (!function_exists('get_open_po_items_for_matching')) {
+    function get_open_po_items_for_matching($db): array {
+        $sql = "
+            SELECT
+                poi.id AS po_item_id,
+                po.po_number AS po_no,
+                po.id AS po_id,
+                m.material_code AS item_code,
+                m.name AS item_name,
+                poi.qty,
+                poi.unit_price,
+                poi.uom,
+                coa.code AS uom_code,
+                po.supplier_id,
+                sup.name AS supplier_name,
+                pi.budget_item_id,
+                bi.work_package_id,
+                wp.no AS work_package_no,
+                bi.project_id,
+                pr.name AS project_name
+            FROM po_items poi
+            JOIN purchase_orders po ON po.id = poi.po_id
+            JOIN materials m ON m.id = poi.material_id
+            LEFT JOIN m_unit coa ON coa.id = poi.unit_id
+            LEFT JOIN m_suppliers sup ON sup.id = po.supplier_id
+            LEFT JOIN budget_items bi ON bi.id = poi.budget_item_id
+            LEFT JOIN spk_tasks wp ON wp.id = bi.work_package_id
+            LEFT JOIN projects pr ON pr.id = bi.project_id
+            WHERE po.status IN ('Disetujui', 'Approved', 'Selesai')
+            AND poi.qty > 0
+            ORDER BY po.po_number, poi.id
+        ";
+
+        $stmt = $db->prepare($sql);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+}
+
 // ============================================================================
-// END OF AI CLIENT
+// END OF AI CLIENT - Extended for Vision API
 // ============================================================================
 ?>
