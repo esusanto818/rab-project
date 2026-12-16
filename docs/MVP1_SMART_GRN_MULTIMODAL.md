@@ -286,3 +286,21 @@ DELETE FROM approval_matrix_rules WHERE module_code = 'GRN_AI';
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 Co-Authored-By: Claude Code <noreply@anthropic.com>
+## Perbaikan Path Menu (Bug Fix)
+
+**Masalah:** Saat membuka `/router?id=175` muncul error "File page not found"
+
+**Penyebab:** Kolom `php_url` di `m_form_name` untuk id=175 mengandung `views/smart_grn.php` padahal router.php sudah menambahkan `views/` prefix secara otomatis.
+
+**Perbaikan:**
+```sql
+UPDATE m_form_name SET php_url = 'smart_grn.php' WHERE id = 175;
+```
+
+**Files yang Dimodifikasi:**
+- Database: `m_form_name.php_url` corrected for id=175
+- SQL Migration: `sql/2026-12-16.smart_grn_multimodal.sql` - Fixed php_url path
+
+**Guardrail:** Setiap menu baru harus menggunakan `nama_file.php` (tanpa `views/` prefix)
+
+---
