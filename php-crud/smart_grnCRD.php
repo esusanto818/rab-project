@@ -141,6 +141,8 @@ try {
                 exit;
             }
 
+            // ExtJS 3.4.1 iframe upload requires text/html content-type
+            header('Content-Type: text/html; charset=utf-8');
             echo json_encode(['success' => true, 'path' => $uploadResult['path']]);
             break;
 

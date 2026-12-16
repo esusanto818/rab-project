@@ -306,40 +306,24 @@ Ext.onReady(function () {
             },
             failure: function(form, action) {
                 Ext.Msg.hide();
-                var msg = 'Gagal mengunggah file';
                 
-                // Show detailed debug info for iframe upload responses in ExtJS 3.4.1
-                if (action && action.failureType) {
-                    msg = 'Failure: ' + action.failureType;
-                }
-                if (action.response) {
-                    try {
-                        var responseText = action.response.responseText || '';
-                        var statusCode = action.response.status || 0;
-                        
-                        // Try to parse as JSON first
-                        try {
-                            var jsonResp = Ext.util.JSON.decode(responseText);
-                            if (jsonResp && jsonResp.message) {
-                                msg = jsonResp.message;
-                            } else if (jsonResp && jsonResp.success === false) {
-                                msg = jsonResp.message || 'Upload gagal';
-                            }
-                        } catch (jsonErr) {
-                            // Not JSON - check for text response
-                            if (responseText.length > 0) {
-                                msg = responseText.substring(0, 200);
-                            } else if (statusCode) {
-                                msg = 'HTTP Status: ' + statusCode;
-                            }
-                        }
-                    } catch (e) {
-                        if (action.failureType) {
-                            msg = action.failureType;
-                        }
+                // ExtJS 3.4.1 iframe upload wraps JSON in <pre> tags
+                var raw = (action.response && action.response.responseText || '').replace(/<\/?>pre[^>]*>/gi, '').trim();
+                
+                try {
+                    var res = Ext.util.JSON.decode(raw);
+                    if (res && res.success === true) {
+                        // Server returned success, continue with extraction
+                        var filePath = res.path;
+                        var poId = form.findField('po_id') ? form.findField('po_id').getValue() : '';
+                        Ext.Msg.wait('Melakukan ekstraksi AI...', 'Processing');
+                        runAIExtraction(filePath, poId);
+                        return;
                     }
+                    Ext.Msg.alert('Gagal', res.message || 'Upload gagal');
+                } catch (e) {
+                    Ext.Msg.alert('Gagal', 'Response tidak valid: ' + raw.substring(0, 100));
                 }
-                Ext.Msg.alert('Gagal', msg);
             }
         });
     }
