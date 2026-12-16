@@ -5,9 +5,9 @@
  *
  * Verifies:
  * 1. Edit button is visible
- * 2. API Key input field with Show button appears in edit form
- * 3. Clicking Show button reveals the input (type="text")
- * 4. Clicking Hide button re-hides the input (type="password")
+ * 2. API Key input field with Tampilkan API Key checkbox appears in edit form
+ * 3. Clicking checkbox reveals the input (type="text")
+ * 4. Clicking checkbox again re-hides the input (type="password")
  */
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -136,63 +136,55 @@ async function run() {
     // Wait for form to load
     await page.waitForTimeout(1000);
 
-    // Step 5: Verify Show button is visible next to API Key field
-    console.log('\nStep 4: Verifying Show/Hide API Key button...');
+    // Step 5: Verify Show/Hide checkbox is visible next to API Key field
+    console.log('\nStep 4: Verifying "Tampilkan API Key" checkbox...');
 
-    const showButton = await page.locator('button', { hasText: 'Show' }).first();
-    const hasShowButton = await showButton.count() > 0;
+    const showCheckbox = await page.locator('#toggle_api_key').first();
+    const hasShowCheckbox = await showCheckbox.count() > 0;
 
-    if (hasShowButton) {
-      console.log('✓ Show button found next to API Key field');
-      results.assertions.push({ step: 'show_button_visible', status: 'PASS' });
+    if (hasShowCheckbox) {
+      console.log('✓ Show/Hide checkbox found next to API Key field');
+      results.assertions.push({ step: 'show_checkbox_visible', status: 'PASS' });
 
-      const buttonStyles = await showButton.evaluate(el => {
-        const cs = window.getComputedStyle(el);
-        return {
-          color: cs.color,
-          backgroundColor: cs.backgroundColor,
-          width: cs.width,
-          height: cs.height
-        };
-      });
-      console.log('Button computed styles:', buttonStyles);
-      results.computed_styles['show_button'] = buttonStyles;
+      // Get checkbox state before
+      const isCheckedBefore = await showCheckbox.evaluate(el => el.checked);
+      console.log('Checkbox checked state before:', isCheckedBefore);
+      results.computed_styles['show_checkbox_before'] = { checked: isCheckedBefore };
 
       // Take screenshot before clicking
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'before_show_click.png'), fullPage: true });
 
-      // Step 6: Click Show button - input should become type="text"
-      console.log('\nStep 5: Clicking Show button...');
-      await showButton.click();
+      // Step 6: Click checkbox - input should become type="text"
+      console.log('\nStep 5: Clicking checkbox...');
+      await showCheckbox.check();
       await page.waitForTimeout(200);
 
       const inputTypeAfterShow = await page.locator('input[name="api_key"]').getAttribute('type');
-      console.log('Input type after Show click:', inputTypeAfterShow);
+      console.log('Input type after checkbox click:', inputTypeAfterShow);
 
       if (inputTypeAfterShow === 'text') {
-        console.log('✓ Input type changed to "text" after clicking Show');
+        console.log('✓ Input type changed to "text" after clicking checkbox');
         results.assertions.push({ step: 'input_becomes_text', status: 'PASS', value: inputTypeAfterShow });
       } else {
         console.log('✗ Input type is NOT "text":', inputTypeAfterShow);
         results.assertions.push({ step: 'input_becomes_text', status: 'FAIL', value: inputTypeAfterShow });
       }
 
-      const buttonTextAfterShow = await page.locator('button', { hasText: 'Hide' }).count();
-      if (buttonTextAfterShow > 0) {
-        console.log('✓ Button text changed to "Hide"');
-        results.assertions.push({ step: 'button_text_hide', status: 'PASS' });
+      const isCheckedAfterShow = await showCheckbox.evaluate(el => el.checked);
+      if (isCheckedAfterShow) {
+        console.log('✓ Checkbox is now checked');
+        results.assertions.push({ step: 'checkbox_checked', status: 'PASS' });
       }
 
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'after_show_click.png'), fullPage: true });
 
-      // Step 7: Click Hide button - input should become type="password"
-      console.log('\nStep 6: Clicking Hide button...');
-      const hideButton = await page.locator('button', { hasText: 'Hide' });
-      await hideButton.click();
+      // Step 7: Click checkbox again - input should become type="password"
+      console.log('\nStep 6: Clicking checkbox again to hide...');
+      await showCheckbox.uncheck();
       await page.waitForTimeout(200);
 
       const inputTypeAfterHide = await page.locator('input[name="api_key"]').getAttribute('type');
-      console.log('Input type after Hide click:', inputTypeAfterHide);
+      console.log('Input type after uncheck:', inputTypeAfterHide);
 
       if (inputTypeAfterHide === 'password') {
         console.log('✓ Input type changed back to "password"');
@@ -202,22 +194,29 @@ async function run() {
         results.assertions.push({ step: 'input_becomes_password', status: 'FAIL', value: inputTypeAfterHide });
       }
 
-      const buttonTextAfterHide = await page.locator('button', { hasText: 'Show' }).count();
-      if (buttonTextAfterHide > 0) {
-        console.log('✓ Button text changed back to "Show"');
-        results.assertions.push({ step: 'button_text_show', status: 'PASS' });
+      const isUncheckedAfterHide = await showCheckbox.evaluate(el => !el.checked);
+      if (isUncheckedAfterHide) {
+        console.log('✓ Checkbox is now unchecked');
+        results.assertions.push({ step: 'checkbox_unchecked', status: 'PASS' });
       }
 
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'after_hide_click.png'), fullPage: true });
+
+      // Final check: verify checkbox is unchecked after the test
+      const isCheckedFinal = await showCheckbox.evaluate(el => el.checked);
+      if (!isCheckedFinal) {
+        console.log('✓ Final state: checkbox unchecked (correct)');
+        results.assertions.push({ step: 'final_state_correct', status: 'PASS' });
+      }
     } else {
-      console.log('✗ Show button NOT found');
-      results.assertions.push({ step: 'show_button_visible', status: 'FAIL', reason: 'Show button not found' });
+      console.log('✗ Show/Hide checkbox NOT found');
+      results.assertions.push({ step: 'show_checkbox_visible', status: 'FAIL', reason: 'Checkbox not found' });
 
       const editorContent = await page.locator('#editorWdw').innerHTML().catch(() => 'NOT FOUND');
       console.log('Editor content preview:', editorContent.substring(0, 1000));
     }
 
-    // Step 8: Close form
+    // Step 8: Close form (click outside or escape)
     console.log('\nStep 7: Closing form...');
     await page.keyboard.press('Escape').catch(() => {});
     await page.waitForTimeout(500);

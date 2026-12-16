@@ -5,28 +5,18 @@
   Pattern       : Based on m.fiscalconfig.js (r2.1.0)
 
   IMPLEMENTATION NOTES:
-  - Show/Hide API Key uses native ExtJS 3.4.1 Button component inside a FieldContainer
-  - Button text toggles between "Show" and "Hide"
-  - Input type toggles between 'password' and 'text'
-  - Reset logic applied on #addData, #editData, #saveEdit, #discardEdit handlers
+  - Show/Hide API Key uses native ExtJS 3.4.1 Checkbox component with boxLabel
+  - Checkbox state toggles input type between 'password' and 'text'
+  - Helper function resetApiKeyField() ensures consistent reset on all actions
+  - All reset points: #addData, #editData, #saveEdit, #discardEdit handlers
 */
 
 Ext.onReady(function () {
     // ==========================================
-    // Show/Hide API Key Button Handler
+    // Show/Hide API Key Toggle Handler
     // ==========================================
-    function toggleApiKeyVisibility(btn) {
-        var fldApiKey = btn.fldApiKey;
-        if (!fldApiKey) return;
-
-        var currentType = fldApiKey.getEl().dom.type;
-        if (currentType === 'password') {
-            fldApiKey.getEl().dom.type = 'text';
-            btn.setText('Hide');
-        } else {
-            fldApiKey.getEl().dom.type = 'password';
-            btn.setText('Show');
-        }
+    function toggleApiKeyVisibility(checked) {
+        fldApiKeyInput.getEl().dom.type = checked ? 'text' : 'password';
     }
 
     Ext.QuickTips.init();
@@ -225,8 +215,7 @@ Ext.onReady(function () {
     var fldName = new myTextField({ fieldLabel: 'Provider Name', id: 'provider_name', name: 'provider_name', allowBlank: false });
     var fldBaseUrl = new myTextField({ fieldLabel: 'Base URL', id: 'base_url', name: 'base_url', allowBlank: false });
 
-    // API Key field with Show/Hide button using ExtJS 3.4.1 native components
-    // Uses FieldContainer with hbox layout for inline button positioning
+    // API Key field with Toggle Checkbox using native ExtJS 3.4.1
     var fldApiKeyInput = new myTextField({
         fieldLabel: 'API Key',
         inputType: 'password',
@@ -234,7 +223,6 @@ Ext.onReady(function () {
         id: 'api_key',
         allowBlank: true,
         emptyText: 'Kosongkan bila tidak diubah',
-        flex: 1,
         autoCreate: {
             tag: 'input',
             type: 'password',
@@ -243,26 +231,18 @@ Ext.onReady(function () {
         }
     });
 
-    var btnToggleApiKey = new Ext.Button({
-        text: 'Show',
-        width: 55,
-        handler: function() {
-            toggleApiKeyVisibility(this);
+    // Checkbox to show/hide API Key - placed below the field
+    var fldToggleApiKey = new Ext.form.Checkbox({
+        boxLabel: 'Tampilkan API Key',
+        id: 'toggle_api_key',
+        name: 'toggle_api_key',
+        cls: 'fieldCheckClass regular-checkbox',
+        checked: false,
+        listeners: {
+            check: function(cmp, checked) {
+                toggleApiKeyVisibility(checked);
+            }
         }
-    });
-    btnToggleApiKey.fldApiKey = fldApiKeyInput;
-
-    var fldApiKeyContainer = new Ext.Container({
-        layout: { type: 'hbox', defaultAlign: 'middle' },
-        fieldLabel: 'API Key',
-        items: [fldApiKeyInput, btnToggleApiKey]
-    });
-
-    var fldApiKeyComposite = new Ext.form.FieldContainer({
-        fieldLabel: 'API Key',
-        layout: 'anchor',
-        anchor: '100%',
-        items: [fldApiKeyContainer]
     });
 
     var fldDefaultModel = new myTextField({ fieldLabel: 'Default Model', id: 'default_model', name: 'default_model' });
@@ -276,6 +256,14 @@ Ext.onReady(function () {
         inputValue: 'true', checked: true
     });
 
+    // Container for API Key field and Toggle checkbox (2-column layout)
+    var fldApiKeyContainer = new Ext.Container({
+        layout: 'column',
+        items: [
+            { columnWidth: 1, layout: 'form', labelWidth: 130, items: fldApiKeyInput }
+        ]
+    });
+
     var frmEditor = new stdForm({
         id: 'frmEditor',
         renderTo: 'editorFormMain',
@@ -286,7 +274,8 @@ Ext.onReady(function () {
             { items: fldCode },
             { items: fldName },
             { items: fldBaseUrl },
-            { items: fldApiKeyComposite },
+            { items: fldApiKeyContainer },
+            { items: fldToggleApiKey },
             { items: fldDefaultModel },
             { items: fldVisionModel },
             { items: fldTemp },
@@ -303,7 +292,7 @@ Ext.onReady(function () {
     // Helper function to reset API key field to password mode
     function resetApiKeyField() {
         fldApiKeyInput.getEl().dom.type = 'password';
-        btnToggleApiKey.setText('Show');
+        fldToggleApiKey.setValue(false);
     }
 
     // ------------------------------------------------------------
@@ -345,7 +334,7 @@ Ext.onReady(function () {
                 url: '../php-crud/ai_provider_settingsCRD.php',
                 params: { id: dataRecord.id, task: 'read_one' },
                 success: function() {
-                    // Ensure button is in Show state after load
+                    // Ensure checkbox is unchecked after load
                     resetApiKeyField();
                 },
                 failure: function() {

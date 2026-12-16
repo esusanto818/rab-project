@@ -6,7 +6,7 @@
 
 ## Ringkasan
 
-Memperbaiki implementasi tombol Show/Hide API Key pada form editor AI Provider Settings. Implementasi lama menggunakan SVG overlay yang tidak terlihat di dalam kotak input. Implementasi baru menggunakan komponen native ExtJS 3.4.1.
+Memperbaiki implementasi tombol Show/Hide API Key pada form editor AI Provider Settings. Implementasi lama menggunakan SVG overlay yang tidak terlihat di dalam kotak input. Implementasi baru menggunakan komponen native ExtJS 3.4.1 dengan checkbox.
 
 ## Permasalahan
 
@@ -18,13 +18,12 @@ Tombol Show/Hide API Key tidak terlihat di dalam kotak input API Key di halaman 
 
 1. **ExtJS 3.4.1 native components:**
    - `fldApiKeyInput` (xtype: 'textfield') dengan `inputType: 'password'`
-   - `btnToggleApiKey` (Ext.Button) dengan width 55, teks 'Show'/'Hide'
-   - `fldApiKeyContainer` (Ext.Container) dengan layout hbox
-   - `fldApiKeyComposite` (Ext.form.FieldContainer) sebagai wrapper dengan fieldLabel
+   - `fldToggleApiKey` (Ext.form.Checkbox) dengan `boxLabel: 'Tampilkan API Key'`
+   - Container form untuk menata field secara bertururutan
 
 2. **Toggle handler:**
    - Mengubah `fldApiKeyInput.getEl().dom.type` antara 'password' dan 'text'
-   - Mengubah teks tombol antara 'Show' dan 'Hide'
+   - Checkbox state (`checked`) mengontrol visibility
 
 3. **Reset logic yang konsisten:**
    - `#addData` - reset ke password mode
@@ -47,10 +46,10 @@ var fldApiKey = new myTextField({
 });
 ```
 
-### Sesudah (Native ExtJS Button)
+### Sesudah (Native ExtJS Checkbox)
 
 ```javascript
-// API Key field with Show/Hide button using ExtJS 3.4.1 native components
+// API Key field with Toggle Checkbox using native ExtJS 3.4.1
 var fldApiKeyInput = new myTextField({
     fieldLabel: 'API Key',
     inputType: 'password',
@@ -58,7 +57,6 @@ var fldApiKeyInput = new myTextField({
     id: 'api_key',
     allowBlank: true,
     emptyText: 'Kosongkan bila tidak diubah',
-    flex: 1,
     autoCreate: {
         tag: 'input',
         type: 'password',
@@ -67,47 +65,43 @@ var fldApiKeyInput = new myTextField({
     }
 });
 
-var btnToggleApiKey = new Ext.Button({
-    text: 'Show',
-    width: 55,
-    handler: function() {
-        toggleApiKeyVisibility(this);
+// Checkbox to show/hide API Key - placed below the field
+var fldToggleApiKey = new Ext.form.Checkbox({
+    boxLabel: 'Tampilkan API Key',
+    id: 'toggle_api_key',
+    name: 'toggle_api_key',
+    cls: 'fieldCheckClass regular-checkbox',
+    checked: false,
+    listeners: {
+        check: function(cmp, checked) {
+            toggleApiKeyVisibility(checked);
+        }
     }
 });
-btnToggleApiKey.fldApiKey = fldApiKeyInput;
 
-var fldApiKeyContainer = new Ext.Container({
-    layout: { type: 'hbox', defaultAlign: 'middle' },
-    fieldLabel: 'API Key',
-    items: [fldApiKeyInput, btnToggleApiKey]
-});
-
-var fldApiKeyComposite = new Ext.form.FieldContainer({
-    fieldLabel: 'API Key',
-    layout: 'anchor',
-    anchor: '100%',
-    items: [fldApiKeyContainer]
-});
+function toggleApiKeyVisibility(checked) {
+    fldApiKeyInput.getEl().dom.type = checked ? 'text' : 'password';
+}
 ```
 
-## Verifikasi (NOT_TESTED - requires browser runtime)
+## E2E Test
 
-Untuk verifikasi visual, jalankan:
+File: `tools/ui-smoke/test_api_key_toggle.js`
 
+Test menilai:
+1. Edit button terlihat di grid
+2. Checkbox "Tampilkan API Key" muncul di modal edit
+3. Klik checkbox mengubah input menjadi `type="text"`
+4. Klik lagi mengubah kembali ke `type="password"`
+
+Jalankan:
 ```bash
-cd /home/myadmin/proyekgmn-dev
-node tools/ui-smoke/test_id173_headless.js
+cd /home/myadmin/proyekgmn-dev/tools/ui-smoke
+node test_api_key_toggle.js
 ```
-
-Atau gunakan skill `rab-playwright-e2e` untuk:
-1. Buka `http://127.0.0.1/rab-project/dev/views/router?id=173`
-2. Klik **Edit** pada salah satu provider
-3. Verifikasi tombol **Show** terlihat di sebelah kanan kotak input **API Key**
-4. Klik tombol **Show** - pastikan input berubah menjadi `type="text"`
-5. Klik lagi - pastikan input kembali ke `type="password"` dan teks tombol menjadi 'Show'
 
 ## Catatan
 
-- File sudah terbackup di `tmp_bak/20261216T034717Z-50857/js/ai_provider_settings.js.bak`
+- File sudah terbackup di `tmp_bak/20261216T054616Z-64710/js/ai_provider_settings.js.bak`
 - CSS cache busting sudah proper di router.php dengan `?v=<?php echo @filemtime(...) ?>`
-- Komponen menggunakan pola yang konsisten dengan ExtJS 3.4.1 di proyek lain
+- Menggunakan komponen native ExtJS 3.4.1 yang terbukti stabil
