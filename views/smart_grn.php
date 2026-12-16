@@ -4,13 +4,14 @@
     Description     : AI-powered GRN extraction and matching with auto-approval
     File related    : - js/smart_grn.js
                       - php-crud/smart_grnCRD.php (CRUD)
+    Pattern         : Based on views/fiscalconfig.php
     */
     include "../php-func/user.valid.php";
     include('../includes/many-template-icn.php');
 ?>
 <html>
     <head>
-        
+
         <title id="page-title">Smart GRN Multimodal</title>
         <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
     <script type="text/javascript">
