@@ -3,9 +3,32 @@
   Description   : AI Provider Settings - Grid + Detail View + Editor Form
   Backend       : /php-crud/ai_provider_settingsCRD.php
   Pattern       : Based on m.fiscalconfig.js (r2.1.0)
+
+  IMPLEMENTATION NOTES:
+  - Show/Hide API Key uses native ExtJS 3.4.1 Button component inside a FieldContainer
+  - Button text toggles between "Show" and "Hide"
+  - Input type toggles between 'password' and 'text'
+  - Reset logic applied on #addData, #editData, #saveEdit, #discardEdit handlers
 */
 
 Ext.onReady(function () {
+    // ==========================================
+    // Show/Hide API Key Button Handler
+    // ==========================================
+    function toggleApiKeyVisibility(btn) {
+        var fldApiKey = btn.fldApiKey;
+        if (!fldApiKey) return;
+
+        var currentType = fldApiKey.getEl().dom.type;
+        if (currentType === 'password') {
+            fldApiKey.getEl().dom.type = 'text';
+            btn.setText('Hide');
+        } else {
+            fldApiKey.getEl().dom.type = 'password';
+            btn.setText('Show');
+        }
+    }
+
     Ext.QuickTips.init();
     // Optimize hover/QuickTips delay for better responsiveness
     Ext.apply(Ext.QuickTips.getQuickTip(), {
@@ -201,10 +224,47 @@ Ext.onReady(function () {
     });
     var fldName = new myTextField({ fieldLabel: 'Provider Name', id: 'provider_name', name: 'provider_name', allowBlank: false });
     var fldBaseUrl = new myTextField({ fieldLabel: 'Base URL', id: 'base_url', name: 'base_url', allowBlank: false });
-    var fldApiKey = new myTextField({
-        fieldLabel: 'API Key', id: 'api_key', name: 'api_key',
-        inputType: 'password', allowBlank: true, emptyText: 'Kosongkan bila tidak diubah'
+
+    // API Key field with Show/Hide button using ExtJS 3.4.1 native components
+    // Uses FieldContainer with hbox layout for inline button positioning
+    var fldApiKeyInput = new myTextField({
+        fieldLabel: 'API Key',
+        inputType: 'password',
+        name: 'api_key',
+        id: 'api_key',
+        allowBlank: true,
+        emptyText: 'Kosongkan bila tidak diubah',
+        flex: 1,
+        autoCreate: {
+            tag: 'input',
+            type: 'password',
+            autocomplete: 'new-password',
+            'data-lpignore': 'true'
+        }
     });
+
+    var btnToggleApiKey = new Ext.Button({
+        text: 'Show',
+        width: 55,
+        handler: function() {
+            toggleApiKeyVisibility(this);
+        }
+    });
+    btnToggleApiKey.fldApiKey = fldApiKeyInput;
+
+    var fldApiKeyContainer = new Ext.Container({
+        layout: { type: 'hbox', defaultAlign: 'middle' },
+        fieldLabel: 'API Key',
+        items: [fldApiKeyInput, btnToggleApiKey]
+    });
+
+    var fldApiKeyComposite = new Ext.form.FieldContainer({
+        fieldLabel: 'API Key',
+        layout: 'anchor',
+        anchor: '100%',
+        items: [fldApiKeyContainer]
+    });
+
     var fldDefaultModel = new myTextField({ fieldLabel: 'Default Model', id: 'default_model', name: 'default_model' });
     var fldVisionModel = new myTextField({ fieldLabel: 'Vision Model', id: 'vision_model', name: 'vision_model' });
     var fldTemp = new myNumberField({ fieldLabel: 'Temperature', id: 'temperature', name: 'temperature', value: 0.3, minValue: 0, maxValue: 1, decimalPrecision: 2 });
@@ -226,7 +286,7 @@ Ext.onReady(function () {
             { items: fldCode },
             { items: fldName },
             { items: fldBaseUrl },
-            { items: fldApiKey },
+            { items: fldApiKeyComposite },
             { items: fldDefaultModel },
             { items: fldVisionModel },
             { items: fldTemp },
@@ -240,12 +300,20 @@ Ext.onReady(function () {
     });
     frmEditor.on('clientvalidation', function (f, valid) { if (!valid) { saveEditDisable(); } else { saveEditEnable(); } });
 
+    // Helper function to reset API key field to password mode
+    function resetApiKeyField() {
+        fldApiKeyInput.getEl().dom.type = 'password';
+        btnToggleApiKey.setText('Show');
+    }
+
     // ------------------------------------------------------------
     // 5. Toolbar Actions
     // ------------------------------------------------------------
     document.getElementById('addData').onclick = function () {
         task = '';
         frmEditor.getForm().reset();
+        // Reset API key field to password mode
+        resetApiKeyField();
         if (getFormAccess() == 2 || getFormAccess() == 3 || getFormAccess() == 4) {
             task = 'save';
             fldDefaultModel.setValue('gemini-3.5-flash-lite');
@@ -270,8 +338,21 @@ Ext.onReady(function () {
         }
         if (getFormAccess() == 3 || getFormAccess() == 4) {
             frmEditor.getForm().reset();
+            // Reset API key field to password mode
+            resetApiKeyField();
             task = 'save';
-            frmEditor.getForm().load({ url: '../php-crud/ai_provider_settingsCRD.php', params: { id: dataRecord.id, task: 'read_one' } });
+            frmEditor.getForm().load({
+                url: '../php-crud/ai_provider_settingsCRD.php',
+                params: { id: dataRecord.id, task: 'read_one' },
+                success: function() {
+                    // Ensure button is in Show state after load
+                    resetApiKeyField();
+                },
+                failure: function() {
+                    // Reset on load failure too
+                    resetApiKeyField();
+                }
+            });
             document.getElementById('editorWdw').style.display = 'block';
             document.getElementById('editorFormHeaderText').innerHTML = '&nbsp;&nbsp;Edit Provider AI';
         } else {
@@ -313,6 +394,8 @@ Ext.onReady(function () {
                 aiDtlDiv.style.display = 'none';
                 mainDs.load({ params: { task: 'read' } });
                 frmEditor.getForm().reset();
+                // Reset API key field to password mode
+                resetApiKeyField();
                 document.getElementById('editorWdw').style.display = 'none';
             },
             failure: function (form, action) {
@@ -339,6 +422,8 @@ Ext.onReady(function () {
         } else {
             document.getElementById('popWdw').style.display = 'none';
             document.getElementById('popCancel').style.display = 'none';
+            // Reset API key field to password mode when canceling
+            resetApiKeyField();
         }
     };
 
