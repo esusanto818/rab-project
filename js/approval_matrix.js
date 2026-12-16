@@ -7,6 +7,12 @@
 
 Ext.onReady(function () {
     Ext.QuickTips.init();
+    // Optimize hover/QuickTips delay for better responsiveness
+    Ext.apply(Ext.QuickTips.getQuickTip(), {
+        showDelay: 100,
+        hideDelay: 100,
+        dismissDelay: 3000
+    });
     document.getElementById("mainHeaderText").innerHTML = "Matriks Approval <em>Berjenjang</em>";
 
     var task = '';

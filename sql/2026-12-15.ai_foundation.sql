@@ -69,6 +69,9 @@ CREATE TABLE IF NOT EXISTS approval_matrix_rules (
     updated_at              TIMESTAMP DEFAULT NOW()
 );
 
+-- UNIQUE constraint to prevent duplicate rules per module+rule_name
+CREATE UNIQUE INDEX IF NOT EXISTS idx_approval_rules_unique ON approval_matrix_rules (module_code, rule_name);
+
 CREATE INDEX IF NOT EXISTS idx_approval_rules_module ON approval_matrix_rules(module_code);
 CREATE INDEX IF NOT EXISTS idx_approval_rules_active ON approval_matrix_rules(is_active);
 
