@@ -16,12 +16,12 @@
 	  <head>
 		
 		<title id="page-title">User List</title>
-      <link rel="stylesheet" type="text/css" href="../ext-3.4.1/resources/css/ext-all.css" />
-        <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
+      <link rel="stylesheet" type="text/css" href="/rab-project/dev/ext-3.4.1/resources/css/ext-all.css" />
+        <link rel="stylesheet" type="text/css" href="/rab-project/dev/css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
 </head>
 	<body>
-  <script type="text/javascript" src="../dev/js-ext/ux/CheckColumn.js"></script>
-  <script type="text/javascript" src="../dev/js/m.user.system.js"></script>
+  <script type="text/javascript" src="/rab-project/dev/js-ext/ux/CheckColumn.js"></script>
+  <script type="text/javascript" src="/rab-project/dev/js/m.user.system.js?v=<?php echo @filemtime(__DIR__ . '/../js/m.user.system.js') ?: time(); ?>"></script>
   <script type="text/javascript">
     document.getElementById('menu').innerHTML='<?php echo $_SESSION["linkMenu"] ?>';
     var formAccess = '<?php echo $_SESSION["FormAccess"] ?>';
