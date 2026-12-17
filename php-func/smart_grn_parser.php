@@ -217,6 +217,12 @@ function match_extracted_with_po(array $extractedItems, $db): array {
 
         if ($bestMatch) {
             $poQty = (float)($bestMatch['qty'] ?? 0);
+            // Normalize unit_price - handle string/numeric conversion
+            $unitPrice = $bestMatch['unit_price'] ?? 0;
+            if (is_string($unitPrice)) {
+                $unitPrice = (float)str_replace([',', ' ', 'r', 'p', ','], ['', '', '', '', ''], $unitPrice);
+            }
+            $unitPrice = (float)$unitPrice;
             $qtyMatch = $extractedQty == $poQty ? 'MATCH' :
                        (abs($extractedQty - $poQty) / max($poQty, $extractedQty, 1) > 0.1 ? 'QTY_DIFF' : 'MATCH');
 
@@ -229,7 +235,9 @@ function match_extracted_with_po(array $extractedItems, $db): array {
                 'po_qty' => $poQty,
                 'extracted_qty' => $extractedQty,
                 'uom' => $bestMatch['uom_code'] ?? 'pcs',
-                'unit_price' => $bestMatch['unit_price'],
+                'unit_price' => $unitPrice,
+                'qty_received' => 0, // Initialize for database insert
+                'line_total' => null, // Will be calculated if needed
                 'match_flag' => $qtyMatch,
                 'confidence_score' => round($totalScore / 100, 4)
             ];
@@ -249,6 +257,10 @@ function match_extracted_with_po(array $extractedItems, $db): array {
             }
         } else {
             // Item not found in any PO
+            $itemUnitPrice = $extractedItem['unit_price'] ?? 0;
+            if (is_string($itemUnitPrice)) {
+                $itemUnitPrice = (float)str_replace([',', ' ', 'r', 'p', ','], ['', '', '', '', ''], $itemUnitPrice);
+            }
             $matchedItem = [
                 'extraction_item' => $extractedItem,
                 'po_item_id' => null,
@@ -258,7 +270,9 @@ function match_extracted_with_po(array $extractedItems, $db): array {
                 'po_qty' => 0,
                 'extracted_qty' => $extractedQty,
                 'uom' => $extractedItem['uom'] ?? 'pcs',
-                'unit_price' => $extractedItem['unit_price'] ?? 0,
+                'unit_price' => (float)$itemUnitPrice,
+                'qty_received' => 0, // Initialize for database insert
+                'line_total' => null, // Will be calculated if needed
                 'match_flag' => 'ITEM_UNKNOWN',
                 'confidence_score' => 0.1
             ];
@@ -384,31 +398,34 @@ function evaluate_approval($totalAmount, string $matchStatus, $db = null): array
  */
 if (!function_exists('get_open_po_items_for_matching')) {
     function get_open_po_items_for_matching($db): array {
+        // [FIX 2026-12-17] Updated to match actual DB schema:
+        // - po_items.unit is VARCHAR (code like "PCS", "KG"), not bigint ID
+        // - m_unit.code column does not exist, use poi.unit as UOM
+        // - budget_items has no work_package_id column
+        // - materials.material_name (not materials.name)
+        // - m_suppliers.name (not m_suppliers.supplier_name)
         $sql = "
             SELECT
                 poi.id AS po_item_id,
                 po.po_number AS po_no,
                 po.id AS po_id,
                 m.material_code AS item_code,
-                m.name AS item_name,
+                m.material_name AS item_name,
                 poi.qty,
                 poi.unit_price,
-                poi.uom,
-                coa.code AS uom_code,
+                COALESCE(NULLIF(poi.unit, ''), 'pcs') AS uom,
                 po.supplier_id,
                 sup.name AS supplier_name,
-                pi.budget_item_id,
-                bi.work_package_id,
-                wp.no AS work_package_no,
+                poi.budget_item_id,
+                NULL AS work_package_id,
+                NULL AS work_package_no,
                 bi.project_id,
                 pr.name AS project_name
             FROM po_items poi
             JOIN purchase_orders po ON po.id = poi.po_id
             JOIN materials m ON m.id = poi.material_id
-            LEFT JOIN m_unit coa ON coa.id = poi.unit_id
             LEFT JOIN m_suppliers sup ON sup.id = po.supplier_id
             LEFT JOIN budget_items bi ON bi.id = poi.budget_item_id
-            LEFT JOIN spk_tasks wp ON wp.id = bi.work_package_id
             LEFT JOIN projects pr ON pr.id = bi.project_id
             WHERE po.status IN ('Disetujui', 'Approved', 'Selesai')
             AND poi.qty > 0
@@ -418,6 +435,88 @@ if (!function_exists('get_open_po_items_for_matching')) {
         $stmt = $db->prepare($sql);
         $stmt->execute();
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+}
+
+/**
+ * Find PO by reference number (from AI extraction)
+ * @param PDO $db Database connection
+ * @param string|null $poReference PO number from AI extraction (normalized)
+ * @return array|null ['po_id' => int, 'po_number' => string, 'supplier_id' => int, 'supplier_name' => string] or null
+ */
+if (!function_exists('find_po_by_reference')) {
+    function find_po_by_reference($db, ?string $poReference): ?array {
+        if (empty($poReference)) {
+            return null;
+        }
+
+        // Normalize: trim whitespace and convert to uppercase for comparison
+        $normalizedRef = strtoupper(trim($poReference));
+
+        // Try to find the PO - only match if PO is in valid status
+        $sql = "
+            SELECT
+                po.id AS po_id,
+                po.po_number AS po_number,
+                po.supplier_id,
+                sup.name AS supplier_name
+            FROM purchase_orders po
+            LEFT JOIN m_suppliers sup ON sup.id = po.supplier_id
+            WHERE UPPER(TRIM(po.po_number)) = UPPER(TRIM($1))
+            AND po.status IN ('Disetujui', 'Approved', 'Selesai')
+            LIMIT 1
+        ";
+
+        $stmt = $db->prepare($sql);
+        $stmt->execute([$normalizedRef]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ?: null;
+    }
+}
+
+/**
+ * Resolve PO ID with priority: AI-extracted > Manual input > NULL
+ * @param PDO $db Database connection
+ * @param array $extractedData AI extraction data containing po_reference
+ * @param int|null $manualPoId PO ID from manual user input (optional)
+ * @return array ['po_id' => int|null, 'po_no' => string|null, 'supplier_name' => string|null, 'supplier_id' => int|null]
+ */
+if (!function_exists('resolve_po_from_extraction')) {
+    function resolve_po_from_extraction($db, array $extractedData, ?int $manualPoId = null): array {
+        $result = ['po_id' => null, 'po_no' => null, 'supplier_name' => null, 'supplier_id' => null];
+
+        // Priority 1: Get PO reference from AI extraction
+        $poReference = $extractedData['po_reference'] ?? null;
+
+        if (!empty($poReference)) {
+            // Try to find PO automatically from extracted reference
+            $poInfo = find_po_by_reference($db, $poReference);
+            if ($poInfo) {
+                $result['po_id'] = (int)$poInfo['po_id'];
+                $result['po_no'] = $poInfo['po_number'];
+                $result['supplier_name'] = $poInfo['supplier_name'];
+                $result['supplier_id'] = (int)$poInfo['supplier_id'];
+                return $result;
+            }
+        }
+
+        // Priority 2: Use manual PO input (override) if provided and AI didn't find
+        if ($manualPoId !== null && $manualPoId > 0) {
+            $sql = "SELECT id, po_number, supplier_id, supplier_name FROM purchase_orders WHERE id = $manualPoId AND status IN ('Disetujui', 'Approved', 'Selesai') LIMIT 1";
+            $stmt = $db->query($sql);
+            $poRow = pg_fetch_assoc($stmt);
+            if ($poRow) {
+                $result['po_id'] = (int)$poRow['id'];
+                $result['po_no'] = $poRow['po_number'];
+                $result['supplier_name'] = $poRow['supplier_name'];
+                $result['supplier_id'] = (int)$poRow['supplier_id'];
+                return $result;
+            }
+        }
+
+        // Priority 3: PO not found - return NULL (never return 0)
+        return $result;
     }
 }
 

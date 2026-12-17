@@ -1,69 +1,53 @@
 ---
-name: refactor-status
-description: Current status of refactoring modules 173 and 174
+name: smart-grn-ai-fixes-2026-12-17
+description: Perbaikan Smart GRN AI module untuk skema database aktual
 metadata:
   type: project
 ---
 
-# Refactoring Status - Module 173 & 174
+# Smart GRN AI Module - Perbaikan 2026-12-17
 
-## Completed Tasks
+## Status: COMPLETED ✓
 
-### Module 173: AI Provider Settings (id=173)
-- [x] Backup existing files (js/ai_provider_settings.js, views/ai_provider_settings.php)
-- [x] Refactored js/ai_provider_settings.js to m.fiscalconfig.js pattern
-  - Added detail panel container (aiDtlContainer)
-  - Added global mainDs store declaration
-  - Added stdForm editor with proper field types
-  - Added toolbar with Test Koneksi AI button
-  - Added form access checks via getFormAccess()
-  - Clean closure with editor/display states
-- [x] Updated views/ai_provider_settings.php with:
-  - Detail container div
-  - Proper modal templates (editorWdw, popWdw)
-  - Cache-busting stylesheet timestamp
-- [x] Fixed bug in php-crud/ai_provider_settingsCRD.php (line 75: $providerCode -> $moduleCode)
-- [x] PHP syntax verified - no errors
-- [x] JavaScript syntax verified - no errors
+## Tujuan
+Memperbaiki keselarasan antara code Smart GRN dengan skema PostgreSQL aktual yang tidak kompatibel dengan dokumentasi/schema dump.
 
-### Module 174: Approval Matrix (id=174)
-- [x] Backup existing files (js/approval_matrix.js, views/approval_matrix.php)
-- [x] Refactored js/approval_matrix.js to m.fiscalconfig.js pattern
-  - Added detail panel container (approvalDtlContainer)
-  - Added global mainDs store declaration
-  - Added stdForm editor with approval rule fields
-  - Added toolbar with Tambah Aturan button
-  - Added form access checks via getFormAccess()
-  - Clean closure with editor/display states
-- [x] Updated views/approval_matrix.php with:
-  - Detail container div
-  - Proper modal templates (editorWdw, popWdw)
-  - Cache-busting stylesheet timestamp
-- [ ] Update php-crud/approval_matrixCRD.php to add 'read' alias for 'read_rules'
-  - Note: Sandbox restriction prevents file write - requires manual update
-- [x] PHP syntax verified - no errors
-- [x] JavaScript syntax verified - no errors
+## Temuan Kritis
 
-## Pending Actions
-1. Manually update php-crud/approval_matrixCRD.php to add 'read' as alias for 'read_rules'
-   - Add search functionality in 'read' case
-   - Return totalCount for grid pagination
+### 1. JOIN SQL Error (AUD-001)
+- **Lokasi:** `get_open_po_items_for_matching()` di `smart_grn_parser.php`, `ai_client.php`, `smart_grnCRD.php`
+- **Masalah:** `LEFT JOIN m_unit coa ON coa.id = poi.unit` - tipe data tidak cocok (bigint vs varchar)
+- **Penyebab:** `m_unit.code` tidak ada di database aktual, `po_items.uom` tidak ada
 
-## Files Modified
-- js/ai_provider_settings.js (complete rewrite following pattern)
-- js/approval_matrix.js (complete rewrite following pattern)
-- views/ai_provider_settings.php (added detail container, modal templates)
-- views/approval_matrix.php (added detail container, modal templates)
-- Backup created in tmp_bak/
+### 2. Kolom materials (AUD-002)
+- **Masalah:** Kode pakai `m.name`, tapi skema `materials.material_name`
+- **Perbaikan:** Ganti ke `m.material_name`
 
-## Why These Changes
-Following the established pattern from m.fiscalconfig.js ensures consistency across the application and maintainability. The pattern includes global store, detail panel, and editor form in a single file.
+### 3. Kolom m_suppliers (AUD-003)
+- **Masalah:** Kode pakai `sup.supplier_name`, tapi skema `m_suppliers.name`
+- **Perbaikan:** Ganti ke `sup.name`
 
-## How to Apply Pending Changes
-Update php-crud/approval_matrixCRD.php:
-```php
-case 'read':
-case 'read_rules':
-    // Add search support and totalCount
-    // ... existing implementation
-```
+### 4. Kolom po_items.uom (AUD-004)
+- **Masalah:** `poi.uom` tidak ada, ada `poi.unit`
+- **Perbaikan:** Pakai `poi.unit AS uom`
+
+### 5. Kolom budget_items (AUD-005)
+- **Masalah:** `budget_items` tidak punya `work_package_id`
+- **Perbaikan:** Ganti dengan NULL
+
+## File yang Diperbaiki
+1. `php-func/smart_grn_parser.php` - fungsi `get_open_po_items_for_matching()`
+2. `php-func/ai_client.php` - fungsi `get_open_po_items_for_matching()`
+3. `php-crud/smart_grnCRD.php` - query `get_open_po`
+
+## Backup
+- `/home/myadmin/proyekgmn-dev/php-func/smart_grn_parser.php.bak`
+- `/home/myadmin/proyekgmn-dev/php-func/ai_client.php.bak`
+
+## Dokumentasi
+- `/home/myadmin/proyekgmn-dev/docs/perbaikan_smart_grn_ai.md`
+
+## Pengujian
+- Syntax check: SEMUA LULUS (`php -l`)
+- Database dry-run: SEMUA BERHASIL (BEGIN...ROLLBACK)
+- Menu validasi: TERDAFTAR (ID 175), AKTIF, User admin & nuraini punya akses level 3

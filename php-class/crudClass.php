@@ -1,4 +1,5 @@
 <?php
+if (basename(dirname(__DIR__)) === 'proyekgmn-dev' && getenv('RAB_DB_NAME') === false) { putenv('RAB_DB_NAME=proyekGMN_test'); }
 if (!isset($_SESSION)) {
     session_start();
 }
@@ -34,7 +35,7 @@ if (!class_exists('crud')) {
       global $dbHost, $dbPort, $dbDatabase, $dbUser, $dbPass;
       $this->engine   = 'pgsql';
       $this->host     = $dbHost ?? (getenv('RAB_DB_HOST') ?: '127.0.0.1');
-      $this->database = $dbDatabase ?? (getenv('RAB_DB_NAME') ?: 'proyekGMN');
+      $this->database = $dbDatabase ?? (getenv('RAB_DB_NAME') ?: 'proyekGMN_test');
       $this->user     = $dbUser ?? (getenv('RAB_DB_USER') ?: 'postgres');
       $this->pass     = $dbPass ?? (getenv('RAB_DB_PASSWORD') ?: '');
       $port           = $dbPort ?? (getenv('RAB_DB_PORT') ?: '5432');

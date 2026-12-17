@@ -174,3 +174,60 @@ WHERE form_id = 175;
 
 ## Co-Authored-By
 Claude Code <noreply@anthropic.com>
+
+## Upload Error Messages (Enhanced)
+
+### Backend (`php-crud/smart_grnCRD.php`)
+Detailed error messages provided:
+- "File belum dipilih" - if no file selected
+- "Ukuran file melebihi batas..." - if exceeds PHP limit
+- "Format file tidak didukung (hanya JPG/PNG/WEBP/PDF)" - wrong format
+- "Folder uploads/smart_grn tidak memiliki izin tulis" - permission denied
+- "Ekstraksi AI gagal: [AI error message]" - AI API errors
+
+### Frontend (`js/smart_grn.js`)
+Enhanced failure handler displays:
+- `action.failureType` if available
+- HTTP status code
+- First 200 characters of response text
+- JSON message if response is valid JSON
+
+### Field Name Matching
+- JS: `name: 'document'` (textfield with inputType: 'file')
+- PHP: `$_FILES['document']` ✅ Match confirmed
+
+### Upload Directory
+- Path: `/uploads/smart_grn/YYYY/MM/`
+- Permissions: `www-data` owner with write access ✅
+
+
+## ExtJS 3.4.1 Iframe Upload Fix
+
+### Root Cause
+ExtJS 3.4.1 `BasicForm` with `fileUpload: true` wraps JSON responses in `<pre>` tags, which triggers the `failure` callback instead of `success`.
+
+### Solution
+
+**Backend (`smart_grnCRD.php`):**
+```php
+header('Content-Type: text/html; charset=utf-8');
+echo json_encode(['success' => true, 'path' => $path]);
+```
+
+**Frontend (`smart_grn.js`):**
+```javascript
+var raw = action.response.responseText.replace(/<\/?pre[^>]*>/gi, '').trim();
+var res = Ext.util.JSON.decode(raw);
+if (res && res.success === true) {
+    runAIExtraction(res.path, poId);
+}
+```
+
+### Flow After Fix
+1. User selects file in modal
+2. Form submitted via iframe upload
+3. Server responds with `{success: true, path: "..."}` wrapped in `<pre>`
+4. JS strips `<pre>` tags, parses JSON
+5. If `success === true`: proceeds to AI extraction
+6. Runs `upload_file` → `run_extraction` → `create` sequence
+7. Reloads `mainDs` and closes upload window

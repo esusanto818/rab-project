@@ -42,6 +42,14 @@ try {
     exit;
   }
 
+  // Set FormAccess for session-based permission checks
+  // Get the access level for the current form for this user
+  $access_level_sql = "SELECT access_level FROM m_user_access_menu WHERE user_id = :user_id AND form_id = :form_id";
+  $access_level_stmt = $db->prepare($access_level_sql);
+  $access_level_stmt->execute(['user_id' => $_SESSION['user_id'], 'form_id' => $form_id]);
+  $access_row = $access_level_stmt->fetch(PDO::FETCH_ASSOC);
+  $_SESSION['FormAccess'] = $access_row ? (int)$access_row['access_level'] : 0;
+
   // Set judul halaman
   $page_title = htmlspecialchars($form['title']) . ' - RAB Project';
   $favVer = date('YmdHis');

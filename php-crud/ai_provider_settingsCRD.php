@@ -62,13 +62,13 @@ try {
 
         case 'save':
             $id = (int)($_REQUEST['id'] ?? 0);
-            $moduleCode = $_REQUEST['provider_code'] ?? '';
+            $providerCode = $_REQUEST['provider_code'] ?? '';
             $providerName = $_REQUEST['provider_name'] ?? '';
             $baseUrl = $_REQUEST['base_url'] ?? '';
             $defaultModel = $_REQUEST['default_model'] ?? '';
             $visionModel = $_REQUEST['vision_model'] ?? '';
             $temperature = (float)($_REQUEST['temperature'] ?? 0.3);
-            $maxTokens = (int)($_REQUEST['max_tokens'] ?? 4096);
+            $maxTokens = (int)str_replace([',','.'],'',$_REQUEST['max_tokens'] ?? 4096);
             $timeoutSec = (int)($_REQUEST['timeout_sec'] ?? 45);
             $isActive = $_REQUEST['is_active'] ?? '0' === '1';
 
@@ -99,7 +99,7 @@ try {
                 mpJson(['success' => true, 'message' => 'Provider berhasil diperbarui']);
             } else {
                 $db->insert('ai_provider_config', [
-                    'provider_code' => $moduleCode,
+                    'provider_code' => $providerCode,
                     'provider_name' => $providerName,
                     'base_url' => $baseUrl,
                     'api_key_encrypted' => $apiKeyEncrypted,

@@ -20,7 +20,7 @@
     </head>
     <body>
     </body>
-    <script type="text/javascript" src="/rab-project/dev/js/smart_grn.js"></script>
+    <script type="text/javascript" src="/rab-project/dev/js/smart_grn.js?v=<?php echo @filemtime(__DIR__ . '/../js/smart_grn.js') ?: time(); ?>"></script>
     <script type="text/javascript">
         document.getElementById('menu').innerHTML = <?php echo json_encode($_SESSION["linkMenu"] ?? ''); ?>;
         document.getElementById("mainHeaderText").innerHTML = "Smart <em>GRN Multimodal</em>";

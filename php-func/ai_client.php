@@ -16,6 +16,35 @@
 if (!defined('AI_CLIENT_VERSION')) define('AI_CLIENT_VERSION', '1.0.0');
 
 /**
+ * Clean AI response - Remove markdown fences, extract valid JSON block
+ * Handles cases where AI outputs text before/after JSON block
+ * @param string $response Raw AI response
+ * @return string Cleaned JSON string
+ */
+if (!function_exists('clean_ai_response')) {
+    function clean_ai_response(string $response): string {
+        $raw = trim($response);
+
+        // Remove markdown code fences (```json, ```, json, etc.)
+        $raw = preg_replace('/^```[\w]*\s*/m', '', $raw);
+        $raw = preg_replace('/\s*```$/m', '', $raw);
+
+        // Remove common non-JSON prefixes/suffixes
+        $raw = preg_replace('/^["\']?[\s\S]*?["\']?\s*```[\w]*\s*/m', '', $raw);
+
+        // Extract JSON block: find first '{' and last '}'
+        $start = strpos($raw, '{');
+        $end = strrpos($raw, '}');
+
+        if ($start !== false && $end !== false && $end > $start) {
+            $raw = substr($raw, $start, $end - $start + 1);
+        }
+
+        return trim($raw);
+    }
+}
+
+/**
  * Maskkan API key untuk tampilan (xxxx...)
  */
 if (!function_exists('ai_mask_key')) {
@@ -128,12 +157,26 @@ if (!function_exists('ai_request')) {
         $apiKey = !empty($encryptedKey) ? ai_decrypt_api_key($encryptedKey) : '';
 
         if (empty($apiKey)) {
-            // Fallback ke environment variable untuk kompatibilitas backward
-            $apiKey = getenv(strtoupper($provider) . '_API_KEY') ?:
-                      getenv('GOOGLE_API_KEY') ?:
-                      getenv('OPENAI_API_KEY') ?:
-                      getenv('GROQ_API_KEY') ?:
-                      getenv('OPENROUTER_API_KEY');
+            // Provider-specific API key lookup (no cross-provider fallback)
+            switch ($provider) {
+                case 'gemini':
+                    $apiKey = getenv('GOOGLE_API_KEY') ?: getenv('GEMINI_API_KEY') ?: '';
+                    break;
+                case 'openai':
+                    $apiKey = getenv('OPENAI_API_KEY') ?: getenv('CHATGPT_API_KEY') ?: '';
+                    break;
+                case 'groq':
+                    $apiKey = getenv('GROQ_API_KEY') ?: '';
+                    break;
+                case 'openrouter':
+                    $apiKey = getenv('OPENROUTER_API_KEY') ?: '';
+                    break;
+                default:
+                    $apiKey = getenv(strtoupper($provider) . '_API_KEY') ?: '';
+            }
+            if (empty($apiKey)) {
+                error_log('[ai_request] Warning: API key not found for provider ' . $provider);
+            }
         }
 
         if (empty($apiKey)) {
@@ -630,34 +673,74 @@ function ai_call_openai_fallback(string $prompt, int $timeout = 30, string $apiK
 /**
  * Vision extraction request - for document/image analysis
  * Extracts supplier info, delivery details, and item list
+ * Prioritizes Gemini > Groq for Vision models (OpenAI not supported for vision in this context)
  *
  * @param PDO $db Database connection
  * @param string $imagePath Path to uploaded file (JPG, PNG, WEBP, PDF)
  * @param string $prompt AI prompt for extraction
  * @param array $options Vision model settings
- * @return array ['success' => bool, 'response' => string (JSON), 'error' => string|null]
+ * @return array ['success' => bool, 'response' => string (JSON), 'error' => string|null, 'provider' => string]
  */
 if (!function_exists('ai_vision_extract')) {
     function ai_vision_extract($db, string $imagePath, string $prompt, array $options = []): array {
+        // Try to get active provider from database
         $config = ai_get_active_provider($db);
 
-        if (!$config) {
-            return ['success' => false, 'response' => '', 'error' => 'Tidak ada provider AI yang aktif'];
+        // Priority: gemini first, then groq, then database provider
+        $provider = 'gemini';
+        $model = $options['model'] ?? null;
+
+        if ($config) {
+            $dbProvider = $config['provider_code'] ?? '';
+            // Only allow vision-capable providers: gemini or groq
+            if (in_array($dbProvider, ['gemini', 'groq'], true)) {
+                $provider = $dbProvider;
+            }
+            if (empty($model)) {
+                $model = $config['vision_model'] ?? $config['default_model'] ?? 'gemini-1.5-pro';
+            }
         }
 
-        // Use vision model if available, otherwise default model
-        $model = $options['model'] ?? $config['vision_model'] ?? $config['default_model'] ?? 'gemini-1.5-pro';
-        $provider = $config['provider_code'];
+        // Override model if specified in options
+        if (!empty($options['model'])) {
+            $model = $options['model'];
+        }
 
-        // Decrypt/get API key
+        // Log provider selection for debugging
+        error_log("[ai_vision_extract] Using provider: $provider, model: $model, db_config: " . json_encode($config));
+
+        // Only gemini or groq are supported for vision extraction
+        $allowedProviders = ['gemini', 'groq'];
+        if (!in_array($provider, $allowedProviders, true)) {
+            $provider = 'gemini'; // Default fallback
+            error_log("[ai_vision_extract] Warning: Invalid provider from DB, defaulting to gemini");
+        }
+
+        // Decrypt/get API key - provider-specific only (no cross-fallback to avoid wrong key usage)
         $encryptedKey = $config['api_key_encrypted'] ?? '';
         $apiKey = !empty($encryptedKey) ? ai_decrypt_api_key($encryptedKey) : '';
         if (empty($apiKey)) {
-            $apiKey = getenv(strtoupper($provider) . '_API_KEY') ?:
-                      getenv('GOOGLE_API_KEY') ?:
-                      getenv('OPENAI_API_KEY') ?:
-                      getenv('GROQ_API_KEY') ?:
-                      getenv('OPENROUTER_API_KEY');
+            // Try provider-specific env var first
+            switch ($provider) {
+                case 'gemini':
+                    $apiKey = getenv('GOOGLE_API_KEY') ?: getenv('GEMINI_API_KEY') ?: '';
+                    break;
+                case 'openai':
+                    $apiKey = getenv('OPENAI_API_KEY') ?: getenv('CHATGPT_API_KEY') ?: '';
+                    break;
+                case 'groq':
+                    $apiKey = getenv('GROQ_API_KEY') ?: '';
+                    break;
+                case 'openrouter':
+                    $apiKey = getenv('OPENROUTER_API_KEY') ?: '';
+                    break;
+                default:
+                    $apiKey = getenv(strtoupper($provider) . '_API_KEY') ?: '';
+            }
+            // Only fall back to gemini env if provider supports it and no key configured
+            if (empty($apiKey) && in_array($provider, ['gemini', 'groq', 'openrouter'], true)) {
+                error_log('[ai_vision_extract] Warning: API key not found for provider ' . $provider);
+            }
         }
 
         if (empty($apiKey)) {
@@ -678,7 +761,22 @@ if (!function_exists('ai_vision_extract')) {
         ];
 
         if (!in_array($fileType, $allowedTypes, true)) {
-            return ['success' => false, 'response' => '', 'error' => 'Tipe file tidak didukung: ' . $fileType];
+            return [
+                'success' => false,
+                'response' => '',
+                'raw_response' => '',
+                'error' => 'Tipe file tidak didukung: ' . $fileType
+            ];
+        }
+
+        // PDF files are not supported by vision APIs
+        if ($fileType === 'application/pdf') {
+            return [
+                'success' => false,
+                'response' => '',
+                'raw_response' => '',
+                'error' => 'File PDF tidak didukung oleh AI Vision. Mohon konversi ke gambar (JPG/PNG) terlebih dahulu.'
+            ];
         }
 
         // Read file content
@@ -692,13 +790,11 @@ if (!function_exists('ai_vision_extract')) {
             case 'gemini':
                 $result = ai_call_gemini_vision($apiKey, $model, $prompt, $fileContent, $fileType);
                 break;
-            case 'openai':
-                $result = ai_call_openai_vision($apiKey, $model, $prompt, $fileContent, $fileType);
-                break;
             case 'groq':
                 $result = ai_call_groq_vision($apiKey, $model, $prompt, $fileContent, $fileType);
                 break;
             default:
+                error_log("[ai_vision_extract] ERROR: Unexpected provider '$provider' - using gemini as fallback");
                 $result = ai_call_gemini_vision($apiKey, $model, $prompt, $fileContent, $fileType);
         }
 
@@ -753,9 +849,11 @@ if (!function_exists('ai_call_gemini_vision')) {
             if ($httpCode === 200) {
                 $apiResult = json_decode($response, true);
                 $raw = $apiResult['candidates'][0]['content']['parts'][0]['text'] ?? '';
+                $cleaned = clean_ai_response($raw);
                 return [
                     'success' => true,
-                    'response' => trim(str_replace(['```json', '```'], '', $raw))
+                    'response' => $cleaned,
+                    'raw_response' => $raw
                 ];
             }
 
@@ -764,7 +862,9 @@ if (!function_exists('ai_call_gemini_vision')) {
 
         return [
             'success' => false,
-            'error' => "Gemini Vision API gagal (HTTP {$httpCode}): " . ($response ?: $curlError)
+            'error' => "Gemini Vision API gagal (HTTP {$httpCode}): " . ($response ?: $curlError),
+            'raw_response' => $response ?: '',
+            'http_code' => $httpCode
         ];
     }
 }
@@ -813,15 +913,19 @@ if (!function_exists('ai_call_openai_vision')) {
         if ($httpCode === 200) {
             $apiResult = json_decode($response, true);
             $raw = $apiResult['choices'][0]['message']['content'] ?? '';
+            $cleaned = clean_ai_response($raw);
             return [
                 'success' => true,
-                'response' => trim(str_replace(['```json', '```'], '', $raw))
+                'response' => $cleaned,
+                'raw_response' => $raw
             ];
         }
 
         return [
             'success' => false,
-            'error' => "OpenAI Vision API gagal (HTTP {$httpCode}): " . ($response ?: 'No response')
+            'error' => "OpenAI Vision API gagal (HTTP {$httpCode}): " . ($response ?: 'No response'),
+            'raw_response' => $response ?: '',
+            'http_code' => $httpCode
         ];
     }
 }
@@ -869,15 +973,19 @@ if (!function_exists('ai_call_groq_vision')) {
         if ($httpCode === 200) {
             $apiResult = json_decode($response, true);
             $raw = $apiResult['choices'][0]['message']['content'] ?? '';
+            $cleaned = clean_ai_response($raw);
             return [
                 'success' => true,
-                'response' => trim($raw)
+                'response' => $cleaned,
+                'raw_response' => $raw
             ];
         }
 
         return [
             'success' => false,
-            'error' => "Groq Vision API gagal (HTTP {$httpCode}): " . ($response ?: 'No response')
+            'error' => "Groq Vision API gagal (HTTP {$httpCode}): " . ($response ?: 'No response'),
+            'raw_response' => $response ?: '',
+            'http_code' => $httpCode
         ];
     }
 }
@@ -888,31 +996,34 @@ if (!function_exists('ai_call_groq_vision')) {
  */
 if (!function_exists('get_open_po_items_for_matching')) {
     function get_open_po_items_for_matching($db): array {
+        // [FIX 2026-12-17] Updated to match actual DB schema:
+        // - po_items.unit is VARCHAR (code like "PCS", "KG"), not bigint ID
+        // - m_unit.code column does not exist, use poi.unit as UOM
+        // - budget_items has no work_package_id column
+        // - materials.material_name (not materials.name)
+        // - m_suppliers.name (not m_suppliers.supplier_name)
         $sql = "
             SELECT
                 poi.id AS po_item_id,
                 po.po_number AS po_no,
                 po.id AS po_id,
                 m.material_code AS item_code,
-                m.name AS item_name,
+                m.material_name AS item_name,
                 poi.qty,
                 poi.unit_price,
-                poi.uom,
-                coa.code AS uom_code,
+                COALESCE(NULLIF(poi.unit, ''), 'pcs') AS uom,
                 po.supplier_id,
                 sup.name AS supplier_name,
-                pi.budget_item_id,
-                bi.work_package_id,
-                wp.no AS work_package_no,
+                poi.budget_item_id,
+                NULL AS work_package_id,
+                NULL AS work_package_no,
                 bi.project_id,
                 pr.name AS project_name
             FROM po_items poi
             JOIN purchase_orders po ON po.id = poi.po_id
             JOIN materials m ON m.id = poi.material_id
-            LEFT JOIN m_unit coa ON coa.id = poi.unit_id
             LEFT JOIN m_suppliers sup ON sup.id = po.supplier_id
             LEFT JOIN budget_items bi ON bi.id = poi.budget_item_id
-            LEFT JOIN spk_tasks wp ON wp.id = bi.work_package_id
             LEFT JOIN projects pr ON pr.id = bi.project_id
             WHERE po.status IN ('Disetujui', 'Approved', 'Selesai')
             AND poi.qty > 0

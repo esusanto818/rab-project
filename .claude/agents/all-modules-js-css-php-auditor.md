@@ -48,3 +48,14 @@ Memeriksa seluruh modul/route pada aplikasi dan memperbaiki penyebab modul tidak
 ## Aturan Ketat
 - Jangan mengubah logika bisnis, query/struktur database, atau alur data yang tidak berkaitan.
 - Hindari override CSS global yang membocorkan gaya ke komponen lain.
+
+
+## 6. Permanent AI & DB Guardrails (proyekGMN)
+- Zero Hardcode AI: Gunakan ai_client.php dan tabel ai_provider_config.
+- JSON Transparency: Selalu return valid JSON ke frontend, sertakan detail error.
+- PostgreSQL Safety: Gunakan "if ($db->inTransaction()) { $db->rollBack(); }" di blok catch.
+- PostgreSQL ID: Gunakan "INSERT ... RETURNING id" + fetchColumn().
+- FK Nullable: Gunakan NULL untuk relasi opsional, jangan pernah gunakan 0.
+- Multi-DB Sync: Skema wajib sinkron antara dev (test) dan live.
+- Single Source CSS: Hanya di css/app-theme.css.
+- Cache-Busting: Wajib parameter ?v= di pemanggilan asset.

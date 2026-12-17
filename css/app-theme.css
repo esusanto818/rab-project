@@ -8350,3 +8350,659 @@ html body .x-grid3-cell-inner .grn-supplier-name {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+
+/* ============================================================================
+   SMART GRN MODULE - Button & Modal Styling
+   Fixes: Button proportions, MessageBox styling, ExtJS grid cells
+   ============================================================================ */
+
+/* ExtJS 3.4.1 Button proportions - fixed width for consistent layout */
+.x-toolbar button,
+.x-btn,
+.x-btn-over,
+.x-btn-select {
+    min-width: 80px !important;
+    padding: 4px 10px !important;
+    height: 26px !important;
+    line-height: 18px !important;
+    box-sizing: border-box !important;
+}
+
+/* Upload File button - primary button styling */
+.btn-upload {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    border: 1px solid #059669 !important;
+    color: #ffffff !important;
+    padding: 4px 16px !important;
+    min-width: 110px !important;
+}
+
+.btn-upload:hover {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+    border-color: #10b981 !important;
+}
+
+/* Smart GRN Dialog/MessageBox button styling */
+.x-window-buttons * {
+    min-width: 80px !important;
+    padding: 6px 14px !important;
+    height: 28px !important;
+}
+
+/* OK button in MessageBox - green/primary style */
+.x-window-buttons .x-btn-first {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    border: 1px solid #059669 !important;
+    color: #ffffff !important;
+}
+
+.x-window-buttons .x-btn-first:hover {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+}
+
+/* Cancel button in MessageBox - secondary/gray style */
+.x-window-buttons .x-btn-last {
+    background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%) !important;
+    border: 1px solid #6b7280 !important;
+    color: #ffffff !important;
+    margin-left: 8px !important;
+}
+
+.x-window-buttons .x-btn-last:hover {
+    background: linear-gradient(135deg, #7c3aed 0%, #6b7280 100%) !important;
+}
+
+/* Upload File toolbar button - specific styling */
+#divMainGrid .x-toolbar button[iconCls="btn-upload"] {
+    min-width: 120px !important;
+    padding: 4px 12px !important;
+}
+
+/* Grid cell text color fixes for better readability */
+.x-grid3-cell-inner {
+    color: #2d3748 !important;
+}
+
+.x-grid3-row-over {
+    background-image: none !important;
+    background-color: rgba(96, 165, 250, 0.15) !important;
+}
+
+.x-grid3-row-selected {
+    background-image: none !important;
+    background-color: rgba(59, 130, 246, 0.25) !important;
+}
+
+/* Grid cell hover state */
+.x-grid3-cell-over .x-grid3-cell-inner {
+    color: #1e40af !important;
+}
+
+/* Status badges */
+.badge-success {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+    color: #ffffff !important;
+    padding: 2px 8px !important;
+    border-radius: 4px !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+}
+
+.badge-warning {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+    color: #ffffff !important;
+    padding: 2px 8px !important;
+    border-radius: 4px !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+}
+
+.badge-error {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
+    color: #ffffff !important;
+    padding: 2px 8px !important;
+    border-radius: 4px !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+}
+
+/* Status indicators */
+.sg-status-matched { color: #15803d !important; font-weight: 500 !important; }
+.sg-status-qty-diff { color: #ca8a04 !important; font-weight: 500 !important; }
+.sg-status-unknown { color: #6b7280 !important; font-weight: 500 !important; }
+
+/* Detail panel styling */
+.sg-detail-wrapper {
+    display: flex;
+    flex-direction: row;
+    gap: 16px;
+}
+
+.sg-detail-wrapper .left-panel,
+.sg-detail-wrapper .right-panel {
+    flex: 1;
+    min-width: 0;
+}
+
+.left-panel {
+    background: linear-gradient(135deg, #0c1426 0%, #111c33 100%) !important;
+    border: 1px solid rgba(56, 189, 248, 0.2) !important;
+    border-radius: 8px !important;
+    padding: 16px !important;
+}
+
+.right-panel {
+    background: linear-gradient(135deg, #0c1426 0%, #111c33 100%) !important;
+    border: 1px solid rgba(56, 189, 248, 0.2) !important;
+    border-radius: 8px !important;
+    padding: 16px !important;
+}
+
+.detail-title {
+    color: #ffffff !important;
+    font-size: 18px !important;
+    font-weight: 600 !important;
+    margin: 0 0 12px 0 !important;
+}
+
+.detail-section {
+    color: #cbd5e1 !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    margin: 0 0 8px 0 !important;
+}
+
+.detail-summary {
+    margin-top: 12px !important;
+}
+
+.detail-row {
+    color: #e2e8f0 !important;
+    font-size: 13px !important;
+    margin: 4px 0 !important;
+}
+
+.detail-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin-top: 8px !important;
+}
+
+.detail-table th {
+    background: rgba(96, 165, 250, 0.15) !important;
+    color: #ffffff !important;
+    padding: 8px 6px !important;
+    text-align: left !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.3) !important;
+}
+
+.detail-table td {
+    padding: 8px 6px !important;
+    border-bottom: 1px solid rgba(200, 200, 200, 0.15) !important;
+    color: #cbd5e1 !important;
+    font-size: 12px !important;
+}
+
+/* Image/File preview styling */
+.sg-image-preview {
+    max-width: 100% !important;
+    max-height: 250px !important;
+    object-fit: contain !important;
+    border: 1px solid rgba(56, 189, 248, 0.3) !important;
+    border-radius: 6px !important;
+    background: #0c1426 !important;
+}
+
+.sg-image-preview iframe {
+    width: 100% !important;
+    height: 250px !important;
+    border: 1px solid rgba(56, 189, 248, 0.3) !important;
+    border-radius: 6px !important;
+}
+
+/* Empty message styling */
+.empty-msg {
+    color: #6b7280 !important;
+    text-align: center !important;
+    padding: 20px !important;
+    font-style: italic !important;
+}
+
+/* ============================================================================
+   SMART GRN MODULE - Button & Input File Styling (v2)
+   Spesifik untuk router?id=175 - Smart GRN Multimodal
+   ============================================================================ */
+
+/* File input styling - modern dark theme */
+input[type="file"] {
+    display: none;
+}
+
+/* File selector button - ExtJS style */
+/* File input - make visible in forms */
+.x-form-field-wrap input[type="file"],
+input[type="file"] {
+    opacity: 1 !important;
+    visibility: visible !important;
+    display: inline-block !important;
+    position: relative !important;
+    width: auto !important;
+    max-width: 100% !important;
+}
+
+/* File input text styling - show selected filename */
+input[type="file"]::-webkit-file-upload-button,
+input[type="file"]::file-selector-button {
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%) !important;
+    border: 1px solid #475569 !important;
+    color: #f8fafc !important;
+    padding: 0 12px !important;
+    height: 30px !important;
+    min-width: 100px !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    border-radius: 4px !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    box-sizing: border-box !important;
+}
+
+/* Hide the default file input text and style the container */
+input[type="file"]::-webkit-feedback-icon {
+    display: none !important;
+}
+
+input[type="file"] {
+    padding: 0 !important;
+}
+
+/* Firefox file input button */
+input[type="file"]::file-selector-button {
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%) !important;
+    border: 1px solid #475569 !important;
+    color: #f8fafc !important;
+    padding: 0 12px !important;
+    height: 30px !important;
+    min-width: 100px !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    border-radius: 4px !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    box-sizing: border-box !important;
+}
+
+/* Custom file input button styling */
+input[type="file"]::file-selector-button {
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%) !important;
+    border: 1px solid #475569 !important;
+    color: #f1f5f9 !important;
+    padding: 4px 12px !important;
+    height: 30px !important;
+    min-width: 100px !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    border-radius: 5px !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    box-sizing: border-box !important;
+}
+
+input[type="file"]::file-selector-button:hover {
+    background: linear-gradient(135deg, #2d3748 0%, #475569 100%) !important;
+    border-color: #64748b !important;
+}
+
+input[type="file"]::file-selector-button:active {
+    transform: translateY(1px) !important;
+}
+
+input[type="file"]::file-selector-text {
+    color: #cbd5e1 !important;
+    padding-left: 8px !important;
+}
+
+/* Modal Window Footer Buttons - Batal & Proses AI Ekstraksi */
+.x-window-footer .x-btn,
+.x-window-buttons .x-btn {
+    height: 34px !important;
+    min-width: 110px !important;
+    padding: 0 16px !important;
+    margin: 0 5px !important;
+    box-sizing: border-box !important;
+    border-radius: 6px !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    transition: all 0.2s ease !important;
+}
+
+/* Cancel/Batal button - secondary neutral dark */
+.x-window-footer .x-btn-last,
+.x-window-buttons .x-btn-last,
+.btn-cancel,
+button.cancel-btn {
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%) !important;
+    border: 1px solid #475569 !important;
+    color: #e2e8f0 !important;
+}
+
+.x-window-footer .x-btn-last:hover,
+.x-window-buttons .x-btn-last:hover,
+.btn-cancel:hover,
+button.cancel-btn:hover {
+    background: linear-gradient(135deg, #2d3748 0%, #475569 100%) !important;
+    border-color: #64748b !important;
+}
+
+/* Primary Action Button - Proses AI Ekstraksi */
+.x-window-footer .x-btn-first,
+.x-window-buttons .x-btn-first,
+.btn-primary,
+button.primary-btn,
+.btn-process-ai {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    border: 1px solid #059669 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 4px rgba(5, 150, 105, 0.3) !important;
+}
+
+.x-window-footer .x-btn-first:hover,
+.x-window-buttons .x-btn-first:hover,
+.btn-primary:hover,
+button.primary-btn:hover,
+.btn-process-ai:hover {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+    border-color: #10b981 !important;
+    box-shadow: 0 2px 6px rgba(16, 185, 129, 0.4) !important;
+}
+
+/* MessageBox Buttons - OK, Yes, No */
+.x-window-dlg .x-btn,
+.x-message-box .x-btn {
+    height: 32px !important;
+    min-width: 100px !important;
+    padding: 0 14px !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    border-radius: 6px !important;
+    box-sizing: border-box !important;
+    transition: all 0.2s ease !important;
+}
+
+/* MessageBox OK button - primary */
+.x-message-box .x-btn-first,
+.x-message-box .x-btn-first * {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    border: 1px solid #059669 !important;
+    color: #ffffff !important;
+}
+
+.x-message-box .x-btn-first:hover {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+}
+
+/* MessageBox Yes button - secondary */
+.x-message-box .x-btn-yes,
+.x-message-box .x-btn-yes * {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;
+    border: 1px solid #3b82f6 !important;
+    color: #ffffff !important;
+}
+
+.x-message-box .x-btn-yes:hover {
+    background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%) !important;
+}
+
+/* MessageBox No/Cancel button - neutral */
+.x-message-box .x-btn-no,
+.x-message-box .x-btn-no *,
+.x-message-box .x-btn-last {
+    background: linear-gradient(135deg, #64748b 0%, #475569 100%) !important;
+    border: 1px solid #64748b !important;
+    color: #ffffff !important;
+}
+
+.x-message-box .x-btn-no:hover,
+.x-message-box .x-btn-no *:hover {
+    background: linear-gradient(135deg, #738392 0%, #64748b 100%) !important;
+}
+
+/* Toolbar Upload File Button */
+#divMainGrid .x-toolbar .x-btn[iconCls="btn-upload"],
+.x-toolbar .btn-upload {
+    height: 32px !important;
+    min-width: 120px !important;
+    padding: 0 14px !important;
+    border-radius: 6px !important;
+    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    border: 1px solid #059669 !important;
+    color: #ffffff !important;
+}
+
+#divMainGrid .x-toolbar .x-btn[iconCls="btn-upload"]:hover,
+.x-toolbar .btn-upload:hover {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+    border-color: #10b981 !important;
+}
+
+/* Toolbar button inner content alignment */
+#divMainGrid .x-toolbar .x-btn[iconCls="btn-upload"] .x-btn-inner,
+.x-toolbar .btn-upload .x-btn-inner {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+}
+
+/* Icon styling for toolbar button */
+#divMainGrid .x-toolbar .x-btn[iconCls="btn-upload"] .x-btn-over .x-btn-icon,
+.x-toolbar .btn-upload .x-btn-icon {
+    background-image: none !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+}
+
+/* Modal Window Close Button */
+.x-window .x-btn-close {
+    background: linear-gradient(135deg, #64748b 0%, #475569 100%) !important;
+    border: 1px solid #64748b !important;
+    color: #ffffff !important;
+}
+
+.x-window .x-btn-close:hover {
+    background: linear-gradient(135deg, #738392 0%, #64748b 100%) !important;
+}
+
+/* Form Field Label alignment */
+.x-form-label-top .x-form-label {
+    color: #94a3b8 !important;
+    font-size: 13px !important;
+}
+
+/* Form field wrapper alignment */
+.x-form-field-wrap {
+    border-radius: 6px !important;
+    border: 1px solid #334155 !important;
+}
+
+.x-form-field-wrap input,
+.x-form-field-wrap select,
+.x-form-field-wrap .x-form-text {
+    height: 32px !important;
+    padding: 0 10px !important;
+    font-size: 13px !important;
+}
+
+/* ExtJS grid toolbar item spacing */
+.x-toolbar .xtbtn {
+    margin-right: 8px !important;
+}
+
+/* ComboBox loading text styling */
+.x-load-mask .x-mask-loading {
+    color: #ffffff !important;
+    font-size: 14px !important;
+}
+
+/* Processing message styling */
+.x-mask-loading {
+    font-size: 14px !important;
+    color: #ffffff !important;
+}
+
+
+/* ==========================================================
+   SMART GRN 3-WAY MATCH STYLES
+   Added: 2026-12-17
+   ========================================================== */
+
+/* Header Cards - 4-kartu ringkasan */
+.sg-header-cards {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 16px 0;
+}
+
+.sg-card {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 16px;
+    flex: 1;
+    min-width: 160px;
+    backdrop-filter: blur(10px);
+}
+
+.sg-card-title {
+    font-size: 11px;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+}
+
+.sg-card-value {
+    font-size: 14px;
+    font-weight: 600;
+    color: #f8fafc;
+}
+
+/* Detail View Layout */
+.sg-detail-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.left-panel, .right-panel {
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 12px;
+    padding: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.sg-image-preview {
+    max-width: 100%;
+    max-height: 200px;
+    object-fit: contain;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    margin-bottom: 16px;
+}
+
+.detail-title {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0 0 16px 0;
+    color: #f8fafc;
+}
+
+.detail-section {
+    font-size: 14px;
+    font-weight: 500;
+    margin: 0 0 12px 0;
+    color: #94a3b8;
+}
+
+.detail-summary {
+    margin-top: 12px;
+}
+
+.detail-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    font-size: 13px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.discrepancy-note {
+    background: rgba(245, 158, 118, 0.1);
+    border: 1px solid rgba(245, 158, 118, 0.3);
+    border-radius: 4px;
+    padding: 8px 12px;
+    margin-top: 8px;
+    font-size: 12px;
+    color: #fbbf24;
+}
+
+/* AI Evaluation Panel */
+.sg-ai-evaluation {
+    margin-top: 16px;
+    padding: 12px;
+    background: rgba(99, 102, 241, 0.1);
+    border: 1px solid rgba(99, 102, 241, 0.3);
+    border-radius: 8px;
+}
+
+.sg-eval-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #6366f1;
+    margin-bottom: 8px;
+}
+
+.sg-eval-item {
+    margin-bottom: 6px;
+    font-size: 12px;
+}
+
+/* 3-Way Match Grid */
+.detail-table.sg-po-comparison-grid {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.detail-table.sg-po-comparison-grid th {
+    background: rgba(255, 255, 255, 0.05);
+    padding: 10px 8px;
+    text-align: left;
+    font-size: 11px;
+    color: #94a3b8;
+    border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+    text-transform: uppercase;
+}
+
+.detail-table.sg-po-comparison-grid td {
+    padding: 10px 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.sg-diff-match { color: #6ee7b7; font-weight: 600; }
+.sg-diff-positive { color: #f87171; font-weight: 600; }
+.sg-diff-negative { color: #eab308; font-weight: 600; }
+
+/* Status badges */
+.badge-success { background: #22c55e; color: #ffffff; padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+.badge-warning { background: #f59e0b; color: #ffffff; padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+.badge-error { background: #ef4444; color: #ffffff; padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+
+/* Smart GRN status badges */
+.sg-status-matched { background: #22c55e; color: #ffffff; padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+.sg-status-qty-diff { background: #f59e0b; color: #ffffff; padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+.sg-status-unknown { background: #6b7280; color: #ffffff; padding: 2px 8px; border-radius: 4px; font-size: 11px; }

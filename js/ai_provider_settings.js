@@ -5,8 +5,9 @@
   Pattern       : Based on m.fiscalconfig.js (r2.1.0)
 
   IMPLEMENTATION NOTES:
-  - Show/Hide API Key uses native ExtJS 3.4.1 Checkbox component with boxLabel
-  - Checkbox state toggles input type between 'password' and 'text'
+  - [CHANGED] Show/Hide API Key memakai tombol ikon mata (material-icons) di dalam field,
+    menggantikan checkbox "Tampilkan API Key"
+  - Klik tombol mengubah type input antara 'password' (ikon mata) dan 'text' (ikon mata coret)
   - Helper function resetApiKeyField() ensures consistent reset on all actions
   - All reset points: #addData, #editData, #saveEdit, #discardEdit handlers
 */
@@ -15,8 +16,40 @@ Ext.onReady(function () {
     // ==========================================
     // Show/Hide API Key Toggle Handler
     // ==========================================
-    function toggleApiKeyVisibility(checked) {
-        fldApiKeyInput.getEl().dom.type = checked ? 'text' : 'password';
+    // [CHANGED] tombol mata menggantikan checkbox
+    var eyeBtn = null;      // elemen <a> tombol mata, dibuat saat field API Key ter-render
+
+    // show = true -> teks terlihat + ikon mata coret; false -> tersembunyi + ikon mata
+    function setApiKeyVisible(show) {
+        if (!fldApiKeyInput || !fldApiKeyInput.getEl()) { return; }
+        fldApiKeyInput.getEl().dom.type = show ? 'text' : 'password';
+        if (eyeBtn) {
+            eyeBtn.firstChild.innerHTML = show ? 'visibility_off' : 'visibility';
+            eyeBtn.title = show ? 'Sembunyikan API Key' : 'Tampilkan API Key';
+            eyeBtn.style.color = show ? '#ef4444' : '#f5c518';   // [CHANGED] merah = key terbuka, kuning = tersembunyi
+        }
+    }
+
+    // [NEW] pasang tombol mata di dalam kolom input API Key (posisi kanan)
+    function attachApiKeyEye(f) {
+        var dom = f.getEl().dom;
+        var wrap = dom.parentNode;                 // div.x-form-element
+        wrap.style.position = 'relative';
+        dom.style.paddingRight = '44px';           // [CHANGED] ruang lebih lebar agar teks tidak tertutup ikon
+
+        eyeBtn = document.createElement('a');
+        eyeBtn.href = 'javascript:void(0);';
+        eyeBtn.tabIndex = -1;                      // tidak ikut urutan Tab
+        eyeBtn.title = 'Tampilkan API Key';
+        eyeBtn.style.cssText = 'position:absolute;right:24px;top:50%;margin-top:-10px;width:20px;height:20px;' +      // [CHANGED] right 8px -> 24px: masuk ke dalam box
+                               'line-height:20px;text-align:center;cursor:pointer;color:#f5c518;' +         // [CHANGED] kuning saat tersembunyi
+                               'text-decoration:none;z-index:2;';
+        eyeBtn.innerHTML = '<i class="material-icons" style="font-size:18px;line-height:20px;">visibility</i>';
+        eyeBtn.onclick = function () {
+            setApiKeyVisible(dom.type === 'password');
+            return false;
+        };
+        wrap.appendChild(eyeBtn);
     }
 
     Ext.QuickTips.init();
@@ -228,20 +261,10 @@ Ext.onReady(function () {
             type: 'password',
             autocomplete: 'new-password',
             'data-lpignore': 'true'
-        }
-    });
-
-    // Checkbox to show/hide API Key - placed below the field
-    var fldToggleApiKey = new Ext.form.Checkbox({
-        boxLabel: 'Tampilkan API Key',
-        id: 'toggle_api_key',
-        name: 'toggle_api_key',
-        cls: 'fieldCheckClass regular-checkbox',
-        checked: false,
+        },
+        // [CHANGED] checkbox "Tampilkan API Key" dihapus; diganti tombol mata di dalam field
         listeners: {
-            check: function(cmp, checked) {
-                toggleApiKeyVisibility(checked);
-            }
+            afterrender: function (f) { attachApiKeyEye(f); }
         }
     });
 
@@ -274,8 +297,7 @@ Ext.onReady(function () {
             { items: fldCode },
             { items: fldName },
             { items: fldBaseUrl },
-            { items: fldApiKeyContainer },
-            { items: fldToggleApiKey },
+            { items: fldApiKeyContainer },      // [CHANGED] checkbox toggle dihapus dari layout
             { items: fldDefaultModel },
             { items: fldVisionModel },
             { items: fldTemp },
@@ -290,9 +312,9 @@ Ext.onReady(function () {
     frmEditor.on('clientvalidation', function (f, valid) { if (!valid) { saveEditDisable(); } else { saveEditEnable(); } });
 
     // Helper function to reset API key field to password mode
+    // [CHANGED] kembalikan ke mode tersembunyi (type password + ikon mata)
     function resetApiKeyField() {
-        fldApiKeyInput.getEl().dom.type = 'password';
-        fldToggleApiKey.setValue(false);
+        setApiKeyVisible(false);
     }
 
     // ------------------------------------------------------------

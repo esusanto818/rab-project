@@ -43,3 +43,14 @@ Until the user explicitly declares the CSS phase complete:
   - `--border-soft: rgba(56, 189, 248, 0.15)` | `--border-strong: rgba(56, 189, 248, 0.3)`
   - `--hover-bg: #16233d` | `--hover-bg-strong: #1e2f52` | `--hover-text: #ffffff`
 - **Haram diubah palet hex dashboard saat audit modul lain.** Jika suatu modul membutuhkan penyesuaian warna, harus menggunakan variabel CSS yang sudah ada atau meminta persertujuan pengguna terlebih dahulu. Light Theme (`[data-theme="light"]`) tetap utuh dan tidak terkena freeze ini.
+  
+## 6. Permanent AI & DB Guardrails
+- **Zero Hardcode AI:** DILARANG keras hardcode API Key atau konfigurasi model. Gunakan tabel `ai_provider_config` atau environment variables via `ai_client.php`.
+- **JSON Transparency:** AI response wajib dikembalikan sebagai valid JSON ke frontend. Jika gagal, kirim detail error (`message`, `provider`, `model`) agar transparan ke user.
+- **PostgreSQL Transaction Safety:** Gunakan `if ($db->inTransaction()) { $db->rollBack(); }` di blok `catch` untuk mencegah error "no active transaction" dan menjaga kejelasan error SQL asli.
+- **PostgreSQL RETURNING id:** Gunakan `INSERT ... RETURNING id` dan `fetchColumn()` (bukan `lastInsertId()`) untuk mengambil ID baru secara akurat pada tabel PostgreSQL.
+- **Foreign Key Integrity:** Gunakan `NULL` untuk relasi opsional (mis. `po_id`), JANGAN pernah mengirim `0` karena akan memicu FK violation.
+- **Multi-DB Sync:** Pastikan skema dan data krusial (menu, rules) sinkron antara `proyekGMN_test` and `proyekGMN` (LIVE).
+- **Single Source CSS:** Seluruh styling baru wajib masuk ke `css/app-theme.css`, dilarang menaruh blok `<style>` di views atau styling manual di JS.
+- **Mandatory Cache-Busting:** Gunakan pola `?v=<?php echo @filemtime(...) ?: time(); ?>` pada setiap pemanggilan JS/CSS di file `.php` agar perubahan UI langsung terlihat.
+

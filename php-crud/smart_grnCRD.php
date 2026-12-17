@@ -1,9 +1,8 @@
 <?php
 /**
- * Smart GRN Multimodal CRD
+ * Smart GRN Multimodal CRD - FINAL VERSION
  * ============================================================
- * Backend CRUD controller for Smart GRN extraction and matching.
- * Supports: file upload, AI extraction, PO matching, auto-approval
+ * Features: AI Vision, PO Auto-Match, 3-Way Match Display, Enhanced Validation
  * Database: proyekGMN_test
  * ============================================================
  */
@@ -45,6 +44,64 @@ function grnPgOrFail($result, $context = '') {
     return $result;
 }
 
+// [FIX 2026-12-17] Extended file validation - case insensitive
+function validate_grn_file_extended($file, $userId): array {
+    if (!isset($file['tmp_name']) || !isset($file['name'])) {
+        return ['success' => false, 'path' => null, 'error' => 'File tidak valid'];
+    }
+
+    $originalName = basename($file['name']);
+    $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+
+    // Case-insensitive extension check
+    $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'pdf'];
+    if (!in_array($extension, $allowedExtensions, true)) {
+        return ['success' => false, 'path' => null, 'error' => "Tipe file tidak didukung: {$extension}. Diizinkan: " . implode(', ', $allowedExtensions)];
+    }
+
+    // Validate file size (max 10MB)
+    if ($file['size'] > 10 * 1024 * 1024) {
+        return ['success' => false, 'path' => null, 'error' => 'File terlalu besar (maks 10MB). Ukuran: ' . round($file['size'] / 1024 / 1024, 2) . 'MB'];
+    }
+
+    // Check file content type
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $mimeType = finfo_file($finfo, $file['tmp_name']);
+    finfo_close($finfo);
+
+    // Extended MIME types (case-insensitive matching not possible for MIME, handled by finfo)
+    $allowedMimeTypes = [
+        'application/pdf',
+        'image/jpeg', 'image/jpg', 'image/pjpeg', 'image/x-png',
+        'image/png', 'image/webp', 'image/gif'
+    ];
+
+    if (!in_array($mimeType, $allowedMimeTypes, true)) {
+        return ['success' => false, 'path' => null, 'error' => "Tipe MIME tidak didukung: {$mimeType}. Ekstensi: {$extension}"];
+    }
+
+    // Generate safe filename
+    $datePath = date('Y/m');
+    $uploadDir = BASE_PATH . '/uploads/smart_grn/' . $datePath;
+
+    if (!is_dir($uploadDir)) {
+        mkdir($uploadDir, 0755, true);
+    }
+
+    $safeFilename = 'grn_' . $userId . '_' . time() . '_' . uniqid() . '.' . $extension;
+    $targetPath = $uploadDir . '/' . $safeFilename;
+
+    // Move uploaded file
+    if (!move_uploaded_file($file['tmp_name'], $targetPath)) {
+        return ['success' => false, 'path' => null, 'error' => 'Gagal menyimpan file'];
+    }
+
+    // Return relative path from BASE_PATH
+    $relativePath = 'uploads/smart_grn/' . $datePath . '/' . $safeFilename;
+
+    return ['success' => true, 'path' => $relativePath, 'error' => null, 'mime' => $mimeType, 'ext' => $extension];
+}
+
 try {
     switch ($task) {
 
@@ -76,8 +133,8 @@ try {
         case 'get_open_po':
             $sql = "
                 SELECT poi.id, po.po_number AS po_no,
-                       m.material_code, m.name AS item_name,
-                       poi.qty, poi.unit_price, poi.uom,
+                       m.material_code, m.material_name AS item_name,
+                       poi.qty, poi.unit_price, poi.unit AS uom,
                        sup.name AS supplier_name, po.supplier_id,
                        (SELECT COALESCE(SUM(gd.qty_received), 0)
                         FROM grn_dtl gd
@@ -115,7 +172,7 @@ try {
             }
 
             $file = $_FILES['document'];
-            
+
             // Check upload error code
             if ($file['error'] !== UPLOAD_ERR_OK) {
                 $errorMessages = [
@@ -129,27 +186,38 @@ try {
                 ];
                 $msg = $errorMessages[$file['error']] ?? 'Gagal mengunggah file (kode error: ' . $file['error'] . ')';
                 http_response_code(400);
-                echo json_encode(['success' => false, 'message' => $msg]);
+                echo json_encode(['success' => false, 'message' => $msg, 'error_code' => $file['error']]);
                 exit;
             }
 
-            // Use the upload function which provides detailed errors
-            $uploadResult = upload_grn_file($file, $_SESSION['user_id']);
+            // Use the extended validation function
+            $uploadResult = validate_grn_file_extended($file, $_SESSION['user_id']);
             if (!$uploadResult['success']) {
                 http_response_code(400);
-                echo json_encode(['success' => false, 'message' => $uploadResult['error'] ?? 'Gagal mengunggah file']);
+                echo json_encode([
+                    'success' => false,
+                    'message' => $uploadResult['error'],
+                    'mime' => $uploadResult['mime'] ?? null,
+                    'extension' => $uploadResult['ext'] ?? null
+                ]);
                 exit;
             }
 
             // ExtJS 3.4.1 iframe upload requires text/html content-type
             header('Content-Type: text/html; charset=utf-8');
-            echo json_encode(['success' => true, 'path' => $uploadResult['path']]);
+            echo json_encode([
+                'success' => true,
+                'path' => $uploadResult['path'],
+                'mime' => $uploadResult['mime'],
+                'extension' => $uploadResult['extension']
+            ]);
             break;
 
         // CREATE: Process extraction and save
+        // [FIX 2026-12-17] PO resolution: AI-extracted reference > Manual input > NULL
         case 'create':
             $jsonInput = $_REQUEST['extraction_data'] ?? '';
-            $poId = (int)($_REQUEST['po_id'] ?? 0);
+            $manualPoId = isset($_REQUEST['po_id']) ? (int)$_REQUEST['po_id'] : null;
             $filePath = $_REQUEST['file_path'] ?? null;
 
             if (empty($jsonInput)) {
@@ -163,18 +231,12 @@ try {
                 exit;
             }
 
-            // Get supplier info from PO if not in extraction
-            $supplierName = $extractedData['supplier_name'] ?? null;
-            if ($poId > 0) {
-                $supRes = $db->query("SELECT supplier_id, supplier_name FROM purchase_orders WHERE id = $poId");
-                grnPgOrFail($supRes);
-                $poRow = pg_fetch_assoc($supRes);
-                if ($poRow) {
-                    if (empty($supplierName)) {
-                        $supplierName = $poRow['supplier_name'];
-                    }
-                }
-            }
+            // Priority 1: Resolve PO from AI extraction (po_reference) > Manual input > NULL
+            $poResult = resolve_po_from_extraction($db, $extractedData, $manualPoId);
+            $poId = $poResult['po_id'];  // null or valid int, NEVER 0
+            $poNoFromAI = $poResult['po_no'];
+            $supplierName = $extractedData['supplier_name'] ?? $poResult['supplier_name'];
+            $supplierIdFromPO = $poResult['supplier_id'];
 
             // Match with PO
             $extractedItems = $extractedData['items'] ?? [];
@@ -219,9 +281,9 @@ try {
                 $stmt = $db->prepare($insertSql);
                 $stmt->execute([
                     ':grn_no' => $grnNo,
-                    ':po_id' => $poId,
-                    ':po_no' => $extractedData['po_reference'] ?? null,
-                    ':supplier_id' => $extractedData['supplier_id'] ?? null,
+                    ':po_id' => $poId,  // NULL allowed
+                    ':po_no' => $poNoFromAI ?? $extractedData['po_reference'] ?? null,
+                    ':supplier_id' => $supplierIdFromPO ?? $extractedData['supplier_id'] ?? null,
                     ':supplier_name' => $supplierName,
                     ':delivery_note_no' => $extractedData['delivery_note_no'] ?? null,
                     ':delivery_date' => $extractedData['delivery_date'] ?? null,
@@ -240,6 +302,12 @@ try {
 
                 $extractionId = pg_fetch_result($stmt, 0, 'id');
 
+                // Validate extraction ID before proceeding
+                if (empty($extractionId)) {
+                    $db->rollback();
+                    throw new Exception('Gagal mendapatkan ID GRN setelah INSERT - ekstraksi batal');
+                }
+
                 // Insert matched items
                 foreach ($matchedItems as $item) {
                     $itemSql = "
@@ -247,28 +315,27 @@ try {
                             (extraction_id, po_item_id, item_code,
                              item_name_extracted, item_name_matched,
                              qty_po, qty_extracted, qty_received,
-                             uom, unit_price, line_total,
+                             uom, unit_price,
                              match_flag, confidence_score)
                         VALUES
                             (:extraction_id, :po_item_id, :item_code,
                              :item_name_extracted, :item_name_matched,
                              :qty_po, :qty_extracted, :qty_received,
-                             :uom, :unit_price, :line_total,
+                             :uom, :unit_price,
                              :match_flag, :confidence_score)
                     ";
                     $itemStmt = $db->prepare($itemSql);
                     $itemStmt->execute([
                         ':extraction_id' => $extractionId,
-                        ':po_item_id' => $item['po_item_id'],
+                        ':po_item_id' => $item['po_item_id'],  // NULL allowed
                         ':item_code' => $item['item_code'],
                         ':item_name_extracted' => $item['item_name_extracted'],
                         ':item_name_matched' => $item['item_name_matched'],
                         ':qty_po' => $item['po_qty'],
                         ':qty_extracted' => $item['extracted_qty'],
-                        ':qty_received' => $item['qty_received'],
+                        ':qty_received' => $item['qty_received'] ?? 0,
                         ':uom' => $item['uom'],
-                        ':unit_price' => $item['unit_price'],
-                        ':line_total' => $item['line_total'] ?? ($item['extracted_qty'] * $item['unit_price']),
+                        ':unit_price' => (float)$item['unit_price'],
                         ':match_flag' => $item['match_flag'],
                         ':confidence_score' => $item['confidence_score']
                     ]);
@@ -320,6 +387,8 @@ try {
                     'message' => $msg,
                     'id' => (int)$extractionId,
                     'grn_no' => $grnNo,
+                    'po_id' => $poId,
+                    'po_number' => $poNoFromAI ?? $extractedData['po_reference'] ?? null,
                     'match_status' => $matchStatus,
                     'approval_status' => $approvalStatus,
                     'total_amount' => $totalAmount,
@@ -328,7 +397,10 @@ try {
                 ]);
 
             } catch (Exception $e) {
-                $db->rollback();
+                if ($db->inTransaction()) {
+                    $db->rollback();
+                }
+                error_log('[smart_grnCRD] Error in create: ' . $e->getMessage());
                 throw $e;
             }
 
@@ -340,14 +412,20 @@ try {
             $poId = (int)($_REQUEST['po_id'] ?? 0);
 
             if (empty($filePath)) {
-                echo json_encode(['success' => false, 'message' => 'File path tidak diberikan']);
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'File path tidak diberikan'
+                ]);
                 exit;
             }
 
             // Run AI extraction
             $fullPath = dirname(__DIR__) . '/' . $filePath;
             if (!file_exists($fullPath)) {
-                echo json_encode(['success' => false, 'message' => 'File tidak ditemukan: ' . $filePath]);
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'File tidak ditemukan: ' . $filePath
+                ]);
                 exit;
             }
 
@@ -356,21 +434,42 @@ try {
             $aiResult = ai_vision_extract($db, $fullPath, $prompt);
 
             if (!$aiResult['success']) {
-                echo json_encode(['success' => false, 'message' => 'Ekstraksi AI gagal: ' . ($aiResult['error'] ?? 'Unknown error')]);
+                $errorDetail = $aiResult['error'] ?? 'Unknown error';
+                $rawResponse = $aiResult['raw_response'] ?? '';
+                $responseSnippet = '';
+                if (!empty($rawResponse)) {
+                    $responseSnippet = ' | Response: ' . substr($rawResponse, 0, 200);
+                }
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'Ekstraksi AI gagal: ' . $errorDetail . $responseSnippet,
+                    'provider' => $aiResult['provider'] ?? '',
+                    'model' => $aiResult['model'] ?? '',
+                    'raw_response' => $rawResponse
+                ]);
                 exit;
             }
 
             // Parse extracted data
             $extractedData = json_decode($aiResult['response'], true);
             if (empty($extractedData) || json_last_error() !== JSON_ERROR_NONE) {
-                echo json_encode(['success' => false, 'message' => 'Response AI bukan JSON valid']);
+                $rawResponse = $aiResult['response'] ?? '';
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'Response AI bukan JSON valid: ' . json_last_error_msg(),
+                    'raw_response' => $rawResponse,
+                    'response_snippet' => substr($rawResponse, 0, 500)
+                ]);
                 exit;
             }
 
             echo json_encode([
                 'success' => true,
                 'message' => 'Ekstraksi AI berhasil',
-                'data' => $extractedData
+                'data' => $extractedData,
+                'provider' => $aiResult['provider'] ?? '',
+                'model' => $aiResult['model'] ?? '',
+                'raw_response' => $aiResult['raw_response'] ?? ''
             ]);
             break;
 
@@ -470,7 +569,10 @@ try {
 
                 echo json_encode(['success' => true, 'message' => 'Data berhasil dihapus']);
             } catch (Exception $e) {
-                $db->rollback();
+                if ($db->inTransaction()) {
+                    $db->rollback();
+                }
+                error_log('[smart_grnCRD] Error in delete: ' . $e->getMessage());
                 throw $e;
             }
 
@@ -566,7 +668,15 @@ try {
 
 } catch (Exception $e) {
     error_log('[smart_grnCRD] Error: ' . $e->getMessage());
-    echo json_encode(['success' => false, 'message' => 'Terjadi kesalahan proses.']);
+    $errorMessage = $e->getMessage();
+    if (strpos($errorMessage, 'password') !== false || strpos($errorMessage, 'API key') !== false) {
+        $errorMessage = 'Kesalahan database/internal. Lihat log server untuk detail.';
+    }
+    echo json_encode([
+        'success' => false,
+        'message' => $errorMessage,
+        'error_type' => get_class($e)
+    ]);
 }
 
 // ============================================================================

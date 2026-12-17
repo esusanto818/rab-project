@@ -42,7 +42,7 @@ Ikuti `CLAUDE.md` v3.0 serta skill `extjs-341-patterns`, `rbac-endpoint-guard`, 
    - Dilarang memakai fungsi PHP 8+ (`str_contains`, `str_starts_with`, `match`).
 
 3. **Frontend ExtJS 3.4.1 (`js/`):**
-   - Gunakan `Ext.grid.EditorGridPanel` (JANGAN `EditorGridModel`).
+   - Gunakan `Ext.grid.EditorGridPanel` (JANGAKAN `EditorGridModel`).
    - Tangani checkbox grid melalui event `cellclick` pada grid, bukan `listeners: { click }` pada `CheckColumn`.
    - Sediakan tombol pintu masuk yang eksplisit dan mudah dilihat user pada toolbar atau kolom aksi grid (jangan sembunyikan di double-click atau tombol `Links` saja).
    - Sembunyikan semua window popup (`editorWdw`, `popWdw`) di akhir `Ext.onReady`.
@@ -61,6 +61,7 @@ Ikuti `CLAUDE.md` v3.0 serta skill `extjs-341-patterns`, `rbac-endpoint-guard`, 
 - Wajib buat `<file>.bak` sebelum mengedit, jalankan `php -l` / `node --check`, dan verifikasi `git diff --stat` agar tidak ada kode UI/tema/endpoint yang terhapus tidak sengaja.
 
 ---
+
 ### STANDAR UI, CSS & BUTTON SERAGAM (WAJIB DIPATUHI)
 1. **Dilarang Menulis CSS di dalam JS:** Dilarang keras memakai `style: '...'`, `Ext.util.CSS.createStyleSheet`, `setStyle`, atau tag `<style>` di dalam file `js/*.js`. Seluruh aturan styling tambahan wajib diletakkan di `css/app-theme.css` (SSOT) dan dipanggil via `cls` / `iconCls`.
 2. **Standar Tombol Seragam (Industrial Slate & Steel Amber):**
@@ -72,5 +73,34 @@ Ikuti `CLAUDE.md` v3.0 serta skill `extjs-341-patterns`, `rbac-endpoint-guard`, 
 
 ### Aturan Tambahan Add/Repair Modul
 - Baca `php-crud/<modul>CRD.php` dan modul acuan (`project.progress.*` / `poCRD.php`) sebelum menulis/mengubah `js/*.js` atau `views/*.php` agar `task`, metode `GET`/`POST`, parameter, status, dan `FormAccess` sinkron.
-- Jangan berhenti di grid baca-saja untuk modul operasional/transaksional (kecuali diminta eksplisit); sertakan panel detail, form/window aksi, `viewConfig: { forceFit: false, scrollOffset: 0 }`, listener `exception` pada Store, dan guard DOM (`mainHeaderText`, `divMainGrid`, tombol toolbar, modal/window).
+- Jangan berhenti di grid baca-saja untuk modul operasional/transaksional (kecuali diminta eksplisit); sertukan panel detail, form/window aksi, `viewConfig: { forceFit: false, scrollOffset: 0 }`, listener `exception` pada Store, dan guard DOM (`mainHeaderText`, `divMainGrid`, tombol toolbar, modal/window).
 - Pada `views/*.php`, pastikan `ext-base.js`, `ext-all.js`, helper/tema global, dan `js-func/mainFunction.js` dimuat sebelum `js/<modul>.js`.
+
+---
+
+## STACK PROYEK GUARDRAIL (proyekGMN) - WAJIB DIPATUHI
+1. **URL Dev Aktual:** `http://127.0.0.1/rab-project/dev/views/router?id=<menu_id>`
+2. **Database Dev:** `proyekGMN_test` (cek konfigurasi di `php-func/function.all.php`)
+3. **Acuan Wajib UI & Backend:**
+   - `views/m.fiscalconfig.php`, `js/m.fiscalconfig.js`, `php-crud/fiscalconfigCRD.php`
+4. **Hard Gate Larangan Keras:**
+   - `flex: 1` - tidak boleh digunakan di ExtJS komponen
+   - `Ext.tab.Panel` - tidak boleh digunakan
+   - `Ext.form.CompositeField` - tidak boleh digunakan
+   - `Ext.ux.*` - tidak boleh digunakan tanpa cek dulu di `includes/many-template-icn.php`
+5. **Ekspresi JavaScript Wajib:**
+   - Gunakan `mainDs` sebagai variabel global (tanpa `var`/`let`) untuk store utama
+6. **Proporsi Tinggi Grid vs Detail Panel:**
+   - Pastikan keseimbangan visual antara tinggi grid (atau container) dan panel detail agar tidak terpotong
+7. **Penutup Modal di Akhir Ext.onReady:**
+   - Wajib baris akhir: `document.getElementById('editorWdw').style.display = 'none';` untuk menutup semua popup secara dinamis
+
+## 6. Permanent AI & DB Guardrails (proyekGMN)
+- Zero Hardcode AI: Gunakan ai_client.php dan tabel ai_provider_config.
+- JSON Transparency: Selalu return valid JSON ke frontend, sertakan detail error.
+- PostgreSQL Safety: Gunakan "if ($db->inTransaction()) { $db->rollBack(); }" di blok catch.
+- PostgreSQL ID: Gunakan "INSERT ... RETURNING id" + fetchColumn().
+- FK Nullable: Gunakan NULL untuk relasi opsional, jangan pernah gunakan 0.
+- Multi-DB Sync: Skema wajib sinkron antara dev (test) dan live.
+- Single Source CSS: Hanya di css/app-theme.css.
+- Cache-Busting: Wajib parameter ?v= di pemanggilan asset.

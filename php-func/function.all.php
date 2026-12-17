@@ -869,6 +869,9 @@ WHERE gd.grn_hdr_id = " . ($db !== null ? ':id' : '$1');
     return $status;
 }
 
+// Include AI client for vision extraction support
+require_once __DIR__ . '/ai_client.php';
+
 function mpCallChatGPT($prompt, $timeout = 30) {
     // [REFACTOR 2026-12-15] Dialihkan ke ai_client.php untuk konfigurasi dinamis
     // File ini hanya wrapper untuk kompatibilitas backward
@@ -877,7 +880,7 @@ function mpCallChatGPT($prompt, $timeout = 30) {
         $dbHost = getenv('RAB_DB_HOST') ?: '127.0.0.1';
         $dbPort = getenv('RAB_DB_PORT') ?: '5432';
         $dbUser = getenv('RAB_DB_USER') ?: 'postgres';
-        $dbDatabase = getenv('RAB_DB_NAME') ?: 'proyekGMN';
+        $dbDatabase = getenv('RAB_DB_NAME') ?: 'proyekGMN_test';
         $dbPass = getenv('DB_PASSWORD') ?: '';
         $dsn = "pgsql:host={$dbHost};port={$dbPort};dbname={$dbDatabase}";
         try {
@@ -887,7 +890,6 @@ function mpCallChatGPT($prompt, $timeout = 30) {
         }
     }
 
-    require_once __DIR__ . '/ai_client.php';
     $result = ai_request($db, 'FUNCTION_CHATGPT', (string)$prompt, ['provider' => 'openai', 'timeout' => $timeout], $_SESSION['user_id'] ?? 0);
 
     if (!$result['success']) {
