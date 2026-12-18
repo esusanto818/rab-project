@@ -53,4 +53,22 @@ Until the user explicitly declares the CSS phase complete:
 - **Multi-DB Sync:** Pastikan skema dan data krusial (menu, rules) sinkron antara `proyekGMN_test` and `proyekGMN` (LIVE).
 - **Single Source CSS:** Seluruh styling baru wajib masuk ke `css/app-theme.css`, dilarang menaruh blok `<style>` di views atau styling manual di JS.
 - **Mandatory Cache-Busting:** Gunakan pola `?v=<?php echo @filemtime(...) ?: time(); ?>` pada setiap pemanggilan JS/CSS di file `.php` agar perubahan UI langsung terlihat.
+- **Guardrails & Pelajaran Teknis (Sesuai Handover 18 Des 2026):**
+  1. **Template View Standar:** Wajib meng-include `../php-func/user.valid.php` dan `../includes/many-template-icn.php`, memuat `../css/app-theme.css`, set `window.formAccess`, memuat `/rab-project/dev/js/<modul>.js`, serta mengisi `#menu` dan `#mainHeaderText`.
+  2. **Standar Halaman Cetak:** Wajib mendaftarkan mapping file `.print.php` ke view induknya pada array `$endpointAliases` di `php-func/user.valid.php`. Jangan memuat `../css/app-theme.css` pada halaman cetak mandiri (`*.print.php`).
+  3. **Standar ExtJS 3.4.1:** Wajib menutup `#editorWdw` di akhir `Ext.onReady`, gunakan variabel global `mainDs`, dan path AJAX wajib memakai `'../php-crud/<modul>CRD.php'`.
+  4. **Standar Backend PHP & PostgreSQL:** `new crud()` PDO (dilarang `pg_*` query untuk CRUD), `session_start()` di awal, gunakan `ob_start`/`ob_clean` sebelum JSON response. Tabel/Kolom harus sesuai `proyekGMN_test` (periksa schema jika perlu).
+  5. **Global Helper Collision Check:** Wajib `if (!function_exists('<nama_fungsi>'))` sebelum mendefinisikan fungsi global.
+  6. **Schema Impact Check:** Jalankan `grep` sebelum perubahan database untuk memastikan modul lintas-domain tidak terputus.
+  7. **Registrasi Menu:** Wajib mengisi `m_form_name`, `m_role_access_menu`, **dan** `m_user_access_menu` untuk setiap fitur baru.
 
+
+<!-- HANDOFF-RULES -->
+## Handoff antar AI (WAJIB)
+- Sebelum mengerjakan tugas apa pun: baca `docs/handoff/STATUS.md` dan 15 baris
+  terakhir `docs/handoff/LOG.md`, jalankan `bash scripts/handoff-stamp.sh`, beri
+  ringkasan 3 baris ke pengguna. (Detail: skill `handoff`, atau perintah `/status`.)
+- Setelah tugas selesai, atau sebelum berhenti: perbarui STATUS.md dan tambah
+  satu baris di LOG.md. (Perintah `/handoff`.)
+- Kalau STATUS.md bertentangan dengan kode, percaya kode dan catat selisihnya.
+- Jangan menulis "selesai" atau "terverifikasi" tanpa bukti (file:baris/perintah).
