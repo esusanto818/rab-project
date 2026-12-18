@@ -44,8 +44,9 @@ terbawa ke sesi berikutnya. Satu-satunya jembatan adalah dua file:
      Selebihnya tulis BELUM TERVERIFIKASI. Jangan menulis "kemungkinan besar"
      sebagai fakta.
    - bagian 3 maksimal 10 entri; yang lebih lama dipindah ke LOG.md.
-3. Tambahkan SATU baris di bawah `LOG.md` dengan format:
-   `YYYY-MM-DD HH:MM | model/sesi | tugas | hasil | file | verifikasi`
+3. Tambahkan SATU baris ke `LOG.md` HANYA lewat skrip (jam diisi otomatis):
+   `bash scripts/handoff-log.sh "<model/sesi>" "<tugas>" "<hasil>" "<file>" "<verifikasi>"`
+   DILARANG mengetik tanggal/jam manual, dan DILARANG menulis ulang LOG.md.
 4. Kalau tugas terputus di tengah: tetap tulis keadaannya (apa yang sudah,
    apa yang setengah jalan, apa langkah berikutnya). Jangan diam.
 5. Tampilkan ke pengguna `git diff --stat docs/handoff/` sebagai bukti

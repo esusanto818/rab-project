@@ -69,6 +69,8 @@ Until the user explicitly declares the CSS phase complete:
   terakhir `docs/handoff/LOG.md`, jalankan `bash scripts/handoff-stamp.sh`, beri
   ringkasan 3 baris ke pengguna. (Detail: skill `handoff`, atau perintah `/status`.)
 - Setelah tugas selesai, atau sebelum berhenti: perbarui STATUS.md dan tambah
-  satu baris di LOG.md. (Perintah `/handoff`.)
+  satu baris LOG.md HANYA lewat `bash scripts/handoff-log.sh "<model>" "<tugas>" "<hasil>" "<file>" "<verifikasi>"`.
+  Jangan mengetik tanggal/jam manual; jam "Terakhir diperbarui" salin dari
+  `bash scripts/handoff-stamp.sh`. (Perintah `/handoff`.)
 - Kalau STATUS.md bertentangan dengan kode, percaya kode dan catat selisihnya.
 - Jangan menulis "selesai" atau "terverifikasi" tanpa bukti (file:baris/perintah).
