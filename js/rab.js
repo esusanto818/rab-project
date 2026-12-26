@@ -106,43 +106,29 @@ Ext.onReady(function () {
         html += '<div id="rabDtlScroll" style="overflow-y: auto; overflow-x: auto">';
         
         var catRows = byCategory[currentCategory] || [];
-        var isMaterial = currentCategory === 'Material';
         
         html += '<table class="detail-table" width="100%" cellSpacing="0" cellPadding="0"><thead><tr class="header-row">';
-        html += '<th align="left">Item</th>';
-        if (isMaterial) {
-            html += '<th align="right">Budget Qty</th><th align="right">Harga Satuan</th><th align="right">Total Budget</th><th align="right">Qty Terpakai</th><th align="right">% Terpakai</th>';
-        } else {
-            html += '<th align="right">Budget Amount</th><th align="right">Terpakai</th><th align="right">Sisa</th><th align="right">% Terpakai</th>';
-        }
-        html += '<th align="center">Status</th></tr></thead><tbody>';
+        html += '<th align="left">Item</th><th align="right">Budget Qty</th><th align="right">Harga Satuan</th><th align="right">Total Budget</th><th align="right">Qty Terpakai</th><th align="right">% Terpakai</th><th align="center">Status</th>';
+        html += '</tr></thead><tbody>';
         
         if (catRows.length === 0) {
-            html += '<tr><td colspan="' + (isMaterial ? 7 : 5) + '" style="padding:15px; text-align:center">Belum ada data ' + currentCategory + '.</td></tr>';
+            html += '<tr><td colspan="7" style="padding:15px; text-align:center">Belum ada data ' + currentCategory + '.</td></tr>';
         } else {
             var grandTotal = 0;
             Ext.each(catRows, function (r) {
                 var totalBudget = (parseFloat(r.budget_qty) || 0) * (parseFloat(r.unit_price) || 0);
                 grandTotal += totalBudget;
-                html += '<tr class="data-row"><td align="left">' + Ext.util.Format.htmlEncode(r.material_name || r.category || '-') +
-                    (r.is_addendum ? ' <span >[TAMBAHAN]</span>' : '') + '</td>';
-                if (isMaterial) {
-                    html += '<td align="right">' + fmtQty(r.budget_qty) + ' ' + Ext.util.Format.htmlEncode(r.unit || '') + '</td>' +
-                        '<td align="right">' + fmtAmt(r.unit_price) + '</td><td align="right" class="subtotal-val">' + fmtAmt(totalBudget) + '</td>' +
-                        '<td align="right">' + fmtQty(r.total_qty_out) + '</td><td align="right">' + fmtPct(r.usage_pct) + '</td>';
-                } else {
-                    var actual = r.expense_actual || 0;
-                    var pct = totalBudget > 0 ? (actual / totalBudget * 100) : 0;
-                    var sisa = totalBudget - actual;
-                    html += '<td align="right">' + fmtAmt(totalBudget) + '</td><td align="right">' + fmtAmt(actual) + '</td>' +
-                        '<td align="right" >' + fmtAmt(sisa) + '</td>' +
-                        '<td align="right">' + fmtPct(pct) + '</td>';
-                }
+                var displayName = r.item_name || r.expense_name || r.material_name || r.category || '-';
+                html += '<tr class="data-row"><td align="left">' + Ext.util.Format.htmlEncode(displayName) +
+                    (r.is_addendum ? ' <span>[TAMBAHAN]</span>' : '') + '</td>';
+                html += '<td align="right">' + fmtQty(r.budget_qty) + ' ' + Ext.util.Format.htmlEncode(r.unit || 'Unit') + '</td>' +
+                    '<td align="right">' + fmtAmt(r.unit_price) + '</td><td align="right" class="subtotal-val">' + fmtAmt(totalBudget) + '</td>' +
+                    '<td align="right">' + fmtQty(r.total_qty_out) + '</td><td align="right">' + fmtPct(r.usage_pct) + '</td>';
                 html += '<td align="center" style="font-weight:bold">' + Ext.util.Format.htmlEncode(r.status || '-') + '</td></tr>';
             });
-            html += '<tr class="data-row"><td colspan="' + (isMaterial ? 3 : 1) + '" align="right"><b>Total ' + currentCategory + '</b></td>' +
+            html += '<tr class="data-row"><td colspan="3" align="right"><b>Total ' + currentCategory + '</b></td>' +
                 '<td align="right" class="subtotal-val"><b>' + fmtAmt(grandTotal) + '</b></td>' +
-                '<td colspan="' + (isMaterial ? 3 : 3) + '"></td></tr>';
+                '<td colspan="3"></td></tr>';
         }
         html += '</tbody></table></div>';
         rabDtlDiv.innerHTML = html;

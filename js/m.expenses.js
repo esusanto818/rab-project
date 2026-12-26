@@ -32,7 +32,7 @@ Ext.onReady(function () {
         { name: 'active', type: 'boolean' }
     ];
 
-    var mainDs = new Ext.data.Store({
+    window.mainDs = mainDs = new Ext.data.Store({
         url: CRD,
         idProperty: 'id',
         baseParams: { task: 'list' },
@@ -265,4 +265,20 @@ Ext.onReady(function () {
     if (document.getElementById('editorWdw')) {
         document.getElementById('editorWdw').style.display = 'none';
     }
+
+    (function bindTopSearchQ() {
+        var qEl = document.getElementById('q');
+        if (!qEl || qEl._qBound) return;
+        qEl._qBound = true;
+        var tmr = null;
+        var doFilter = function () {
+            var v = (qEl.value || '').trim();
+            mainDs.baseParams.query = v;
+            mainDs.load({ params: { start: 0, limit: mainDs.lastOptions && mainDs.lastOptions.params ? mainDs.lastOptions.params.limit : 100, query: v } });
+        };
+        qEl.addEventListener('keyup', function (e) {
+            if (e.key === 'Enter' || e.keyCode === 13) { clearTimeout(tmr); doFilter(); return; }
+            clearTimeout(tmr); tmr = setTimeout(doFilter, 300);
+        });
+    })();
 });

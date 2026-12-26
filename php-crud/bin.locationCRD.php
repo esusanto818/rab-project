@@ -73,17 +73,16 @@ switch ($task) {
         $sql = "
             SELECT 
                 sm.bin_location_id,
-                i.init as item_code,
-                i.name as item_name,
-                COALESCE(g.name, '-') AS grade_name,
+                m.material_code AS item_code,
+                m.material_name AS item_name,
+                COALESCE(m.unit, '-') AS grade_name,
                 SUM(CASE WHEN sm.movement_type = 'IN' THEN sm.qty ELSE -sm.qty END) AS qty
             FROM stock_movements sm
-            JOIN items i ON i.id = sm.item_id
-            LEFT JOIN item_grade g ON g.id = sm.grade_id
-            WHERE sm.bin_location_id::int = :bin_id::int
-            GROUP BY sm.bin_location_id, i.init, i.name, g.name
-            HAVING SUM(CASE WHEN sm.movement_type = 'IN' THEN sm.qty ELSE -sm.qty END) > 0
-            ORDER BY i.init ASC
+            JOIN public.materials m ON m.id = sm.item_id
+            WHERE sm.bin_location_id = :bin_id
+            GROUP BY sm.bin_location_id, m.material_code, m.material_name, m.unit
+            HAVING SUM(CASE WHEN sm.movement_type = 'IN' THEN sm.qty ELSE -sm.qty END) > 0.0001
+            ORDER BY m.material_code ASC
         ";
 
         $stmt = $db->prepare($sql);

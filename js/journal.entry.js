@@ -96,7 +96,7 @@ Ext.onReady(function () {
         reader: new Ext.data.JsonReader({ root: 'data', totalProperty: 'totalCount' }, lineField)
     });
 
-    var mainDs = new Ext.data.Store({
+    window.mainDs = mainDs = new Ext.data.Store({
         url: CRD,
         idProperty: 'id',
         baseParams: { task: 'read' },
@@ -554,4 +554,22 @@ Ext.onReady(function () {
     };
 
     document.getElementById('editorWdw').style.display = 'none';
+
+    (function bindTopSearchQ() {
+        var qEl = document.getElementById('q');
+        if (!qEl || qEl._qBound) return;
+        qEl._qBound = true;
+        var tmr = null;
+        var doFilter = function () {
+            var v = (qEl.value || '').trim();
+            if (typeof mainDs !== 'undefined' && mainDs) {
+                mainDs.baseParams.query = v;
+                mainDs.load({ params: { start: 0, limit: 250, query: v } });
+            }
+        };
+        qEl.addEventListener('keyup', function (e) {
+            if (e.key === 'Enter' || e.keyCode === 13) { clearTimeout(tmr); doFilter(); return; }
+            clearTimeout(tmr); tmr = setTimeout(doFilter, 300);
+        });
+    })();
 });

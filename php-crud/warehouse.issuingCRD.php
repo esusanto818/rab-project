@@ -54,11 +54,14 @@ try {
         case 'list':              IssList(); break;
         case 'detail':            IssDetail(); break;
         case 'lookup_projects':   IssLookupProjects(); break;
+        case 'lookup_spk':        IssLookupSpk(); break;
+        case 'spk_history':       IssSpkHistory(); break;
         case 'lookup_warehouses': IssLookupWarehouses(); break;
         case 'lookup_materials':  IssLookupMaterials(); break;
         case 'save':              IssSave(); break;
         case 'reverse':           IssReverse(); break;
-        case 'prepare':           IssPrepare(); break;   
+        case 'prepare':           IssPrepare(); break;
+        case 'get_allocation_detail': IssGetAllocationDetail(); break;   
         case 'deliver':           IssDeliver(); break;   
         case 'upload_proof':      IssUploadProof(); break;   
         case 'backfill_return_journal': IssBackfillReturnJournal(); break;   // [BACKFILL-RETUR][NEW] sekali jalan: jurnal retur lama yang belum berjurnal
@@ -70,7 +73,7 @@ try {
 } catch (Exception $e) {
     @pg_query($conn, 'ROLLBACK');
     WhLog('warehouse.issuingCRD: ' . $e->getMessage());
-    WhFail('Terjadi kesalahan pada server. Hubungi administrator.');
+    WhFail('Server error: ' . $e->getMessage());
 }
 
 function IssRabInfo($projectId, $materialId) {
@@ -148,7 +151,18 @@ function IssNextSjNo($date) {
     return $prefix . str_pad((string)((int)$r['n'] + 1), 5, '0', STR_PAD_LEFT);
 }
 
+function IssHasSpkCol() {
+    static $has = null;
+    if ($has === null) {
+        $r = WhRow("SELECT 1 AS x FROM information_schema.columns WHERE table_schema='public' AND table_name='material_out_header' AND column_name='spk_id' LIMIT 1");
+        $has = $r ? true : false;
+    }
+    return $has;
+}
+function IssEnsureSpkCol() { return IssHasSpkCol(); }
+
 function IssList() {
+    IssEnsureSpkCol();
     list($start, $limit) = WhPage();
     $q = WhReq('query');
     $params = array();
@@ -160,14 +174,15 @@ function IssList() {
     }
     $c = WhRow("SELECT COUNT(*) AS n FROM material_out_header h
                 JOIN projects p ON p.id=h.project_id
-                LEFT JOIN supplier_return_hdr rt ON rt.material_out_id=h.id
+                
+                    LEFT JOIN supplier_return_hdr rt ON rt.material_out_id=h.id
                 WHERE $where", $params);
 
     $params[] = $limit;  $pl = '$' . count($params);
     $params[] = $start;  $ps = '$' . count($params);
     $rows = WhRows("SELECT h.id, h.ref_no, h.project_id, p.name AS project_name,
                            h.warehouse_id, w.name AS warehouse_name, h.issue_date,
-                           h.received_by_mandor, h.status, h.remark, h.issue_type,
+                           h.received_by_mandor, h.status, h.remark, h.issue_type, SUBSTRING(h.remark FROM '^(SPK-[0-9-]+)') AS spk_no,
                            h.prepared_at, h.delivery_date, h.delivery_note_no, h.delivery_receiver, h.delivery_proof,
                            rt.ref_no AS return_ref_no, rt.status AS return_status,
                            rt.sent_date, rt.carrier, rs.name AS return_supplier_name,
@@ -210,6 +225,43 @@ function IssLookupProjects() {
     WhJson(array('success' => true, 'totalCount' => count($rows), 'data' => $rows));
 }
 
+function IssSpkHistory() {
+    $spkId = (int)WhReq('spk_id');
+    if ($spkId < 1) { WhJson(array('success' => true, 'data' => array())); return; }
+    $rows = WhRows("SELECT m.material_code, m.material_name, m.unit, si.qty AS spk_qty,
+                           COALESCE(u.used_qty, 0) AS used_qty,
+                           GREATEST(0, si.qty - COALESCE(u.used_qty, 0)) AS rem_qty,
+                           COALESCE(u.gi_info, '-') AS gi_info
+                    FROM spk_items si
+                    JOIN materials m ON m.id = si.material_id
+                    LEFT JOIN (
+                        SELECT i.material_id, SUM(i.qty_out) AS used_qty,
+                               STRING_AGG(DISTINCT (h.ref_no || ' (' || h.issue_date || ', ' || w.name || ': ' || i.qty_out || ')'), '; ') AS gi_info
+                        FROM material_out_items i
+                        JOIN material_out_header h ON h.id = i.material_out_id
+                        JOIN warehouses w ON w.id = h.warehouse_id
+                        WHERE h.status = 'posted' AND (h.spk_id = $1 OR h.remark ILIKE ('%SPK_ID:' || $1 || '%'))
+                        GROUP BY i.material_id
+                    ) u ON u.material_id = si.material_id
+                    WHERE si.spk_id = $1
+                    ORDER BY m.material_name", array($spkId));
+    WhJson(array('success' => true, 'data' => $rows));
+}
+
+function IssLookupSpk() {
+    $pid = (int)WhReq('project_id');
+    if ($pid < 1) {
+        WhJson(array('success' => true, 'totalCount' => 0, 'data' => array()));
+        return;
+    }
+    $rows = WhRows("SELECT s.id, s.spk_no, COALESCE(s.foreman, '') AS foreman,
+                           (s.spk_no || ' - ' || COALESCE(NULLIF(s.description, ''), NULLIF(s.foreman, ''), s.spk_type, 'SPK') || CASE WHEN COALESCE((SELECT SUM(GREATEST(0, si.qty - COALESCE((SELECT SUM(i.qty_out) FROM material_out_items i JOIN material_out_header h ON h.id=i.material_out_id WHERE h.status='posted' AND h.spk_id=s.id AND i.material_id=si.material_id),0))) FROM spk_items si WHERE si.spk_id=s.id),0) <= 0.00005 THEN ' [Lunas Issue]' ELSE ' [Ada Sisa Kuota]' END) AS label
+                    FROM spk s
+                    WHERE s.project_id = $1 AND s.status = 'Diterbitkan'
+                    ORDER BY s.spk_date DESC, s.id DESC", array($pid));
+    WhJson(array('success' => true, 'totalCount' => count($rows), 'data' => $rows));
+}
+
 function IssLookupWarehouses() {
     $pid = (int)WhReq('project_id');
     $rows = WhRows("SELECT w.id, w.code,
@@ -227,13 +279,16 @@ function IssLookupWarehouses() {
 }
 
 function IssLookupMaterials() {
-    $pid = (int)WhReq('project_id');
-    $wid = (int)WhReq('warehouse_id');
-    $q   = WhReq('query');
+    $pid   = (int)WhReq('project_id');
+    $wid   = (int)WhReq('warehouse_id');
+    $spkId = (int)WhReq('spk_id');
+    $q     = WhReq('query');
     $rows = WhRows("SELECT m.id AS material_id, m.material_code, m.material_name, m.unit,
                            oh.onhand,
                            COALESCE(rab.rab_qty,0) AS rab_qty,
-                           COALESCE(iss.issued,0)  AS issued
+                           COALESCE(iss.issued,0)  AS issued,
+                           COALESCE(spkq.spk_qty,0) AS spk_qty,
+                           COALESCE(spku.spk_used,0) AS spk_used
                     FROM materials m
                     JOIN (SELECT item_id, SUM(CASE WHEN movement_type='IN' THEN qty ELSE -qty END) AS onhand
                           FROM stock_movements WHERE warehouse_id=$2 GROUP BY item_id) oh ON oh.item_id=m.id
@@ -245,21 +300,32 @@ function IssLookupMaterials() {
                                WHERE h.project_id=$1 AND h.status='posted' AND h.issue_type='PROJECT'
                                GROUP BY i.material_id) iss
                            ON iss.material_id=m.id
-                    WHERE oh.onhand > 0 AND (m.material_name ILIKE $3 OR m.material_code ILIKE $3)
+                    LEFT JOIN (SELECT si.material_id, SUM(si.qty) AS spk_qty
+                               FROM spk_items si WHERE si.spk_id=$4 GROUP BY si.material_id) spkq
+                           ON spkq.material_id=m.id
+                    LEFT JOIN (SELECT i.material_id, SUM(i.qty_out) AS spk_used
+                               FROM material_out_items i JOIN material_out_header h ON h.id=i.material_out_id
+                               WHERE ($4 > 0 AND h.remark ILIKE ('%SPK_ID:' || $4 || '%')) AND h.status='posted' GROUP BY i.material_id) spku
+                           ON spku.material_id=m.id
+                    WHERE oh.onhand > 0 AND ($4 <= 0 OR COALESCE(spkq.spk_qty, 0) > 0)
+                      AND (m.material_name ILIKE $3 OR m.material_code ILIKE $3)
                     ORDER BY m.material_name LIMIT 50",
-                   array($pid, $wid, '%' . $q . '%'));
+                   array($pid, $wid, '%' . $q . '%', $spkId));
     foreach ($rows as &$r) {
         $rab = (float)$r['rab_qty'];
         $limit = round($rab * (1 + ISSUE_ALLOWANCE_PCT / 100), 4);
         $remain = max(0, round($limit - (float)$r['issued'], 4));
-        $r['limit_qty'] = $limit;                                   
-        $r['max_issue'] = ($rab > 0) ? min((float)$r['onhand'], $remain) : 0;   
+        $spkRem = ($spkId > 0) ? max(0, round((float)$r['spk_qty'] - (float)$r['spk_used'], 4)) : $remain;
+        $r['limit_qty'] = $limit;
+        $r['spk_remaining'] = $spkRem;
+        $r['max_issue'] = ($rab > 0) ? min((float)$r['onhand'], $remain, $spkRem) : 0;
     }
     unset($r);
     WhJson(array('success' => true, 'totalCount' => count($rows), 'data' => $rows));
 }
 
 function IssSave() {
+    IssEnsureSpkCol();
     WhRequirePost();
     $projectId = (int)WhPost('project_id');
     $whId      = (int)WhPost('warehouse_id');
@@ -301,11 +367,23 @@ function IssSave() {
     validateMaterialOutAgainstProgress($projectId, $estimatedTotalValue);
 
     $spkId = (int)WhPost('spk_id');
+    if ($spkId > 0) {
+        $spkRow = WhRow("SELECT spk_no FROM spk WHERE id=$1", array($spkId));
+        $spkTag = ($spkRow ? $spkRow['spk_no'] : 'SPK') . ' [SPK_ID:' . $spkId . ']';
+        $remark = trim($remark !== '' ? ($spkTag . ' | ' . $remark) : $spkTag);
+    }
     $refNo = CreateRefNo('material_out_header', 'ref_no', 'GI');
-    $h = WhRow("INSERT INTO material_out_header
-                    (ref_no, project_id, warehouse_id, issue_date, issued_by, received_by_mandor, status, remark, spk_id, grn_hdr_id)
-                VALUES ($1,$2,$3,$4,$5,$6,'posted',$7, $8, $9) RETURNING id",
-               array($refNo, $projectId, $whId, $date, $userId, $mandor, $remark, $spkId > 0 ? $spkId : null, $grnHdrId ?: null));
+    if (IssHasSpkCol()) {
+        $h = WhRow("INSERT INTO material_out_header
+                        (ref_no, project_id, warehouse_id, issue_date, issued_by, received_by_mandor, status, remark, spk_id, grn_hdr_id)
+                    VALUES ($1,$2,$3,$4,$5,$6,'posted',$7, $8, $9) RETURNING id",
+                   array($refNo, $projectId, $whId, $date, $userId, $mandor, $remark, $spkId > 0 ? $spkId : null, $grnHdrId ?: null));
+    } else {
+        $h = WhRow("INSERT INTO material_out_header
+                        (ref_no, project_id, warehouse_id, issue_date, issued_by, received_by_mandor, status, remark, grn_hdr_id)
+                    VALUES ($1,$2,$3,$4,$5,$6,'posted',$7, $8) RETURNING id",
+                   array($refNo, $projectId, $whId, $date, $userId, $mandor, $remark, $grnHdrId ?: null));
+    }
     $hdrId = (int)$h['id'];
     $issueValue = 0.0;                              
 
@@ -353,6 +431,23 @@ function IssSave() {
     if ($issueValue > 0) {
         JrnPost('ISSUE_PROJECT', JRN_REF_ISSUE, $hdrId, $date, $issueValue,
                 'Issue material ke proyek - ' . $refNo, $userId);
+    }
+    foreach ($lines as $mid => $ln) {
+        $remToDeduct = (float)$ln['qty'];
+        $allocRows = WhRows("SELECT id, qty_allocated, qty_issued FROM project_material_allocations
+                             WHERE project_id=$1 AND material_id=$2 AND status IN ('ACTIVE','PARTIAL_ISSUED')
+                               AND (qty_allocated - qty_issued) > 0
+                             ORDER BY (warehouse_id = $3) DESC, id ASC FOR UPDATE", array($projectId, $mid, $whId));
+        foreach ($allocRows as $ar) {
+            if ($remToDeduct <= 0.00005) break;
+            $availAlloc = max(0.0, (float)$ar['qty_allocated'] - (float)$ar['qty_issued']);
+            $take = min($remToDeduct, $availAlloc);
+            $newIss = round((float)$ar['qty_issued'] + $take, 4);
+            $newSt = ($newIss >= (float)$ar['qty_allocated'] - 0.00005) ? 'ISSUED' : 'PARTIAL_ISSUED';
+            WhQ("UPDATE project_material_allocations SET qty_issued=$2, status=$3, updated_at=now() WHERE id=$1",
+                array((int)$ar['id'], $newIss, $newSt));
+            $remToDeduct = round($remToDeduct - $take, 4);
+        }
     }
     WhQ('COMMIT');
     WhOk('Issuing berhasil diposting. No: ' . $refNo, array('id' => $hdrId, 'ref_no' => $refNo, 'issue_value' => round($issueValue, 2)));
@@ -530,5 +625,25 @@ function IssBackfillReturnJournal() {
     $msg = count($done) . ' jurnal retur diposting' . (count($done) ? ': ' . implode(', ', $done) : '.');
     if (count($skipped)) { $msg .= ' | dilewati (nilai 0): ' . implode(', ', $skipped); }
     WhOk($msg, array('posted' => $done, 'skipped' => $skipped));
+}
+
+function IssGetAllocationDetail() {
+    $allocationId = (int)WhReq('allocation_id');
+    $projectId = (int)WhReq('project_id');
+    if ($allocationId <= 0) WhFail('ID alokasi tidak valid.');
+    $params = array($allocationId);
+    $where = "a.id = $1 AND a.status = 'ACTIVE'";
+    if ($projectId > 0) {
+        $params[] = $projectId;
+        $where .= " AND a.project_id = $2";
+    }
+    $row = WhRow("SELECT a.id, a.project_id, a.material_id, m.material_code, m.material_name, m.unit,
+                         a.qty_allocated, a.qty_issued,
+                         ROUND(GREATEST(a.qty_allocated - a.qty_issued, 0), 4) AS remaining_qty
+                  FROM project_material_allocations a
+                  JOIN materials m ON m.id = a.material_id
+                  WHERE $where", $params);
+    if (!$row) WhFail('Alokasi tidak ditemukan atau sudah tidak aktif.');
+    WhOk('OK', array('data' => $row));
 }
 ?>

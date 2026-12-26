@@ -35,7 +35,7 @@ tailwind.config = { corePlugins: { preflight: false } };
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <!-- [FIX] Terapkan theme tersimpan SEBELUM render (cegah flash putih) -->
 <script src="../js-func/theme.global.js"></script>
-<link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=20261215d" />
+<link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=20261222b" />
 </head>
 <?php $favVer = date('YmdHis'); ?>
 <link rel="shortcut icon" href="../favicon.ico?v=<?=$favVer?>" type="image/x-icon">

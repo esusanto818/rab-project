@@ -526,10 +526,11 @@ Ext.onReady(function () {
         id: 'frmEditor',
         renderTo: 'editorFormMain',
         labelWidth: 120,
-        defaults: { xtype: 'container', layout: 'form', columnWidth: 0.5, baseCls: 'x-plain' },
+        defaults: { xtype: 'container', layout: 'form', columnWidth: 0.33, baseCls: 'x-plain' },
         items: [
-            { items: [fldId, fldInvNo, fldSuppInvNo, fldInvDate, fldFpNo, fldFpDate] },          // [PPN] + faktur pajak
-            { items: [fldSupplier, fldRemark, fldPpnTax, fldPpnRate, fldPpnAmt, fldPphRate, fldPphAmt, fldPpnInfo] }   // [CHANGED] + field PPh               // [PPN] + tarif, PPN, ringkasan
+            { items: [fldId, fldInvNo, fldSuppInvNo, fldInvDate, fldSupplier] },        // [FORM-3KOL] header dokumen
+            { items: [fldFpNo, fldFpDate, fldRemark, fldPpnTax] },                  // [FORM-3KOL] faktur
+            { items: [fldPpnRate, fldPpnAmt, fldPphRate, fldPphAmt, fldPpnInfo] }   // [FORM-3KOL] pajak & total
         ]
     });
 
@@ -728,9 +729,9 @@ Ext.onReady(function () {
         var mainFormHeight = $('#editorFormMain').height() || 150;
         var computedHeight = editorFormHeight - headerHeight - mainFormHeight - 20;
         
-        if (computedHeight > 150) {
-            gridEditorInvoice.setHeight(computedHeight);
-        }
+        // [FORM-3KOL] grid selalu minimal 180px; layar pendek -> window bisa di-scroll
+        gridEditorInvoice.setHeight(Math.max(180, computedHeight));
+        $('#editorForm').css('overflow-y', 'auto');
     }
 
     function showWindow(titleText) {
@@ -744,6 +745,7 @@ Ext.onReady(function () {
         // (yang tidak pernah ada) -> Ext.getCmp() balik undefined -> crash di .doLayout()
         var frmCmp = Ext.getCmp('frmEditor');
         if (frmCmp) frmCmp.doLayout();
+        setInvoiceGridEditorHeight();   // [FORM-3KOL] hitung ulang setelah form selesai di-layout
     }
 
     function hideWindow() {

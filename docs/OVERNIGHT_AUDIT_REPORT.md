@@ -54,7 +54,7 @@
 | JS unsafe-eval | `js/grn.js` | 288, 299 | `w.document.write()` → open/close explicit |
 | JS unsafe-eval | `js/purchaseinvoice.js` | 188, 201 | idem |
 | JS unsafe-eval | `js/purchase.return.js` | 305 | idem |
-| JS unsafe-eval | `js/warehouse.issuing.js` | 244 | idem |
+| JS unsafe-eval | `js/warehouse.issuing.js?v=20261222g
 | JS unsafe-eval | `js/materialize.js` | 4377 | `new Function()` → allowlisted resolver |
 | JS unsafe-eval | `js/materialize.min.js` | 9 | deny-by-default throw + upgrade vendor |
 
@@ -85,7 +85,7 @@ Sebelum fix: setiap payment yang tidak pilih kas/bank **keadang** dilanjutkan ke
 | Jenis | Path |
 |-----|------|
 | Migrasi SQL baru (6) | `sql/20261115.grn_approval_and_supplier_payment.sql`, `project_invoice_retention.sql`, `project_payment_fx_and_allocation.sql`, `subcon_inspection_certification.sql`, `task_material_allocation.sql`, `year_close.sql` |
-| Patch keamanan (11 full-file) | `work/security_patches/` (grnCRD.php, grnCRD_err00.php, m.materialsCRD.php, purchase.planningCRD.php, grn.js, purchaseinvoice.js, purchase.return.js, warehouse.issuing.js, materialize.js, materialize.min.js, subcon.progressCRD.php) |
+| Patch keamanan (11 full-file) | `work/security_patches/` (grnCRD.php, grnCRD_err00.php, m.materialsCRD.php, purchase.planningCRD.php, grn.js, purchaseinvoice.js, purchase.return.js, warehouse.issuing.js?v=20261222g
 | Report keamanan | `security_audit_report.md` (root) |
 | Report lengkap | `docs/OVERNIGHT_AUDIT_REPORT.md` (file ini) |
 | Panduan user | `docs/HOWTO_USER_GUIDE.md` (silakan dibaca) |

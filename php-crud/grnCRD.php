@@ -46,11 +46,6 @@ const GRN_PO_STATUS_LIST = ['Disetujui'];     // status PO yang boleh di-GRN
 const GRN_REQUIRE_DO = false;                 // [NEW] true = No. DO Supplier wajib diisi (aktifkan setelah form grn00.js punya field-nya)
 const GRN_REQUIRE_VEHICLE = false;            // [NEW] true = plat no & nama driver wajib diisi saat simpan GRN
 
-// GRN Approval Gate (Gap #7) - valid approval statuses
-const GRN_APPROVAL_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'];
-const GRN_APPROVED_STATUS = 'APPROVED';
-const GRN_PENDING_STATUS = 'PENDING';
-const GRN_REJECTED_STATUS = 'REJECTED';
 
 $task = $_REQUEST['task'] ?? '';
 $db = new crud();
@@ -177,11 +172,12 @@ try {
             $po_id  = (int)($_REQUEST['po_id'] ?? 0);
             $grn_id = (int)($_REQUEST['grn_id'] ?? 0);
 
-            $sql = "SELECT pd.id AS po_dtl_id, pd.material_id AS item_id, pd.description AS item_name, 
+            $sql = "SELECT pd.id AS po_dtl_id, pd.material_id AS item_id, pd.description AS item_name, COALESCE(NULLIF(pd.unit,''), m.unit, '') AS unit, 
                            pd.qty AS qty_ordered, pd.unit_price,
                            po.ppn_mode, po.ppn_rate                -- [PPN]
                     FROM po_items pd
                     JOIN purchase_orders po ON po.id = pd.po_id
+                    LEFT JOIN materials m ON m.id = pd.material_id
                     WHERE pd.po_id = $1
                     ORDER BY pd.id";
             $result = pg_query_params($sql, [$po_id]);
@@ -195,7 +191,7 @@ try {
 
                 // Cek apakah item ini milik GRN yang sedang diedit
                 $ownResult = pg_query_params(
-                    "SELECT qty_received, unit_cost FROM grn_dtl WHERE po_item_id = $1 AND grn_hdr_id = $2",
+                    "SELECT qty_received, unit_cost, lot_no, expiry_date FROM grn_dtl WHERE po_item_id = $1 AND grn_hdr_id = $2",
                     [$r['po_dtl_id'], $grn_id]
                 );
                 PgOrFail($ownResult, 'Gagal cek baris grn_dtl existing');
@@ -221,6 +217,7 @@ try {
                     'po_dtl_id'             => $r['po_dtl_id'],
                     'item_id'               => $r['item_id'],
                     'item_name'             => $r['item_name'],
+                    'unit'                  => $r['unit'] ?? '',
                     'qty_ordered'           => $poQty,
                     'unit_price'            => (float)$r['unit_price'],
                     'qty_received'          => $tol['others_qty'],
@@ -228,7 +225,7 @@ try {
                     'qty_max_allowed'       => $tol['qty_max_allowed'],
                     'qty_receivable_max'    => $sisaQtyBolehditerima,
                     'qty_received_this_grn' => $own ? (float)$own['qty_received'] : $sisaQtyPure,
-                    'unit_cost_this_grn'    => $own ? (float)$own['unit_cost'] : $dppPrice,       // [PPN] default = DPP
+                    'unit_cost_this_grn'    => $own ? (float)$own['unit_cost'] : $dppPrice, 'lot_no' => $own ? ($own['lot_no'] ?? '') : '', 'expiry_date' => $own ? ($own['expiry_date'] ?? '') : '',       // [PPN] default = DPP
                     'unit_price_dpp'        => $dppPrice,                                          // [PPN]
                     'ppn_mode'              => $ppnMode,                                           // [PPN]
                     'ppn_rate'              => $ppnRate                                            // [PPN]
@@ -244,7 +241,8 @@ try {
             // [GAP #7] tambah approval_status untuk GRN Approval Gate
             $sql = "SELECT g.id, g.ref_no, g.grn_date, g.status, g.remark,
                            g.vehicle_plate_no, g.driver_name, g.supplier_do_no,      -- [NEW] No. DO Supplier
-                           g.approval_status, g.approved_by, g.approved_at, g.approved_note,  -- [GAP #7] GRN Approval
+                           g.approval_status, g.approved_by, g.approved_at, g.approved_note,
+                           g.sj_photo_path, g.sj_photo_hash, TO_CHAR(g.sj_photo_uploaded_at, 'YYYY-MM-DD HH24:MI:SS') AS sj_photo_uploaded_at,
                            p.po_number AS po_ref_no, g.po_id, s.id AS supplier_id, s.name AS supplier_name,
                            (SELECT COALESCE(SUM(qty_received),0) FROM grn_dtl d WHERE d.grn_hdr_id = g.id) AS total_qty,
                            (SELECT COALESCE(SUM(qty_received * unit_cost),0) FROM grn_dtl d WHERE d.grn_hdr_id = g.id) AS total_amount,
@@ -263,8 +261,8 @@ try {
 
         case 'read_grn_items':
             $grn_id = (int)($_REQUEST['grn_id'] ?? 0);
-            $sql = "SELECT item_name, qty_received AS qty, unit_cost AS unit_price, unit_cost_base
-                    FROM grn_dtl WHERE grn_hdr_id = $1 ORDER BY id";
+            $sql = "SELECT d.item_name, COALESCE(NULLIF(pi.unit,''), m.unit, '') AS unit, d.lot_no, d.expiry_date, COALESCE(pi.qty, 0) AS qty_po, d.qty_received AS qty, (SELECT COALESCE(SUM(x.qty_received), 0) FROM grn_dtl x JOIN grn_hdr gh ON gh.id = x.grn_hdr_id WHERE x.po_item_id = d.po_item_id AND x.grn_hdr_id <= d.grn_hdr_id AND COALESCE(LOWER(gh.status),'') NOT IN ('cancelled','canceled','dibatalkan','void','reversed')) AS qty_cum, d.unit_cost AS unit_price, d.unit_cost_base
+                    FROM grn_dtl d LEFT JOIN po_items pi ON pi.id = d.po_item_id LEFT JOIN materials m ON m.id = d.item_id WHERE d.grn_hdr_id = $1 ORDER BY d.id";
             $result = pg_query_params($sql, [$grn_id]);
             PgOrFail($result, 'Gagal load item GRN');
             echo json_encode(['success' => true, 'data' => pg_fetch_all($result) ?: [],
@@ -365,6 +363,7 @@ try {
 
             pg_query('BEGIN');
             SetPgAppUser();
+            PgOrFail(pg_query("SELECT pg_advisory_xact_lock(hashtext('grn_create'))"), 'Gagal mengunci GRN');
             $ref_no = CreateRefNo('grn_hdr', 'ref_no', 'GRN');
 
             // [GAP #7] GRN baru selalu status approval PENDING, status GRN tetap 'open' (draft)
@@ -372,7 +371,7 @@ try {
             $hdrResult = pg_query_params(
                 "INSERT INTO grn_hdr (ref_no, grn_date, po_id, supplier_id, status, remark, created_by, created_at, currency_id, exch_rate,
                                       vehicle_plate_no, driver_name, supplier_do_no, approval_status)
-                 VALUES ($1,$2,$3,$4,'open',$5,$6,NOW(),$7,$8,$9,$10,$11,'PENDING') RETURNING id",
+                 VALUES ($1,$2,$3,$4,'open',$5,$6,NOW(),$7,$8,$9,$10,$11,'APPROVED') RETURNING id",
                 [$ref_no, $grn_date, $po_id, $supplier_id, $remark, $created_by, $po_currency, $po_rate,
                  $veh['plate'], $veh['driver'], $doNo]
             );
@@ -382,7 +381,7 @@ try {
             InsertGrnItems($grn_hdr_id, $arrItems, 0, $po_rate);
 
             pg_query('COMMIT');
-            echo json_encode(['success' => true, 'message' => "GRN {$ref_no} berhasil disimpan (status approval: PENDING).", 'id' => $grn_hdr_id, 'ref_no' => $ref_no, 'approval_status' => 'PENDING']);
+            echo json_encode(['success' => true, 'message' => "GRN {$ref_no} berhasil disimpan & terkonfirmasi.", 'id' => $grn_hdr_id, 'ref_no' => $ref_no, 'approval_status' => 'APPROVED']);
             break;
 
         case 'update':
@@ -408,13 +407,7 @@ try {
             if (!$supplier_id) throw new Exception('Supplier belum dipilih');
             if (empty($arrItems)) throw new Exception('Minimal 1 item harus diisi qty diterima');
 
-            // [GAP #7] Check approval status - cannot edit APPROVED GRN
-            $hdrCheck = pg_query_params("SELECT approval_status FROM grn_hdr WHERE id = $1", [$id]);
-            PgOrFail($hdrCheck, 'Gagal cek approval status GRN');
-            $hdrRow = pg_fetch_assoc($hdrCheck);
-            if ($hdrRow && $hdrRow['approval_status'] === GRN_APPROVED_STATUS) {
-                throw new Exception('GRN sudah disetujui (APPROVED), tidak dapat diedit. Batalkan approval terlebih dahulu jika perlu perubahan.');
-            }
+                        // Auto-approved GRN tetap bisa diedit selama belum masuk WH Receiving (dijaga oleh GuardNoWhReceiving)
 
             $hRes = pg_query_params("SELECT COALESCE(NULLIF(exch_rate,0),1) AS exch_rate FROM grn_hdr WHERE id = $1", [$id]);
             PgOrFail($hRes, 'Gagal load kurs GRN');
@@ -445,120 +438,189 @@ try {
             echo json_encode(['success' => true, 'message' => 'GRN berhasil diupdate.', 'id' => $id]);
             break;
 
-        // [GAP #7] GRN Approval Gate - Approve GRN
-        case 'approve_grn':
-            $id = (int)($_REQUEST['id'] ?? 0);
-            $note = $_REQUEST['note'] ?? '';
-            $approved_by = $_SESSION['user_id'] ?? null;
+        case 'ai_3way_match':
+            require_once __DIR__ . '/../php-func/ai_client.php';
 
-            if (!$id) throw new Exception('GRN tidak valid');
+            $poId = (int)($_POST['po_id'] ?? 0);
+            $sjText = trim((string)($_POST['sj_text'] ?? ''));
+            $hasFile = (!empty($_FILES['sj_photo']) && ($_FILES['sj_photo']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK);
 
-            $hdrRes = pg_query_params("SELECT approval_status, ref_no FROM grn_hdr WHERE id = $1", [$id]);
-            PgOrFail($hdrRes, 'Gagal load GRN');
-            $hdr = pg_fetch_assoc($hdrRes);
-            if (!$hdr) throw new Exception('GRN tidak ditemukan');
-            if ($hdr['approval_status'] === GRN_APPROVED_STATUS) {
-                throw new Exception('GRN sudah disetujui sebelumnya.');
-            }
-            if ($hdr['approval_status'] === GRN_REJECTED_STATUS) {
-                throw new Exception('GRN sudah ditolak, tidak dapat disetujui.');
+            if (!$hasFile && $sjText === '') {
+                throw new Exception('Unggah foto Surat Jalan atau masukkan teks Surat Jalan terlebih dahulu.');
             }
 
-            pg_query('BEGIN');
-            SetPgAppUser();
+            // Ambil semua PO berstatus Disetujui beserta sisa itemnya
+            $poSql = "SELECT p.id, p.po_number, p.po_date, p.status, p.supplier_id, s.name AS supplier_name, pr.name AS project_name
+                      FROM purchase_orders p
+                      LEFT JOIN m_suppliers s ON s.id = p.supplier_id
+                      LEFT JOIN projects pr ON pr.id = p.project_id
+                      WHERE " . ($poId > 0 ? "p.id = $1" : "p.status IN ('Disetujui', 'Approved', 'Selesai')") . "
+                      ORDER BY p.id DESC LIMIT 30";
+            $poRes = $poId > 0 ? pg_query_params($poSql, [$poId]) : pg_query_params($poSql, []);
+            $poList = pg_fetch_all($poRes) ?: [];
+            if (empty($poList)) {
+                throw new Exception($poId > 0 ? 'Purchase Order tidak ditemukan.' : 'Tidak ada PO berstatus Disetujui di sistem. Setujui PO terlebih dahulu di menu PO.');
+            }
 
-            $upd = pg_query_params(
-                "UPDATE grn_hdr SET approval_status = $1, approved_by = $2, approved_at = NOW(), approved_note = $3
-                 WHERE id = $4",
-                [GRN_APPROVED_STATUS, $approved_by, $note, $id]
+            $poIds = array_map(function($r) { return (int)$r['id']; }, $poList);
+            $inList = implode(',', $poIds);
+            $itRes = pg_query_params(
+                "SELECT poi.po_id, poi.id AS po_dtl_id, poi.material_id, m.material_code, m.material_name,
+                        poi.qty AS qty_po, COALESCE(NULLIF(poi.unit, ''), m.unit, '') AS unit,
+                        GREATEST(0, poi.qty - COALESCE((SELECT SUM(gd.qty_received) FROM grn_dtl gd JOIN grn_hdr gh ON gh.id = gd.grn_hdr_id WHERE gd.po_item_id = poi.id AND COALESCE(gh.status, '') <> 'Dibatalkan'), 0)) AS sisa_qty_po
+                 FROM po_items poi JOIN materials m ON m.id = poi.material_id
+                 WHERE poi.po_id IN ({$inList}) ORDER BY poi.po_id, poi.id",
+                []
             );
-            PgOrFail($upd, 'Gagal approve GRN');
+            $allPoItems = pg_fetch_all($itRes) ?: [];
+            $itemsByPo = [];
+            foreach ($allPoItems as $it) {
+                $itemsByPo[(int)$it['po_id']][] = $it;
+            }
+            foreach ($poList as &$pRow) {
+                $pRow['items'] = $itemsByPo[(int)$pRow['id']] ?? [];
+            }
+            unset($pRow);
 
-            pg_query('COMMIT');
-            echo json_encode(['success' => true, 'message' => "GRN {$hdr['ref_no']} berhasil disetujui (APPROVED).", 'approval_status' => GRN_APPROVED_STATUS]);
+            $poContextJson = json_encode($poList, JSON_UNESCAPED_UNICODE);
+            $prompt = "Anda adalah Agen Audit Penerimaan Gudang (3-Way Matching) ERP Konstruksi.\n" .
+                "Tugas: Ekstrak data dari dokumen/foto Surat Jalan (SJ) dan/atau catatan gudang, kenali nomor PO-nya, lalu cocokkan setiap item SJ dengan item PO yang sesuai.\n" .
+                "Daftar PO Disetujui & Itemnya: {$poContextJson}\n" .
+                ($sjText !== '' ? "Catatan/Teks Surat Jalan dari Petugas: {$sjText}\n" : "") .
+                "Kembalikan HANYA JSON valid dengan struktur persis:\n" .
+                "{\n" .
+                "  \"matched_po_id\": 0,\n" .
+                "  \"po_number\": \"nomor PO yang terdeteksi di SJ\",\n" .
+                "  \"supplier_do_no\": \"nomor SJ / DO dari dokumen\",\n" .
+                "  \"delivery_date\": \"YYYY-MM-DD atau kosong\",\n" .
+                "  \"vehicle_plate_no\": \"plat nomor kendaraan atau kosong\",\n" .
+                "  \"driver_name\": \"nama sopir/driver atau kosong\",\n" .
+                "  \"matched_items\": [\n" .
+                "    {\n" .
+                "      \"po_dtl_id\": 0,\n" .
+                "      \"material_id\": 0,\n" .
+                "      \"item_code\": \"kode material\",\n" .
+                "      \"item_name\": \"nama material\",\n" .
+                "      \"qty_po\": 0,\n" .
+                "      \"qty_received\": 0,\n" .
+                "      \"diff_qty\": 0,\n" .
+                "      \"status\": \"MATCH | PARTIAL | OVER | NOT_RECEIVED\",\n" .
+                "      \"note\": \"catatan singkat\"\n" .
+                "    }\n" .
+                "  ],\n" .
+                "  \"audit_summary\": \"Ringkasan evaluasi 3-way matching dalam Bahasa Indonesia\"\n" .
+                "}\n" .
+                "Aturan wajib:\n" .
+                "- Pilih matched_po_id sesuai nomor PO yang tertera di Surat Jalan.\n" .
+                "- Sertakan SEMUA item dari PO terpilih ke dalam matched_items. Jika item PO tidak ada di SJ, isi qty_received=0 dan status=NOT_RECEIVED.\n" .
+                "- diff_qty = qty_received - sisa_qty_po.";
+
+            $aiRes = $hasFile
+                ? ai_vision_extract($db, $_FILES['sj_photo']['tmp_name'], $prompt)
+                : ai_request_with_failover($db, 'GRN_3WAY_MATCH', $prompt, ['temperature' => 0.1], (int)($_SESSION['user_id'] ?? 0));
+
+            if (empty($aiRes['success'])) {
+                throw new Exception($aiRes['error'] ?: 'Gagal memproses AI 3-Way Matching.');
+            }
+            $parsed = json_decode((string)$aiRes['response'], true);
+            if (!is_array($parsed)) {
+                throw new Exception('Respons AI bukan JSON valid: ' . substr((string)$aiRes['response'], 0, 180));
+            }
+
+            $finalPoId = (int)($parsed['matched_po_id'] ?? $poId);
+            $detPoNo = trim((string)($parsed['po_number'] ?? ''));
+            if ($finalPoId <= 0 && $detPoNo !== '') {
+                foreach ($poList as $cand) {
+                    if (strcasecmp(trim((string)$cand['po_number']), $detPoNo) === 0) {
+                        $finalPoId = (int)$cand['id'];
+                        break;
+                    }
+                }
+            }
+
+            $selPoHdr = null;
+            foreach ($poList as $cand) {
+                if ((int)$cand['id'] === $finalPoId) { $selPoHdr = $cand; break; }
+            }
+            if (!$selPoHdr) {
+                throw new Exception("PO" . ($detPoNo !== '' ? " {$detPoNo}" : "") . " pada Surat Jalan tidak ditemukan di daftar PO Disetujui.");
+            }
+            $unitMap = [];
+            foreach (($selPoHdr['items'] ?? []) as $piRow) {
+                $unitMap[(int)$piRow['po_dtl_id']] = (string)($piRow['unit'] ?? '');
+            }
+            if (!empty($parsed['matched_items']) && is_array($parsed['matched_items'])) {
+                foreach ($parsed['matched_items'] as &$miRow) {
+                    $pDid = (int)($miRow['po_dtl_id'] ?? 0);
+                    if (empty($miRow['unit']) && isset($unitMap[$pDid])) {
+                        $miRow['unit'] = $unitMap[$pDid];
+                    }
+                }
+                unset($miRow);
+            }
+            unset($selPoHdr['items']);
+
+            echo json_encode([
+                'success' => true,
+                'po_id' => $finalPoId,
+                'po_header' => $selPoHdr,
+                'audit' => $parsed,
+                'raw_json' => $parsed,
+                'message' => 'Audit 3-Way Matching selesai untuk ' . $selPoHdr['po_number'] . '.'
+            ], JSON_UNESCAPED_UNICODE);
             break;
-
-        // [GAP #7] GRN Approval Gate - Reject GRN
-        case 'reject_grn':
-            $id = (int)($_REQUEST['id'] ?? 0);
-            $note = $_REQUEST['note'] ?? '';
-            $approved_by = $_SESSION['user_id'] ?? null;
-
-            if (!$id) throw new Exception('GRN tidak valid');
-
-            $hdrRes = pg_query_params("SELECT approval_status, ref_no FROM grn_hdr WHERE id = $1", [$id]);
-            PgOrFail($hdrRes, 'Gagal load GRN');
-            $hdr = pg_fetch_assoc($hdrRes);
-            if (!$hdr) throw new Exception('GRN tidak ditemukan');
-            if ($hdr['approval_status'] === GRN_REJECTED_STATUS) {
-                throw new Exception('GRN sudah ditolak sebelumnya.');
+        case 'upload_sj_photo':
+            $grnId = (int)($_POST['grn_id'] ?? 0);
+            if ($grnId <= 0) throw new Exception('ID GRN tidak valid.');
+            if (empty($_FILES['sj_photo']) || ($_FILES['sj_photo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                throw new Exception('File foto Surat Jalan belum dipilih atau gagal diunggah.');
             }
-            if ($hdr['approval_status'] === GRN_APPROVED_STATUS) {
-                throw new Exception('GRN sudah disetujui, tidak dapat ditolak. Batalkan approval terlebih dahulu jika perlu perubahan.');
+            $tmpPath = $_FILES['sj_photo']['tmp_name'];
+            $size = (int)($_FILES['sj_photo']['size'] ?? 0);
+            if ($size <= 0 || $size > 10 * 1024 * 1024) {
+                throw new Exception('Ukuran foto maksimal 10 MB.');
+            }
+            $finfo = new finfo(FILEINFO_MIME_TYPE);
+            $mime = $finfo->file($tmpPath);
+            $extMap = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+            if (!isset($extMap[$mime])) {
+                throw new Exception('Format file harus berupa gambar JPG, PNG, atau WebP.');
+            }
+            $chk = pg_query_params("SELECT id, ref_no FROM grn_hdr WHERE id = $1", [$grnId]);
+            $grnRow = $chk ? pg_fetch_assoc($chk) : null;
+            if (!$grnRow) throw new Exception('Data GRN tidak ditemukan.');
+
+            $hash = hash_file('sha256', $tmpPath);
+            $safeRef = preg_replace('/[^A-Za-z0-9_-]/', '_', (string)$grnRow['ref_no']);
+            $fileName = $safeRef . '_' . date('Ymd_His') . '_' . substr($hash, 0, 8) . '.' . $extMap[$mime];
+
+            $devDir = realpath(__DIR__ . '/../uploads') . '/grn_sj';
+            if (!is_dir($devDir)) @mkdir($devDir, 0775, true);
+            $destDev = $devDir . '/' . $fileName;
+            if (!move_uploaded_file($tmpPath, $destDev)) {
+                throw new Exception('Gagal menyimpan file foto ke server.');
+            }
+            $prodDir = '/home/myadmin/proyekgmn/uploads/grn_sj';
+            if (is_dir(dirname($prodDir))) {
+                if (!is_dir($prodDir)) @mkdir($prodDir, 0775, true);
+                @copy($destDev, $prodDir . '/' . $fileName);
             }
 
-            pg_query('BEGIN');
-            SetPgAppUser();
-
+            $relPath = 'uploads/grn_sj/' . $fileName;
+            $uid = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : null;
             $upd = pg_query_params(
-                "UPDATE grn_hdr SET approval_status = $1, approved_by = $2, approved_at = NOW(), approved_note = $3
-                 WHERE id = $4",
-                [GRN_REJECTED_STATUS, $approved_by, $note, $id]
+                "UPDATE grn_hdr SET sj_photo_path = $1, sj_photo_hash = $2, sj_photo_uploaded_at = NOW(), sj_photo_uploaded_by = $3 WHERE id = $4",
+                [$relPath, $hash, $uid, $grnId]
             );
-            PgOrFail($upd, 'Gagal reject GRN');
+            PgOrFail($upd, 'Gagal menyimpan metadata bukti audit foto SJ');
 
-            pg_query('COMMIT');
-            echo json_encode(['success' => true, 'message' => "GRN {$hdr['ref_no']} berhasil ditolak (REJECTED).", 'approval_status' => GRN_REJECTED_STATUS]);
-            break;
-
-        // [GAP #7] GRN Approval Gate - Unapprove GRN (back to PENDING)
-        case 'unapprove_grn':
-            $id = (int)($_REQUEST['id'] ?? 0);
-
-            if (!$id) throw new Exception('GRN tidak valid');
-
-            $hdrRes = pg_query_params("SELECT approval_status, ref_no FROM grn_hdr WHERE id = $1", [$id]);
-            PgOrFail($hdrRes, 'Gagal load GRN');
-            $hdr = pg_fetch_assoc($hdrRes);
-            if (!$hdr) throw new Exception('GRN tidak ditemukan');
-            if ($hdr['approval_status'] !== GRN_APPROVED_STATUS) {
-                throw new Exception('GRN belum disetujui, tidak perlu dibatalkan approval-nya.');
-            }
-
-            // Check if GRN has WH Receiving - cannot unapprove if already received
-            $whCheck = pg_query_params(
-                "SELECT COUNT(*) FROM wh_receiving_hdr WHERE grn_hdr_id = $1 AND status = 'posted'",
-                [$id]
-            );
-            PgOrFail($whCheck, 'Gagal cek WH Receiving');
-            $whCount = (int)pg_fetch_result($whCheck, 0, 0);
-            if ($whCount > 0) {
-                throw new Exception('GRN sudah memiliki WH Receiving, tidak dapat membatalkan approval. Reverse WH Receiving terlebih dahulu.');
-            }
-
-            // Check if GRN has Purchase Invoice matched - cannot unapprove if already invoiced
-            $piCheck = pg_query_params(
-                "SELECT COUNT(*) FROM purchase_invoice_dtl WHERE grn_hdr_id = $1",
-                [$id]
-            );
-            PgOrFail($piCheck, 'Gagal cek Purchase Invoice');
-            $piCount = (int)pg_fetch_result($piCheck, 0, 0);
-            if ($piCount > 0) {
-                throw new Exception('GRN sudah di-match ke Purchase Invoice, tidak dapat membatalkan approval. Hapus invoice terlebih dahulu.');
-            }
-
-            pg_query('BEGIN');
-            SetPgAppUser();
-
-            $upd = pg_query_params(
-                "UPDATE grn_hdr SET approval_status = $1, approved_by = NULL, approved_at = NULL, approved_note = NULL
-                 WHERE id = $2",
-                [GRN_PENDING_STATUS, $id]
-            );
-            PgOrFail($upd, 'Gagal unapprove GRN');
-
-            pg_query('COMMIT');
-            echo json_encode(['success' => true, 'message' => "Approval GRN {$hdr['ref_no']} dibatalkan (kembali ke PENDING).", 'approval_status' => GRN_PENDING_STATUS]);
+            echo json_encode([
+                'success' => true,
+                'sj_photo_path' => $relPath,
+                'sj_photo_hash' => $hash,
+                'sj_photo_uploaded_at' => date('Y-m-d H:i:s'),
+                'message' => 'Foto Surat Jalan berhasil disimpan sebagai bukti audit (SHA-256: ' . substr($hash, 0, 12) . '...).'
+            ]);
             break;
 
         case 'delete':
@@ -631,7 +693,7 @@ function GrnCleanDo($do) {
 }
 
 function InsertGrnItems($grn_hdr_id, $arrItems, $exclude_grn_hdr_id, $rate = 1.0) {
-    $any_line = false;
+    $any_line = false; $hdrDateRes = pg_query_params("SELECT TO_CHAR(grn_date, 'YYMMDD') AS ymd FROM grn_hdr WHERE id = $1", [$grn_hdr_id]); $lotYmd = ($hdrDateRes && ($dr = pg_fetch_assoc($hdrDateRes)) && !empty($dr['ymd'])) ? $dr['ymd'] : date('ymd'); $seqRes = pg_query_params("SELECT COALESCE(MAX(NULLIF(SUBSTRING(lot_no FROM '[0-9]+$'), '')::int), 0) FROM grn_dtl WHERE lot_no LIKE $1", ["LOT-{$lotYmd}-%"]); $lotSeq = $seqRes ? (int)pg_fetch_result($seqRes, 0, 0) : 0;
 
     foreach ($arrItems as $it) {
         $qty = (float)($it['qty_received'] ?? 0);
@@ -666,13 +728,7 @@ function InsertGrnItems($grn_hdr_id, $arrItems, $exclude_grn_hdr_id, $rate = 1.0
             throw new Exception("Qty GRN untuk {$it['item_name']} ({$qty}) melebihi batas toleransi +10% PO (sisa maksimal: " . round($tol['qty_receivable_max'], 4) . ")");
         }
 
-        $dtlResult = pg_query_params(
-            "INSERT INTO grn_dtl (grn_hdr_id, po_item_id, item_id, item_name, qty_received, unit_cost, unit_cost_base, remark)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
-            [
-                $grn_hdr_id, $it['po_dtl_id'], $it['item_id'], $it['item_name'],
-                $qty, $unitCost, round($unitCost * $rate, 4), $it['remark'] ?? null
-            ]
+        $existingLot = trim((string)($it['lot_no'] ?? '')); if ($exclude_grn_hdr_id > 0 && preg_match('/^LOT-/', $existingLot)) { $rawLot = $existingLot; } else { $lotSeq++; $rawLot = 'LOT-' . $lotYmd . '-' . str_pad((string)$lotSeq, 3, '0', STR_PAD_LEFT); } $rawExp = trim((string)($it['expiry_date'] ?? '')); $expVal = preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $rawExp) ? $rawExp : null; $dtlResult = pg_query_params("INSERT INTO grn_dtl (grn_hdr_id, po_item_id, item_id, item_name, qty_received, unit_cost, unit_cost_base, lot_no, expiry_date, remark) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", [$grn_hdr_id, $it['po_dtl_id'], $it['item_id'], $it['item_name'], $qty, $unitCost, round($unitCost * $rate, 4), $rawLot, $expVal, $it['remark'] ?? null]
         );
         PgOrFail($dtlResult, 'Gagal insert grn_dtl');
 

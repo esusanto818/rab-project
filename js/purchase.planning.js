@@ -37,7 +37,28 @@ Ext.onReady(function () {
         baseParams: { task: 'list_projects' },
         reader: new Ext.data.JsonReader({ root: 'data', totalProperty: 'totalCount' }, projectField)
     });
-    mainDs.load();
+    var urlParams = new URLSearchParams(window.location.search);
+    var initProjectId = parseInt(urlParams.get('project_id') || '0', 10);
+    var prDraftRaw = sessionStorage.getItem('pr_draft_from_allocation');
+    var prDraft = null;
+    if (prDraftRaw) {
+        try { prDraft = Ext.util.JSON.decode(prDraftRaw); } catch (e) { prDraft = null; }
+        if (!initProjectId && prDraft && prDraft.project_id) { initProjectId = parseInt(prDraft.project_id, 10) || 0; }
+    }
+    mainDs.load({
+        callback: function () {
+            if (initProjectId > 0) {
+                var idx = mainDs.find('id', initProjectId);
+                if (idx >= 0) {
+                    gridMain.getSelectionModel().selectRow(idx);
+                    var rec = mainDs.getAt(idx);
+                    dataRecord = rec.data;
+                    selectedRabIds = {};
+                    loadPlanningPanel(dataRecord.id, dataRecord.name);
+                }
+            }
+        }
+    });
 
     var GridDtlHeight = (maxGridHeight(document.getElementById('divMainGrid')));
     var mainHeight = Math.round(GridDtlHeight - (GridDtlHeight * 0.6));
@@ -260,6 +281,23 @@ Ext.onReady(function () {
         planDtlDiv.style.flexDirection = 'column';
 
         setTimeout(fitPlanDtl, 0);
+        if (prDraft && parseInt(prDraft.project_id, 10) === parseInt(projectId, 10) && Ext.isArray(prDraft.items)) {
+            Ext.each(prDraft.items, function (dItem) {
+                var targetRabId = dItem.budget_item_id;
+                if (!targetRabId && dItem.material_id) {
+                    Ext.each(currentPlanningRows, function (r) {
+                        if (parseInt(r.material_id, 10) === parseInt(dItem.material_id, 10)) { targetRabId = r.rab_material_id; return false; }
+                    });
+                }
+                if (targetRabId) {
+                    var chk = planDtlDiv.querySelector('.planChk[data-rab-id="' + targetRabId + '"]');
+                    var inp = planDtlDiv.querySelector('.planQty[data-rab-id="' + targetRabId + '"]');
+                    if (chk) { chk.checked = true; selectedRabIds[targetRabId] = true; }
+                    if (inp && parseFloat(dItem.qty_shortage || 0) > 0) { inp.value = dItem.qty_shortage; }
+                }
+            });
+            sessionStorage.removeItem('pr_draft_from_allocation');
+        }
 
         // Wire checkbox listeners
         var checkboxes = planDtlDiv.querySelectorAll('.planChk');

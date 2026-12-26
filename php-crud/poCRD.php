@@ -39,6 +39,22 @@ function sendJsonResponse($success, $data = [], $message = '', $extra = []) {
     echo json_encode($response, JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
+function po_norm_date(string $raw): string {
+    $raw = trim($raw);
+    if ($raw === '') return '';
+    if (preg_match('/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/', $raw, $m)) {
+        return sprintf('%04d-%02d-%02d', (int)$m[3], (int)$m[2], (int)$m[1]);
+    }
+    if (preg_match('/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/', $raw, $m)) {
+        return sprintf('%04d-%02d-%02d', (int)$m[1], (int)$m[2], (int)$m[3]);
+    }
+    $clean = preg_replace('/\s*\(.*\)$/', '', $raw);
+    $ts = strtotime($clean);
+    if ($ts !== false) {
+        return date('Y-m-d', $ts);
+    }
+    return substr($raw, 0, 10);
+}
 function po_fmt($n): string { return rtrim(rtrim(number_format((float)$n, 3, '.', ''), '0'), '.'); }
 function po_ppn_mode($m): string { $m = strtoupper(trim((string)$m)); return in_array($m, PPN_MODES, true) ? $m : 'NONE'; }
 function po_ppn_calc(float $subtotal, string $mode, float $rate): array {
@@ -292,7 +308,45 @@ try {
             if ($query !== '') { $where="WHERE (po.po_number ILIKE :query OR p.name ILIKE :query OR s.name ILIKE :query)"; $params[':query']='%'.$query.'%'; }
             $st = $db->prepare("SELECT COUNT(*) FROM purchase_orders po JOIN public.projects p ON p.id=po.project_id LEFT JOIN public.m_suppliers s ON s.id=po.supplier_id {$where}"); $st->execute($params); $totalCount=(int)$st->fetchColumn();
             $dpp2 = po_sql_line_dpp('i2','po'); $fac2 = po_sql_budget_factor($base['id'],'po','p');
-            $st = $db->prepare("SELECT po.id, po.po_number, po.po_date, po.project_id, p.name AS project_name, po.supplier_id, s.name AS supplier_name, po.status, po.notes, po.currency_id, c.init AS currency_code, po.exch_rate, po.ppn_mode, po.ppn_rate, COALESCE(po.budget_currency_id,p.budget_currency_id,{$base['id']}) AS budget_currency_id, bc.init AS budget_code, COUNT(i.id) AS item_count, COALESCE(SUM(i.qty*i.unit_price),0) AS total_amount, COALESCE(SUM(ROUND(i.qty*i.unit_price,2)),0) AS subtotal_r, COALESCE((SELECT SUM({$dpp2}*{$fac2}) FROM po_items i2 WHERE i2.po_id=po.id),0) AS total_budget FROM purchase_orders po JOIN public.projects p ON p.id=po.project_id LEFT JOIN public.m_suppliers s ON s.id=po.supplier_id LEFT JOIN public.m_currency c ON c.id=po.currency_id LEFT JOIN public.m_currency bc ON bc.id=COALESCE(po.budget_currency_id,p.budget_currency_id,{$base['id']}) LEFT JOIN po_items i ON i.po_id=po.id {$where} GROUP BY po.id, p.name, s.name, c.init, bc.init, p.budget_currency_id, p.budget_exch_rate ORDER BY po.po_date DESC, po.id DESC LIMIT :limit OFFSET :start");
+            $st = $db->prepare("SELECT po.id, po.po_number, po.po_date, po.eta_date, po.project_id, p.name AS project_name, po.supplier_id, s.name AS supplier_name, po.status, (
+  CASE
+    WHEN COALESCE(po.status, '') IN ('Draft', 'Diajukan', 'Dibatalkan') THEN UPPER(po.status)
+    WHEN EXISTS (
+      SELECT 1 FROM public.stock_movements sm
+      JOIN public.warehouses w ON w.id = sm.warehouse_id
+      WHERE sm.movement_type = 'OUT'
+        AND w.project_id = po.project_id
+        AND sm.item_id IN (SELECT material_id FROM public.po_items WHERE po_id = po.id)
+        AND sm.created_at >= po.po_date::timestamp
+    ) THEN 'START ISSUE TO PROYEK'
+    WHEN EXISTS (
+      SELECT 1 FROM public.project_material_allocations pma
+      WHERE pma.project_id = po.project_id
+        AND pma.budget_item_id IN (SELECT budget_item_id FROM public.po_items WHERE po_id = po.id AND budget_item_id IS NOT NULL)
+        AND UPPER(COALESCE(pma.status, '')) IN ('ALLOCATED', 'PARTIAL_ISSUED', 'ISSUED', 'COMPLETED')
+    ) THEN 'ALOKASI'
+    WHEN COALESCE((
+      SELECT SUM(wd.qty_received) FROM public.wh_receiving_dtl wd
+      JOIN public.wh_receiving_hdr wh ON wh.id = wd.wh_receiving_hdr_id AND wh.status = 'posted'
+      JOIN public.grn_dtl gd ON gd.id = wd.grn_dtl_id
+      JOIN public.grn_hdr gh ON gh.id = gd.grn_hdr_id
+      WHERE gh.po_id = po.id
+    ), 0) >= COALESCE((SELECT SUM(qty) FROM public.po_items WHERE po_id = po.id), 0) - 0.0001
+    AND COALESCE((SELECT SUM(qty) FROM public.po_items WHERE po_id = po.id), 0) > 0 THEN 'W/H COMPLETED'
+    WHEN COALESCE((
+      SELECT SUM(gd.qty_received) FROM public.grn_dtl gd
+      JOIN public.grn_hdr gh ON gh.id = gd.grn_hdr_id
+      WHERE gh.po_id = po.id AND COALESCE(LOWER(gh.status), '') NOT IN ('cancelled','canceled','dibatalkan','void','reversed')
+    ), 0) >= COALESCE((SELECT SUM(qty) FROM public.po_items WHERE po_id = po.id), 0) - 0.0001
+    AND COALESCE((SELECT SUM(qty) FROM public.po_items WHERE po_id = po.id), 0) > 0 THEN 'COMPLETED'
+    WHEN COALESCE((
+      SELECT SUM(gd.qty_received) FROM public.grn_dtl gd
+      JOIN public.grn_hdr gh ON gh.id = gd.grn_hdr_id
+      WHERE gh.po_id = po.id AND COALESCE(LOWER(gh.status), '') NOT IN ('cancelled','canceled','dibatalkan','void','reversed')
+    ), 0) > 0.0001 THEN 'PARTIAL RCV'
+    ELSE 'OPEN (BELUM RCV)'
+  END
+) AS posisi_po, po.notes, po.currency_id, c.init AS currency_code, po.exch_rate, po.ppn_mode, po.ppn_rate, COALESCE(po.budget_currency_id,p.budget_currency_id,{$base['id']}) AS budget_currency_id, bc.init AS budget_code, COUNT(i.id) AS item_count, COALESCE(SUM(i.qty*i.unit_price),0) AS total_amount, COALESCE(SUM(ROUND(i.qty*i.unit_price,2)),0) AS subtotal_r, COALESCE((SELECT SUM({$dpp2}*{$fac2}) FROM po_items i2 WHERE i2.po_id=po.id),0) AS total_budget FROM purchase_orders po JOIN public.projects p ON p.id=po.project_id LEFT JOIN public.m_suppliers s ON s.id=po.supplier_id LEFT JOIN public.m_currency c ON c.id=po.currency_id LEFT JOIN public.m_currency bc ON bc.id=COALESCE(po.budget_currency_id,p.budget_currency_id,{$base['id']}) LEFT JOIN po_items i ON i.po_id=po.id {$where} GROUP BY po.id, p.name, s.name, c.init, bc.init, p.budget_currency_id, p.budget_exch_rate ORDER BY po.po_date DESC, po.id DESC LIMIT :limit OFFSET :start");
             foreach ($params as $k=>$v) $st->bindValue($k,$v);
             $st->bindValue(':limit',$limit,PDO::PARAM_INT); $st->bindValue(':start',$start,PDO::PARAM_INT); $st->execute();
             $rows = $st->fetchAll(PDO::FETCH_ASSOC);
@@ -305,7 +359,45 @@ try {
             sendJsonResponse(true, ['data'=>$rows,'totalCount'=>$totalCount]); break;
         case 'load_po':
             $base = po_base_currency($db); $id=(int)($_REQUEST['id']??0);
-            $st = $db->prepare("SELECT po.id, po.po_number, po.po_date, po.project_id, p.name AS project_name, po.supplier_id, s.name AS supplier_name, po.status, po.notes, po.currency_id, c.init AS currency_code, po.exch_rate, po.ppn_mode, po.ppn_rate, po.budget_currency_id, po.budget_exch_rate, p.budget_currency_id AS prj_budget_currency_id, p.budget_exch_rate AS prj_budget_exch_rate, bc.init AS budget_code FROM purchase_orders po JOIN public.projects p ON p.id=po.project_id LEFT JOIN public.m_suppliers s ON s.id=po.supplier_id LEFT JOIN public.m_currency c ON c.id=po.currency_id LEFT JOIN public.m_currency bc ON bc.id=COALESCE(po.budget_currency_id,p.budget_currency_id,{$base['id']}) WHERE po.id=:id");
+            $st = $db->prepare("SELECT po.id, po.po_number, po.po_date, po.eta_date, po.project_id, p.name AS project_name, po.supplier_id, s.name AS supplier_name, po.status, (
+  CASE
+    WHEN COALESCE(po.status, '') IN ('Draft', 'Diajukan', 'Dibatalkan') THEN UPPER(po.status)
+    WHEN EXISTS (
+      SELECT 1 FROM public.stock_movements sm
+      JOIN public.warehouses w ON w.id = sm.warehouse_id
+      WHERE sm.movement_type = 'OUT'
+        AND w.project_id = po.project_id
+        AND sm.item_id IN (SELECT material_id FROM public.po_items WHERE po_id = po.id)
+        AND sm.created_at >= po.po_date::timestamp
+    ) THEN 'START ISSUE TO PROYEK'
+    WHEN EXISTS (
+      SELECT 1 FROM public.project_material_allocations pma
+      WHERE pma.project_id = po.project_id
+        AND pma.budget_item_id IN (SELECT budget_item_id FROM public.po_items WHERE po_id = po.id AND budget_item_id IS NOT NULL)
+        AND UPPER(COALESCE(pma.status, '')) IN ('ALLOCATED', 'PARTIAL_ISSUED', 'ISSUED', 'COMPLETED')
+    ) THEN 'ALOKASI'
+    WHEN COALESCE((
+      SELECT SUM(wd.qty_received) FROM public.wh_receiving_dtl wd
+      JOIN public.wh_receiving_hdr wh ON wh.id = wd.wh_receiving_hdr_id AND wh.status = 'posted'
+      JOIN public.grn_dtl gd ON gd.id = wd.grn_dtl_id
+      JOIN public.grn_hdr gh ON gh.id = gd.grn_hdr_id
+      WHERE gh.po_id = po.id
+    ), 0) >= COALESCE((SELECT SUM(qty) FROM public.po_items WHERE po_id = po.id), 0) - 0.0001
+    AND COALESCE((SELECT SUM(qty) FROM public.po_items WHERE po_id = po.id), 0) > 0 THEN 'W/H COMPLETED'
+    WHEN COALESCE((
+      SELECT SUM(gd.qty_received) FROM public.grn_dtl gd
+      JOIN public.grn_hdr gh ON gh.id = gd.grn_hdr_id
+      WHERE gh.po_id = po.id AND COALESCE(LOWER(gh.status), '') NOT IN ('cancelled','canceled','dibatalkan','void','reversed')
+    ), 0) >= COALESCE((SELECT SUM(qty) FROM public.po_items WHERE po_id = po.id), 0) - 0.0001
+    AND COALESCE((SELECT SUM(qty) FROM public.po_items WHERE po_id = po.id), 0) > 0 THEN 'COMPLETED'
+    WHEN COALESCE((
+      SELECT SUM(gd.qty_received) FROM public.grn_dtl gd
+      JOIN public.grn_hdr gh ON gh.id = gd.grn_hdr_id
+      WHERE gh.po_id = po.id AND COALESCE(LOWER(gh.status), '') NOT IN ('cancelled','canceled','dibatalkan','void','reversed')
+    ), 0) > 0.0001 THEN 'PARTIAL RCV'
+    ELSE 'OPEN (BELUM RCV)'
+  END
+) AS posisi_po, po.notes, po.currency_id, c.init AS currency_code, po.exch_rate, po.ppn_mode, po.ppn_rate, po.budget_currency_id, po.budget_exch_rate, p.budget_currency_id AS prj_budget_currency_id, p.budget_exch_rate AS prj_budget_exch_rate, bc.init AS budget_code FROM purchase_orders po JOIN public.projects p ON p.id=po.project_id LEFT JOIN public.m_suppliers s ON s.id=po.supplier_id LEFT JOIN public.m_currency c ON c.id=po.currency_id LEFT JOIN public.m_currency bc ON bc.id=COALESCE(po.budget_currency_id,p.budget_currency_id,{$base['id']}) WHERE po.id=:id");
             $st->execute([':id'=>$id]); $hdr=$st->fetch(PDO::FETCH_ASSOC);
             if (!$hdr) sendJsonResponse(false, [], 'PO tidak ditemukan.');
             $hdr['exch_rate']=(float)$hdr['exch_rate'];
@@ -345,13 +437,18 @@ try {
             $base=po_base_currency($db);
             $prj=(int)($_POST['project_id']??0); $sup=(int)($_POST['supplier_id']??0)?:null; $cur=(int)($_POST['currency_id']??0)?:$base['id'];
             $rate=(float)($_POST['exch_rate']??1); $budRateIn=(float)($_POST['budget_exch_rate']??0);
-            $date=(string)($_POST['po_date']??''); $notes=trim((string)($_POST['notes']??''))?:null;
+            $date=po_norm_date((string)($_POST['po_date']??'')); $etaRaw=po_norm_date((string)($_POST['eta_date']??'')); $etaDate=$etaRaw!==''?$etaRaw:null; $notes=trim((string)($_POST['notes']??''))?:null;
             $items=json_decode($_POST['items']??'[]',true);
             if ($rate<=0) $rate=1;
             $ppnMode=po_ppn_mode($_POST['ppn_mode']??'NONE'); $ppnRate=round((float)($_POST['ppn_rate']??PPN_DEFAULT_RATE),2);
             try {
                 $d=DateTime::createFromFormat('Y-m-d',$date);
                 if (!$d || $d->format('Y-m-d')!==$date) throw new PoBusinessError('Tanggal PO tidak valid.');
+                if ($etaDate !== null) {
+                    $de = DateTime::createFromFormat('Y-m-d', $etaDate);
+                    if (!$de || $de->format('Y-m-d') !== $etaDate) throw new PoBusinessError('Tanggal ETA tidak valid.');
+                    if ($etaDate < $date) throw new PoBusinessError('Tanggal ETA tidak boleh lebih awal dari Tanggal PO.');
+                }
                 if ($prj<=0) throw new PoBusinessError('Proyek wajib dipilih.');
                 if (!is_array($items)||!count($items)) throw new PoBusinessError('Minimal satu material harus diisi.');
                 if ($ppnMode==='NONE') $ppnRate=0.0; elseif ($ppnRate<=0||$ppnRate>100) throw new PoBusinessError('Tarif PPN harus lebih dari 0 dan maksimal 100%.');
@@ -372,7 +469,7 @@ try {
                     if ($sup) { $st=$db->prepare("SELECT 1 FROM public.m_suppliers WHERE id=:id"); $st->execute([':id'=>$sup]); if (!$st->fetchColumn()) throw new PoBusinessError('Supplier tidak ditemukan.'); }
                     $ordered=po_ordered_map($db,$prj,$id); $committed=po_committed_map($db,$prj,$id,$base['id']);
                     $stockMap=po_project_stock_map($db,$prj);   // [INVENTORY] stok yg dapat dipakai proyek ini
-                    $stBi=$db->prepare("SELECT bi.id, bi.material_id, bi.qty_plan, COALESCE(bi.tolerance_pct,0) AS tol, COALESCE(bi.unit_price_plan,0) AS price_plan, m.material_name, COALESCE(NULLIF(bi.unit,''),m.unit,'') AS unit FROM public.budget_items bi JOIN public.materials m ON m.id=bi.material_id WHERE bi.id=:id AND bi.project_id=:p AND bi.category='Material'");
+                    $stBi=$db->prepare("SELECT bi.id, bi.material_id, bi.qty_plan, COALESCE(bi.tolerance_pct,0) AS tol, COALESCE(bi.unit_price_plan,0) AS price_plan, m.material_name, COALESCE(NULLIF(bi.unit,''),m.unit,'') AS unit FROM public.budget_items bi JOIN public.materials m ON m.id=bi.material_id WHERE bi.id=:id AND bi.project_id=:p AND bi.category='Material' FOR UPDATE");
                     $tallyQty=[]; $tallyVal=[]; $clean=[]; $totBud=0.0; $totBase=0.0;
                     foreach ($items as $n=>$it) {
                         $bid=(int)($it['budget_item_id']??0); $qty=round((float)($it['qty']??0),3); $price=round((float)($it['unit_price']??0),2); $no='Baris '.($n+1);
@@ -402,19 +499,21 @@ try {
                     if ($after>$pb['total_limit']+PO_VEPS) throw new PoBusinessError('Total PO proyek setara '.po_fmt($after).' '.$pb['code'].' melebihi total RAB ('.po_fmt($pb['total_limit']).' '.$pb['code'].').');
                     if ($pb['ceiling']!==null && $after>$pb['ceiling']+PO_VEPS) throw new PoBusinessError('Total PO proyek setara '.po_fmt($after).' '.$pb['code'].' melebihi budget proyek ('.po_fmt($pb['ceiling']).' '.$pb['code'].').');
                     if ($id>0) {
-                        $st=$db->prepare("UPDATE purchase_orders SET project_id=:p, supplier_id=:s, po_date=CAST(:d AS date), notes=:n, currency_id=:c, exch_rate=:r, budget_currency_id=:bc, budget_exch_rate=:br, total_base=:tb, total_budget=:tbud, ppn_mode=:pm, ppn_rate=:prt, updated_at=NOW() WHERE id=:id");
-                        $st->execute([':p'=>$prj,':s'=>$sup,':d'=>$date,':n'=>$notes,':c'=>$cur,':r'=>$rate,':bc'=>$pb['currency_id'],':br'=>$budRate,':tb'=>$totBase,':tbud'=>$totBud,':pm'=>$ppnMode,':prt'=>$ppnRate,':id'=>$id]);
+                        $st=$db->prepare("UPDATE purchase_orders SET project_id=:p, supplier_id=:s, po_date=CAST(:d AS date), eta_date=CAST(:eta AS date), notes=:n, currency_id=:c, exch_rate=:r, budget_currency_id=:bc, budget_exch_rate=:br, total_base=:tb, total_budget=:tbud, ppn_mode=:pm, ppn_rate=:prt, updated_at=NOW() WHERE id=:id");
+                        $st->execute([':p'=>$prj,':s'=>$sup,':d'=>$date,':eta'=>$etaDate,':n'=>$notes,':c'=>$cur,':r'=>$rate,':bc'=>$pb['currency_id'],':br'=>$budRate,':tb'=>$totBase,':tbud'=>$totBud,':pm'=>$ppnMode,':prt'=>$ppnRate,':id'=>$id]);
                         $poNumber=$db->query("SELECT po_number FROM purchase_orders WHERE id=".$id)->fetchColumn();
                         $db->prepare("DELETE FROM po_items WHERE po_id=:id")->execute([':id'=>$id]);
                     } else {
                         if (!function_exists('CreateRefNoDb')) throw new Exception('CreateRefNoDb() tidak tersedia.');
                         $poNumber=CreateRefNoDb($db,'purchase_orders','po_number','PO');
-                        $st=$db->prepare("INSERT INTO purchase_orders (po_number, project_id, supplier_id, po_date, status, notes, currency_id, exch_rate, budget_currency_id, budget_exch_rate, total_base, total_budget, ppn_mode, ppn_rate) VALUES (:no,:p,:s,CAST(:d AS date),'Draft',:n,:c,:r,:bc,:br,:tb,:tbud,:pm,:prt) RETURNING id");
-                        $st->execute([':no'=>$poNumber,':p'=>$prj,':s'=>$sup,':d'=>$date,':n'=>$notes,':c'=>$cur,':r'=>$rate,':bc'=>$pb['currency_id'],':br'=>$budRate,':tb'=>$totBase,':tbud'=>$totBud,':pm'=>$ppnMode,':prt'=>$ppnRate]);
+                        $st=$db->prepare("INSERT INTO purchase_orders (po_number, project_id, supplier_id, po_date, eta_date, status, notes, currency_id, exch_rate, budget_currency_id, budget_exch_rate, total_base, total_budget, ppn_mode, ppn_rate) VALUES (:no,:p,:s,CAST(:d AS date),CAST(:eta AS date),'Draft',:n,:c,:r,:bc,:br,:tb,:tbud,:pm,:prt) RETURNING id");
+                        $st->execute([':no'=>$poNumber,':p'=>$prj,':s'=>$sup,':d'=>$date,':eta'=>$etaDate,':n'=>$notes,':c'=>$cur,':r'=>$rate,':bc'=>$pb['currency_id'],':br'=>$budRate,':tb'=>$totBase,':tbud'=>$totBud,':pm'=>$ppnMode,':prt'=>$ppnRate]);
                         $id=(int)$st->fetchColumn();
                     }
                     $stIns=$db->prepare("INSERT INTO po_items (po_id, budget_item_id, material_id, description, qty, unit, unit_price, currency_id, exch_rate, amount_base, amount_budget) VALUES (:po,:b,:m,:desc,:q,:u,:pr,:ic,:ir,:ab,:abud)");
                     foreach ($clean as $c) $stIns->execute([':po'=>$id,':b'=>$c['bid'],':m'=>$c['mid'],':desc'=>$c['name'],':q'=>$c['qty'],':u'=>$c['unit'],':pr'=>$c['price'],':ic'=>$cur,':ir'=>$rate,':ab'=>$c['amt_base'],':abud'=>$c['amt_budget']]);
+                    $stUpdAlloc = $db->prepare("UPDATE project_material_allocations SET status = 'PO', notes = '[Smart-Alloc] Sudah PO (' || :pono || ') - Menunggu RCV' WHERE project_id = :pid AND budget_item_id = :bid AND status = 'PENDING_PO'");
+                    foreach ($clean as $c) { if (!empty($c['bid'])) $stUpdAlloc->execute([':pono'=>$poNumber, ':pid'=>$prj, ':bid'=>$c['bid']]); }
                     $db->commit();
                     sendJsonResponse(true, ['id'=>$id,'po_number'=>$poNumber], "PO {$poNumber} berhasil disimpan.");
                 } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); throw $e; }

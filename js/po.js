@@ -49,6 +49,23 @@ Ext.onReady(function () {
     );*/
 
     Ext.QuickTips.init();
+    Ext.util.CSS.createStyleSheet(
+        '#poHeaderCard { background: linear-gradient(180deg, #0b2236 0%, #071726 100%); border: 1px solid #1d4c6d; border-radius: 8px; padding: 14px 16px 10px 16px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.28); }' +
+        'html[data-theme="light"] #poHeaderCard { background: #f8fafc !important; border-color: #cbd5e1 !important; box-shadow: 0 2px 8px rgba(15,23,42,0.06) !important; }' +
+        '#poHdrForm .x-form-item, #poPpnForm .x-form-item, #poBudForm .x-form-item { margin-bottom: 8px !important; }' +
+        '#poHdrForm .x-form-item-label, #poPpnForm .x-form-item-label, #poBudForm .x-form-item-label { font-size: 12.5px !important; font-weight: 600 !important; color: #93c5fd !important; padding-top: 4px !important; }' +
+        'html[data-theme="light"] #poHdrForm .x-form-item-label, html[data-theme="light"] #poPpnForm .x-form-item-label, html[data-theme="light"] #poBudForm .x-form-item-label { color: #334155 !important; }' +
+        '#poHdrForm .x-form-display-field, #poPpnForm .x-form-display-field, #poBudForm .x-form-display-field { font-size: 12.5px !important; line-height: 1.45 !important; padding-top: 4px !important; color: #cbd5e1 !important; }' +
+        '#poPpnForm { border-top: 1px dashed rgba(56, 189, 248, 0.22); padding-top: 10px; margin-top: 2px; }' +
+        '#poBudForm .x-form-display-field { background: rgba(14, 165, 233, 0.08); border: 1px solid rgba(56, 189, 248, 0.22); border-radius: 5px; padding: 6px 10px !important; color: #bae6fd !important; }' +
+        'html[data-theme="light"] #poBudForm .x-form-display-field { background: #e0f2fe !important; border-color: #7dd3fc !important; color: #0369a1 !important; }' +
+        '#btnAddPoRow { padding: 7px 14px !important; font-size: 12.5px !important; font-weight: 600 !important; border-radius: 6px !important; margin-bottom: 8px !important; background: #0284c7 !important; box-shadow: 0 2px 6px rgba(2,132,199,0.35); }' +
+        '#btnAddPoRow:hover { background: #0369a1 !important; }' +
+        '.po-editor-grid .x-grid3-hd-inner { white-space: normal !important; line-height: 1.25 !important; font-size: 11.5px !important; padding: 6px 4px !important; }' +
+        '.po-editor-grid .x-grid3-cell-inner { font-size: 12.5px !important; padding: 6px 5px !important; }' +
+        '.po-editor-grid .x-grid3-td-budget_item_id .x-grid3-cell-inner { white-space: normal !important; line-height: 1.35 !important; }',
+        'po-readability-style'
+    );
     document.getElementById("mainHeaderText").innerHTML = "Purchase <em>Order</em>";
 
     var CRD = main_url + '/php-crud/poCRD.php';
@@ -67,7 +84,7 @@ Ext.onReady(function () {
     var dataRecord = null;
     var editingId = 0;
     var hdrForm = null, budForm = null;
-    var fDate, fProject, fSupplier, fCurrency, fRate, fRateInfo, fNotes, fBudRate, fBudInfo;
+    var fDate, fEtaDate, fProject, fSupplier, fCurrency, fRate, fRateInfo, fNotes, fBudRate, fBudInfo;
     var fPpnMode, fPpnRate, fPpnInfo, ppnForm = null;
     var ppnManual = false;
     var rateManual = false;
@@ -84,6 +101,19 @@ Ext.onReady(function () {
         if (typeof v === 'number') return isFinite(v) ? v : 0;
         var n = parseFloat(String(v == null ? 0 : v).replace(/,/g, ''));
         return isFinite(n) ? n : 0;
+    }
+    function fmtDateParam(fld) {
+        if (!fld) return '';
+        var raw = String(fld.getRawValue ? fld.getRawValue() : '').trim();
+        var m = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+        var mIso = raw.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+        if (mIso) return mIso[1] + '-' + ('0' + mIso[2]).slice(-2) + '-' + ('0' + mIso[3]).slice(-2);
+        var v = fld.getValue();
+        if (v instanceof Date && !isNaN(v.getTime())) {
+            return v.getFullYear() + '-' + ('0' + (v.getMonth() + 1)).slice(-2) + '-' + ('0' + v.getDate()).slice(-2);
+        }
+        return raw;
     }
     function fmtQty(v) { return Ext.util.Format.number(num(v), '0,000.000'); }
     function fmtAmt(v) { return Ext.util.Format.number(num(v), '0,000.00'); }
@@ -191,10 +221,21 @@ Ext.onReady(function () {
               '): harga beli Rp 0, tidak ada pembelian; penerimaan fisik & mutasi stok Rp 0 tanpa jurnal.</div>'
             : '';
 
-        var html = '<h3 class="detail-title">Detail PO: ' + enc(h.po_number) +
-                   ' <span>(' + enc(h.status) + ')</span></h3>' +
+                var topActionHtml = '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:flex-end;">' +
+            '<button type="button" id="btnPrintPoVendorTop" style="padding:7px 14px;background:#0284c7;color:#fff;border:1px solid #38bdf8;border-radius:5px;cursor:pointer;font-weight:700;font-size:12px;">&#128424; Print PO (Vendor)</button>';
+        if (actions.length) {
+            Ext.each(actions, function (to) {
+                var bg = to === 'Dibatalkan' ? '#991b1b' : (to === 'Draft' ? '#475569' : '#047857');
+                topActionHtml += '<button type="button" class="poActionBtn" data-to="' + enc(to) + '" style="padding:7px 14px;background:' + bg +
+                        ';color:#fff;border:1px solid rgba(255,255,255,0.2);border-radius:5px;cursor:pointer;font-weight:700;font-size:12px;">' + enc(ACTION_LABEL[to] || to) + '</button>';
+            });
+        }
+        topActionHtml += '</div>';
+        var html = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:8px;">' +
+                   '<h3 class="detail-title" style="margin:0;">Detail PO: ' + enc(h.po_number) +
+                   ' <span>(' + enc(h.status) + ')</span></h3>' + topActionHtml + '</div>' +
                    '<hr class="detail-hr" />' +
-                   '<div style="padding:4px 2px 10px 2px">Tanggal: <b>' + enc(h.po_date) + '</b> &nbsp;|&nbsp; Proyek: <b>' + enc(h.project_name) +
+                   '<div style="padding:4px 2px 10px 2px">Tanggal: <b>' + enc(h.po_date) + '</b> &nbsp;|&nbsp; Tgl ETA: <b>' + enc(h.eta_date || '-') + '</b> &nbsp;|&nbsp; Proyek: <b>' + enc(h.project_name) +
                    '</b> &nbsp;|&nbsp; Supplier: <b>' + enc(h.supplier_name || '-') + '</b> &nbsp;|&nbsp; Mata uang PO: <b>' + enc(cur) +
                    '</b> (kurs ' + fmtAmt(h.exch_rate) + ')' +
                    (sameCur ? '' : ' &nbsp;|&nbsp; Mata uang anggaran: <b>' + enc(bud) + '</b> (kurs ' + fmtAmt(h.budget_exch_rate) + ')') +
@@ -256,23 +297,95 @@ Ext.onReady(function () {
             }
         }
 
-        if (actions.length) {
-            html += '<div style="margin-top:15px; text-align:right">';
-            Ext.each(actions, function (to) {
-                var bg = to === 'Dibatalkan' ? '#8e2b22' : (to === 'Draft' ? '#555555' : '#03615e');
-                html += '<button type="button" class="poActionBtn" data-to="' + enc(to) + '" style="margin-left:8px; padding:8px 16px; background:' + bg +
-                        '; color:#fff; border:none; border-radius:3px; cursor:pointer; font-weight:bold;">' + enc(ACTION_LABEL[to] || to) + '</button>';
-            });
-            html += '</div>';
-        }
+        
 
         dtlDiv.innerHTML = html;
         dtlDiv.style.display = 'block';
+
+        var btnPrintVendorTop = document.getElementById('btnPrintPoVendorTop');
+        if (btnPrintVendorTop) { btnPrintVendorTop.onclick = function () { printPoVendor(d); }; }
+        var btnPrintVendor = document.getElementById('btnPrintPoVendor');
+        if (btnPrintVendor) {
+            btnPrintVendor.onclick = function () { printPoVendor(d); };
+        }
 
         var btns = dtlDiv.querySelectorAll('.poActionBtn');
         for (var i = 0; i < btns.length; i++) {
             btns[i].onclick = function () { changeStatus(h.id, h.po_number, this.getAttribute('data-to')); };
         }
+    }
+
+    function printPoVendor(d) {
+        var h = d.header || {}, items = d.items || [];
+        var cur = h.currency_code || 'IDR';
+        var hasPpn = !!h.ppn_mode && h.ppn_mode !== 'NONE';
+        var itemRows = '';
+        Ext.each(items, function (it, idx) {
+            var sub = num(it.qty) * num(it.unit_price);
+            itemRows += '<tr>' +
+                '<td style="text-align:center">' + (idx + 1) + '</td>' +
+                '<td>' + enc(it.material_code || '-') + '</td>' +
+                '<td>' + enc(it.description || '') + '</td>' +
+                '<td style="text-align:right">' + fmtQty(it.qty) + ' ' + enc(it.unit || '') + '</td>' +
+                '<td style="text-align:right">' + fmtAmt(it.unit_price) + '</td>' +
+                '<td style="text-align:right">' + fmtAmt(sub) + '</td>' +
+            '</tr>';
+        });
+
+        var totalsHtml = '<tr><td colspan="5" style="text-align:right"><b>Subtotal (' + enc(cur) + ')</b></td><td style="text-align:right"><b>' + fmtAmt(h.subtotal) + '</b></td></tr>';
+        if (hasPpn) {
+            totalsHtml += '<tr><td colspan="5" style="text-align:right">DPP (' + enc(cur) + ')</td><td style="text-align:right">' + fmtAmt(h.dpp) + '</td></tr>' +
+                '<tr><td colspan="5" style="text-align:right">PPN ' + enc(h.ppn_rate) + '% (' + enc(cur) + ')</td><td style="text-align:right">' + fmtAmt(h.ppn_amount) + '</td></tr>' +
+                '<tr><td colspan="5" style="text-align:right"><b>GRAND TOTAL (' + enc(cur) + ')</b></td><td style="text-align:right"><b>' + fmtAmt(h.grand_total) + '</b></td></tr>';
+        }
+
+        var stPo = String(h.status || 'Draft');
+        var wmText = '';
+        if (stPo === 'Draft') wmText = 'DRAFT - BELUM DISETUJUI';
+        else if (stPo === 'Diajukan') wmText = 'DIAJUKAN - BELUM DISETUJUI';
+        else if (stPo === 'Dibatalkan') wmText = 'DIBATALKAN';
+        var wmHtml = wmText ? ('<div class="wm-po">' + enc(wmText) + '</div>') : '';
+
+        var htmlDoc = 
+            '<html><head><title>PO ' + enc(h.po_number) + '</title>' +
+            '<style>body{font-family:Arial,sans-serif;font-size:12px;margin:24px;color:#111;position:relative}' +
+            'table{width:100%;border-collapse:collapse;margin-top:14px;position:relative;z-index:1}' +
+            'th,td{border:1px solid #333;padding:7px 9px}th{background:#f3f4f6}' +
+            '.meta td{border:none;padding:3px 4px}' +
+            '.wm-po{position:fixed;top:46%;left:50%;transform:translate(-50%,-50%) rotate(-32deg);font-size:48px;font-weight:900;letter-spacing:4px;color:rgba(220,38,38,0.16);border:6px solid rgba(220,38,38,0.18);padding:16px 32px;border-radius:12px;white-space:nowrap;pointer-events:none;z-index:9999;text-transform:uppercase}' +
+            '@media print{.no-print{display:none}.wm-po{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>' +
+            wmHtml +
+            '<div class="no-print" style="text-align:right;margin-bottom:10px">' +
+            '<button onclick="window.print()" style="padding:6px 14px;cursor:pointer">Cetak / Simpan PDF</button></div>' +
+            '<h2 style="margin:0;border-bottom:2px solid #111;padding-bottom:6px">PURCHASE ORDER (PO)</h2>' +
+            '<table class="meta" style="margin-top:10px"><tr>' +
+            '<td width="55%"><b>Kepada Vendor:</b><br/>' + enc(h.supplier_name || '-') + '</td>' +
+            '<td width="45%"><b>No. PO:</b> ' + enc(h.po_number) + '<br/><b>Tanggal:</b> ' + enc(h.po_date) + '<br/><b>Tgl ETA:</b> ' + enc(h.eta_date || '-') + '<br/><b>Proyek:</b> ' + enc(h.project_name) + '<br/><b>Status:</b> ' + enc(h.status) + '</td>' +
+            '</tr></table>' +
+            '<table><thead><tr>' +
+            '<th width="35">No</th><th width="110">Kode</th><th>Deskripsi Material</th><th width="110">Qty</th><th width="120">Harga Satuan</th><th width="130">Total</th>' +
+            '</tr></thead><tbody>' + itemRows + totalsHtml + '</tbody></table>' +
+            (h.notes ? '<p style="margin-top:12px"><b>Catatan:</b> ' + enc(h.notes) + '</p>' : '') +
+            '<table class="meta" style="margin-top:45px;text-align:center"><tr>' +
+            '<td width="33%">Dibuat Oleh,<br/><br/><br/><br/>(___________________)</td>' +
+            '<td width="33%">Disetujui Oleh,<br/><br/><br/><br/>(___________________)</td>' +
+            '<td width="33%">Konfirmasi Vendor,<br/><br/><br/><br/>(___________________)</td>' +
+            '</tr></table></body></html>'
+        ;
+        var oldFrame = document.getElementById('poPrintIframe');
+        if (oldFrame) oldFrame.remove();
+        var iframe = document.createElement('iframe');
+        iframe.id = 'poPrintIframe';
+        iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+        document.body.appendChild(iframe);
+        var doc = iframe.contentWindow.document;
+        doc.open();
+        doc.write(htmlDoc);
+        doc.close();
+        setTimeout(function () {
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+        }, 180);
     }
 
     function changeStatus(id, poNumber, to) {
@@ -300,11 +413,11 @@ Ext.onReady(function () {
     // 1. Fields & Stores
     // ------------------------------------------------------------
     var poField = [
-        { name: 'id' }, { name: 'po_number' }, { name: 'po_date' },
+        { name: 'id' }, { name: 'po_number' }, { name: 'po_date' }, { name: 'eta_date' },
         { name: 'project_id' }, { name: 'project_name' },
         { name: 'supplier_id' }, { name: 'supplier_name' },
         { name: 'currency_id' }, { name: 'currency_code' }, { name: 'exch_rate', type: 'float' },
-        { name: 'status' }, { name: 'notes' },
+        { name: 'status' }, { name: 'posisi_po' }, { name: 'notes' },
         { name: 'item_count', type: 'int' }, { name: 'total_amount', type: 'float' },
         { name: 'total_budget', type: 'float' }, { name: 'budget_code' },
         { name: 'ppn_mode' }, { name: 'ppn_rate', type: 'float' }, { name: 'dpp', type: 'float' },
@@ -371,30 +484,45 @@ Ext.onReady(function () {
         renderTo: 'divMainGrid',
         height: mainHeight,
         columns: [
-            { header: 'No. PO', dataIndex: 'po_number', width: 145 },
-            { header: 'Tanggal', dataIndex: 'po_date', width: 95, align: 'center' },
-            { header: 'Proyek', dataIndex: 'project_name', width: 220, renderer: CellWrap },
-            { header: 'Supplier', dataIndex: 'supplier_name', width: 180, renderer: function (v) { return CellWrap(v || '-'); } },
-            { header: 'Mata Uang', dataIndex: 'currency_code', width: 85, align: 'center', renderer: function (v) { return v || 'IDR'; } },
-            { header: 'Item', dataIndex: 'item_count', width: 50, align: 'center' },
-            { header: 'DPP', dataIndex: 'dpp', width: 130, align: 'right', renderer: function (v) { return fmtAmt(v); } },
+            { header: 'No. PO', dataIndex: 'po_number', width: 135 },
             {
-                header: 'PPN', dataIndex: 'ppn_amount', width: 115, align: 'right',
+                header: 'Posisi PO', dataIndex: 'posisi_po', width: 155, align: 'center',
+                renderer: function (v) {
+                    var st = String(v || '-').toUpperCase();
+                    var bg = 'rgba(100,116,139,0.22)', fg = '#cbd5e1', bd = '#64748b';
+                    if (st === 'START ISSUE TO PROYEK') { bg = 'rgba(139,92,246,0.24)'; fg = '#c4b5fd'; bd = '#8b5cf6'; }
+                    else if (st === 'ALOKASI') { bg = 'rgba(59,130,246,0.24)'; fg = '#93c5fd'; bd = '#3b82f6'; }
+                    else if (st === 'W/H COMPLETED') { bg = 'rgba(16,185,129,0.24)'; fg = '#6ee7b7'; bd = '#10b981'; }
+                    else if (st === 'COMPLETED') { bg = 'rgba(34,197,94,0.24)'; fg = '#86efac'; bd = '#22c55e'; }
+                    else if (st === 'PARTIAL RCV') { bg = 'rgba(245,158,11,0.24)'; fg = '#fcd34d'; bd = '#f59e0b'; }
+                    else if (st === 'OPEN (BELUM RCV)') { bg = 'rgba(14,165,233,0.18)'; fg = '#7dd3fc'; bd = '#0284c7'; }
+                    return '<span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:0.3px;background:' + bg + ';color:' + fg + ';border:1px solid ' + bd + ';white-space:nowrap;">' + enc(st) + '</span>';
+                }
+            },
+            { header: 'Tanggal', dataIndex: 'po_date', width: 90, align: 'center' },
+            { header: 'Tgl ETA', dataIndex: 'eta_date', width: 90, align: 'center', renderer: function (v) { return v || '-'; } },
+            { header: 'Proyek', dataIndex: 'project_name', width: 170, renderer: CellWrap },
+            { header: 'Supplier', dataIndex: 'supplier_name', width: 140, renderer: function (v) { return CellWrap(v || '-'); } },
+            { header: 'Mata Uang', dataIndex: 'currency_code', width: 75, align: 'center', renderer: function (v) { return v || 'IDR'; } },
+            { header: 'Item', dataIndex: 'item_count', width: 45, align: 'center' },
+            { header: 'DPP', dataIndex: 'dpp', width: 115, align: 'right', renderer: function (v) { return fmtAmt(v); } },
+            {
+                header: 'PPN', dataIndex: 'ppn_amount', width: 100, align: 'right',
                 renderer: function (v, meta, rec) { return rec.get('ppn_mode') === 'NONE' ? '-' : fmtAmt(v); }
             },
-            { header: 'Total', dataIndex: 'grand_total', width: 135, align: 'right', renderer: function (v) { return '<b>' + fmtAmt(v) + '</b>'; } },
+            { header: 'Total', dataIndex: 'grand_total', width: 120, align: 'right', renderer: function (v) { return '<b>' + fmtAmt(v) + '</b>'; } },
             {
-                header: 'Setara Anggaran', dataIndex: 'total_budget', width: 170, align: 'right',
+                header: 'Setara Anggaran', dataIndex: 'total_budget', width: 135, align: 'right',
                 renderer: function (v, meta, rec) { return fmtAmt(v) + ' ' + enc(rec.get('budget_code') || ''); }
             },
             {
-                header: 'Status', dataIndex: 'status', width: 105, align: 'center',
+                header: 'Status', dataIndex: 'status', width: 95, align: 'center',
                 renderer: function (v) {
                     return '<span style="font-weight:bold">' + enc(v || '-') + '</span>';
                 }
             }
         ],
-        viewConfig: { forceFit: false, scrollOffset: 0 },
+        viewConfig: { forceFit: true, scrollOffset: 0 },
         loadMask: true,
         listeners: {
             rowclick: function (grid, rowIndex) {
@@ -433,15 +561,15 @@ Ext.onReady(function () {
     // 5: material_source | 6: value_remaining | 7: qty | 8: unit_price |
     // 9: subtotal | 10: amount_budget | 11: flag | 12: editorDeleter
     var itemGrid = new stdGridEditor({
-        cls: 'grid-compact-wrap', // <-- TAMBAHKAN BARIS INI
+        cls: 'grid-compact-wrap po-editor-grid',
         selModel: editorDeleter,
         store: itemDs,
         renderTo: 'editorFormGrid',
-        viewConfig: { forceFit: false, scrollOffset: 0 },
-        height: 300,
+        viewConfig: { forceFit: true, autoFill: true, scrollOffset: 0 },
+        height: 230,
         columns: [
             {
-                header: 'Material (RAB proyek)', dataIndex: 'budget_item_id', width: 240,
+                header: 'Material (RAB proyek)', dataIndex: 'budget_item_id', width: 230,
                 editor: new myComboField({
                     store: rabDs, displayField: 'label', valueField: 'budget_item_id',
                     mode: 'local', triggerAction: 'all', forceSelection: true,
@@ -476,21 +604,21 @@ Ext.onReady(function () {
                     return '<i>-- pilih material --</i>';
                 }
             },
-            { header: 'Satuan', dataIndex: 'unit', width: 65, align: 'center' },
+            { header: 'Satuan', dataIndex: 'unit', width: 55, align: 'center' },
             {
-                header: 'Sisa Kuota Qty', dataIndex: 'quota', width: 100, align: 'right',
+                header: 'Sisa Kuota', dataIndex: 'quota', width: 80, align: 'right',
                 renderer: function (v, meta, record) { return record.get('budget_item_id') ? fmtQty(v) : ''; }
             },
             {
-                header: 'Stok Tersedia', dataIndex: 'qty_on_hand', width: 95, align: 'right',
+                header: 'Stok', dataIndex: 'qty_on_hand', width: 70, align: 'right',
                 renderer: function (v, meta, record) { return record.get('budget_item_id') ? fmtQty(v) : ''; }
             },
             {
-                header: 'Perlu Beli', dataIndex: 'qty_to_buy', width: 95, align: 'right',
+                header: 'Perlu Beli', dataIndex: 'qty_to_buy', width: 75, align: 'right',
                 renderer: function (v, meta, record) { return record.get('budget_item_id') ? fmtQty(v) : ''; }
             },
             {
-                header: 'Sumber', dataIndex: 'material_source', width: 110, align: 'center',
+                header: 'Sumber', dataIndex: 'material_source', width: 85, align: 'center',
                 renderer: function (v, meta, record) {
                     if (!record.get('budget_item_id')) return '';
                     var cs = String(v || '').toUpperCase() === 'CLIENT_SUPPLIED';
@@ -500,29 +628,29 @@ Ext.onReady(function () {
                 }
             },
             {
-                header: 'Sisa Nilai RAB', dataIndex: 'value_remaining', width: 125, align: 'right',
+                header: 'Sisa Nilai RAB', dataIndex: 'value_remaining', width: 105, align: 'right',
                 renderer: function (v, meta, record) { return record.get('budget_item_id') ? fmtAmt(v) : ''; }
             },
             {
-                header: 'Qty PO', dataIndex: 'qty', width: 95, align: 'right',
+                header: 'Qty PO', dataIndex: 'qty', width: 80, align: 'right',
                 editor: new myNumberField({ decimalPrecision: 3 }),
                 renderer: function (v) { return fmtQty(v); }
             },
             {
-                header: 'Harga Satuan', dataIndex: 'unit_price', width: 120, align: 'right',
+                header: 'Harga Satuan', dataIndex: 'unit_price', width: 100, align: 'right',
                 editor: new myNumberField({ decimalPrecision: 2 }),
                 renderer: function (v) { return fmtAmt(v); }
             },
             {
-                header: 'Subtotal', dataIndex: 'subtotal', width: 125, align: 'right',
+                header: 'Subtotal', dataIndex: 'subtotal', width: 105, align: 'right',
                 renderer: function (v) { return '<b>' + fmtAmt(v) + '</b>'; }
             },
             {
-                header: 'Setara Anggaran', dataIndex: 'amount_budget', width: 130, align: 'right',
+                header: 'Setara Anggaran', dataIndex: 'amount_budget', width: 105, align: 'right',
                 renderer: function (v) { return '<span>' + fmtAmt(v) + '</span>'; }
             },
             {
-                header: 'Status', dataIndex: 'flag', width: 90, align: 'center',
+                header: 'Status', dataIndex: 'flag', width: 65, align: 'center',
                 renderer: function (v) {
                     if (!v) return '';
                     return '<span style="font-weight:bold">' + enc(v) + '</span>';
@@ -542,20 +670,21 @@ Ext.onReady(function () {
     (function injectExtraUI() {
         var g = document.getElementById('editorFormGrid');
         if (g && !document.getElementById('poHdrForm')) {
+            var card = document.createElement('div');
+            card.id = 'poHeaderCard';
+            g.parentNode.insertBefore(card, g);
+
             var hdr = document.createElement('div');
             hdr.id = 'poHdrForm';
-            hdr.style.cssText = 'margin-bottom:2px;';
-            g.parentNode.insertBefore(hdr, g);
-
-            var hdr2 = document.createElement('div');
-            hdr2.id = 'poBudForm';
-            hdr2.style.cssText = 'margin-bottom:8px;';
-            g.parentNode.insertBefore(hdr2, g);
+            card.appendChild(hdr);
 
             var hdrPpn = document.createElement('div');
             hdrPpn.id = 'poPpnForm';
-            hdrPpn.style.cssText = 'margin-bottom:2px;';
-            g.parentNode.insertBefore(hdrPpn, hdr2);
+            card.appendChild(hdrPpn);
+
+            var hdr2 = document.createElement('div');
+            hdr2.id = 'poBudForm';
+            card.appendChild(hdr2);
 
             var btn = document.createElement('button');
             btn.id = 'btnAddPoRow';
@@ -566,10 +695,10 @@ Ext.onReady(function () {
             g.parentNode.insertBefore(btn, g);
 
             var totalsDiv = document.createElement('div');
-            totalsDiv.style.cssText = 'padding:10px 14px; margin-top:8px; font-weight:bold; font-size:14px; text-align:right; background:#1f2d3a; color:#ffffff !important; border-radius:4px;';
-            totalsDiv.innerHTML = '<div>Total PO: <span id="lblPoTotal">0.00</span></div>' +
-                                  '<div id="lblPoPpn" style="font-size:12px; font-weight:normal; margin-top:4px"></div>' +
-                                  '<div id="lblPoBudget" style="font-size:12px; font-weight:normal; margin-top:4px"></div>';
+            totalsDiv.style.cssText = 'padding:10px 14px; margin-top:6px; font-weight:bold; font-size:14.5px; line-height:1.5; text-align:right; background:#1f2d3a; color:#ffffff !important; border:1px solid rgba(255,255,255,0.15); border-radius:4px;';
+            totalsDiv.innerHTML = '<div>Total PO: <span id="lblPoTotal" style="font-size:15.5px; color:#38bdf8;">0.00</span></div>' +
+                                  '<div id="lblPoPpn" style="font-size:12.5px; font-weight:normal; margin-top:3px; color:#e2e8f0;"></div>' +
+                                  '<div id="lblPoBudget" style="font-size:12.5px; font-weight:normal; margin-top:3px; color:#cbd5e1;"></div>';
             g.parentNode.insertBefore(totalsDiv, g.nextSibling);
         }
     })();
@@ -578,7 +707,7 @@ Ext.onReady(function () {
         if (hdrForm) { hdrForm.doLayout(); ppnForm.doLayout(); budForm.doLayout(); return; }
 
         fDate = new Ext.form.DateField({
-            fieldLabel: 'Tanggal PO', format: 'd/m/Y', value: new Date(), allowBlank: false, width: 130,
+            fieldLabel: 'Tanggal PO', format: 'd/m/Y', altFormats: 'Y-m-d|d/m/Y|j/n/Y', value: new Date(), allowBlank: false, width: 130,
             listeners: {
                 select: function () { onDateChange(); },
                 change: function () { onDateChange(); }
@@ -604,17 +733,20 @@ Ext.onReady(function () {
             listeners: { change: function () { rateManual = true; onRatesChanged(); } }
         });
         fRateInfo = new Ext.form.DisplayField({ fieldLabel: 'Sumber Kurs', value: '-', anchor: '95%' });
-        fNotes = new myTextField({ fieldLabel: 'Catatan', anchor: '95%' });
+        fNotes = new Ext.form.TextArea({ fieldLabel: 'Catatan', anchor: '95%', height: 52, style: 'resize:vertical;' });
 
         var col = function (w, items) {
             return { columnWidth: w, layout: 'form', border: false, labelWidth: 100, items: items };
         };
+        fEtaDate = new Ext.form.DateField({
+            fieldLabel: 'Tgl ETA', format: 'd/m/Y', altFormats: 'Y-m-d|d/m/Y|j/n/Y', width: 130
+        });
         hdrForm = new Ext.form.FormPanel({
             renderTo: 'poHdrForm',
             border: false,
             layout: 'column',
             bodyStyle: 'padding:4px 2px 0 2px',
-            items: [col(0.34, [fDate, fProject]), col(0.34, [fSupplier, fCurrency]), col(0.32, [fRate, fRateInfo, fNotes])]
+            items: [col(0.34, [fDate, fEtaDate, fProject]), col(0.34, [fSupplier, fCurrency]), col(0.32, [fRate, fRateInfo, fNotes])]
         });
 
         fBudRate = new myNumberField({
@@ -725,7 +857,7 @@ Ext.onReady(function () {
         if (!cur || !dt) return;
         var token = ++rateReq;
         fRateInfo.setValue('<span>memuat kurs...</span>');
-        ajax({ task: 'get_exchange_rate', currency_id: cur, date: dt.format('Y-m-d') }, function (res) {
+        ajax({ task: 'get_exchange_rate', currency_id: cur, date: fmtDateParam(fDate) }, function (res) {
             if (token !== rateReq) return;
             if (!res.success) {
                 fRateInfo.setValue('<span>' + enc(res.message || 'Gagal memuat kurs.') + '</span>');
@@ -758,7 +890,7 @@ Ext.onReady(function () {
         if (!dt) return;
         var token = ++budRateReq;
         fBudInfo.setValue('<span>memuat kurs ' + enc(budgetInfo.code) + '...</span>');
-        ajax({ task: 'get_exchange_rate', currency_id: budgetInfo.id, date: dt.format('Y-m-d') }, function (res) {
+        ajax({ task: 'get_exchange_rate', currency_id: budgetInfo.id, date: fmtDateParam(fDate) }, function (res) {
             if (token !== budRateReq) return;
             var d = (res && res.data) || {};
             if (res.success && d.rate) fBudRate.setValue(d.rate);
@@ -835,6 +967,7 @@ Ext.onReady(function () {
 
     function resetHdrForm() {
         fDate.setValue(new Date());
+        if (fEtaDate) fEtaDate.setValue('');
         fProject.clearValue();
         fSupplier.clearValue();
         fNotes.setValue('');
@@ -1018,6 +1151,7 @@ Ext.onReady(function () {
         document.getElementById('editorWdw').style.display = 'block';
         document.getElementById('editorFormHeaderText').innerHTML = '&nbsp;&nbsp;' + enc(title);
         ensureHdrForm();
+        if (itemGrid && itemGrid.rendered) { itemGrid.syncSize(); itemGrid.getView().fitColumns(); }
     }
 
     // ------------------------------------------------------------
@@ -1032,7 +1166,7 @@ Ext.onReady(function () {
         rabDs.removeAll();
 
         if (draft && draft.project_id) {
-            fProject.setValue(draft.project_id);
+            fProject.setValue(draft.project_id); if (draft.notes && typeof fNotes !== 'undefined' && fNotes.setValue) fNotes.setValue(draft.notes);
             loadRab(draft.project_id, function () {
                 Ext.each(draft.items || [], function (d) {
                     var s = rabDs.getById(d.budget_item_id);
@@ -1088,6 +1222,7 @@ Ext.onReady(function () {
             showEditor('Edit PO ' + h.po_number);
 
             fDate.setValue(Date.parseDate(h.po_date, 'Y-m-d') || new Date());
+            if (fEtaDate) fEtaDate.setValue(h.eta_date ? Date.parseDate(h.eta_date, 'Y-m-d') : '');
             fProject.setValue(h.project_id);
             if (h.supplier_id) fSupplier.setValue(h.supplier_id); else fSupplier.clearValue();
             if (h.currency_id) fCurrency.setValue(h.currency_id); else fCurrency.clearValue();
@@ -1136,7 +1271,10 @@ Ext.onReady(function () {
 
     document.getElementById('saveEdit').onclick = function () {
         if (!fProject || !fProject.getValue()) { Ext.Msg.alert('Peringatan', 'Proyek wajib dipilih.'); return; }
-        if (!fDate.getValue()) { Ext.Msg.alert('Peringatan', 'Tanggal PO wajib diisi.'); return; }
+        var poDateStr = fmtDateParam(fDate);
+        var etaDateStr = fmtDateParam(fEtaDate);
+        if (!poDateStr) { Ext.Msg.alert('Peringatan', 'Tanggal PO wajib diisi.'); return; }
+        if (etaDateStr && etaDateStr < poDateStr) { Ext.Msg.alert('Peringatan', 'Tanggal ETA tidak boleh lebih awal dari Tanggal PO.'); return; }
         if (ppnMode() !== 'NONE' && !(ppnRate() > 0 && ppnRate() <= 100)) {
             Ext.Msg.alert('Peringatan', 'Tarif PPN harus lebih dari 0 dan maksimal 100%.');
             return;
@@ -1179,7 +1317,8 @@ Ext.onReady(function () {
             currency_id: fCurrency.getValue() || 0,
             exch_rate: poRate(),
             budget_exch_rate: needBudRate() ? (num(fBudRate.getValue()) || 0) : 0,
-            po_date: fDate.getValue().format('Y-m-d'),
+            po_date: poDateStr,
+            eta_date: etaDateStr,
             notes: fNotes.getValue(),
             ppn_mode: ppnMode(),
             ppn_rate: ppnRate(),
@@ -1230,6 +1369,53 @@ Ext.onReady(function () {
             document.getElementById('popCancel').style.display = 'none';
         }
     };
+
+    var btnPrintList = document.getElementById('printData');
+    if (btnPrintList) {
+        btnPrintList.onclick = function () {
+            var rows = '';
+            var grandTotal = 0;
+            mainDs.each(function (rec, idx) {
+                var d = rec.data;
+                grandTotal += num(d.total_budget);
+                rows += '<tr>' +
+                    '<td style="text-align:center">' + (idx + 1) + '</td>' +
+                    '<td>' + enc(d.po_number) + '</td>' +
+                    '<td style="text-align:center">' + enc(d.po_date) + '</td>' +
+                    '<td>' + enc(d.project_name) + '</td>' +
+                    '<td>' + enc(d.supplier_name || '-') + '</td>' +
+                    '<td style="text-align:center">' + enc(d.currency_code || 'IDR') + '</td>' +
+                    '<td style="text-align:right">' + fmtAmt(d.dpp) + '</td>' +
+                    '<td style="text-align:right">' + (d.ppn_mode === 'NONE' ? '-' : fmtAmt(d.ppn_amount)) + '</td>' +
+                    '<td style="text-align:right"><b>' + fmtAmt(d.grand_total) + '</b></td>' +
+                    '<td style="text-align:center">' + enc(d.status) + '</td>' +
+                '</tr>';
+            });
+            if (!rows) {
+                Ext.Msg.alert('Info', 'Tidak ada data PO untuk dicetak.');
+                return;
+            }
+            var w = window.open('', '_blank', 'width=1050,height=700');
+            w.document.write(
+                '<html><head><title>Daftar Purchase Order</title>' +
+                '<style>body{font-family:Arial,sans-serif;font-size:12px;margin:20px;color:#111}' +
+                'table{width:100%;border-collapse:collapse;margin-top:12px}' +
+                'th,td{border:1px solid #444;padding:6px 8px}th{background:#f0f0f0}' +
+                '@media print{.no-print{display:none}}</style></head><body>' +
+                '<div class="no-print" style="text-align:right;margin-bottom:10px">' +
+                '<button onclick="window.print()" style="padding:6px 14px;cursor:pointer">Cetak / Simpan PDF</button></div>' +
+                '<h2 style="margin:0">DAFTAR PURCHASE ORDER</h2>' +
+                '<div style="font-size:11px;color:#555;margin-top:4px">Dicetak pada: ' + new Date().toLocaleString('id-ID') + '</div>' +
+                '<table><thead><tr>' +
+                '<th>No</th><th>No. PO</th><th>Tanggal</th><th>Proyek</th><th>Supplier</th>' +
+                '<th>Kurs</th><th>DPP</th><th>PPN</th><th>Total</th><th>Status</th>' +
+                '</tr></thead><tbody>' + rows + '</tbody></table>' +
+                '<div style="margin-top:10px;text-align:right;font-weight:bold">Total Setara Anggaran: ' + fmtAmt(grandTotal) + '</div>' +
+                '</body></html>'
+            );
+            w.document.close();
+        };
+    }
 
     document.getElementById('editorWdw').style.display = 'none';
 

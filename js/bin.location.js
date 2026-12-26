@@ -93,14 +93,16 @@ Ext.onReady(function () {
         }
     } catch (e) { calcHeight = 320; }
 
+    var fullW = (gridContainer && gridContainer.clientWidth > 100) ? gridContainer.clientWidth : (window.innerWidth - 20);
     var gridMain = new Ext.grid.GridPanel({
         store: mainDs,
         renderTo: 'divMainGrid',
+        width: fullW,
         height: calcHeight,
         loadMask: true,
         stripeRows: true,
         // [GRID-WRAP 2026-11-17] forceFit:true -> false agar Nama Bin/Gudang wrap, bukan terpotong "...".
-        viewConfig: { forceFit: false, scrollOffset: 0 },
+        viewConfig: { forceFit: true, scrollOffset: 0 },
         columns: [
             { header: 'Kode Bin', dataIndex: 'code', width: 110, renderer: CellWrap },
         { header: 'Nama Bin', dataIndex: 'name', width: 160, renderer: CellWrap },
@@ -130,6 +132,7 @@ Ext.onReady(function () {
         }
     });
 
+    window.addEventListener('resize', function () { if (gridContainer && gridContainer.clientWidth > 100) { gridMain.setWidth(gridContainer.clientWidth); gridMain.syncSize(); } });
     mainDs.load();
     editDataDisable();
     mainBtnDisable('#deleteData');
@@ -168,7 +171,7 @@ Ext.onReady(function () {
                    '    <thead><tr>' +
                    '      <th align="left" style="width:20%; padding:8px 6px">Kode Item</th>' +
                    '      <th align="left" style="width:45%; padding:8px 6px">Nama Barang / Item</th>' +
-                   '      <th align="left" style="width:15%; padding:8px 6px">Grade</th>' +
+                   '      <th align="left" style="width:15%; padding:8px 6px">Satuan</th>' +
                    '      <th align="right" style="width:20%; padding:8px 6px;text-align: right !important">Qty Stok</th>' +
                    '    </tr></thead>' +
                    '  </table></div>';
@@ -337,7 +340,8 @@ Ext.onReady(function () {
                                 Ext.Msg.alert('Informasi', res.message);
                                 if (res.success) {
                                     binDtlDiv.style.display = 'none';
-                                    mainDs.load();
+                                    window.addEventListener('resize', function () { if (gridContainer && gridContainer.clientWidth > 100) { gridMain.setWidth(gridContainer.clientWidth); gridMain.syncSize(); } });
+    mainDs.load();
                                 }
                             },
                             failure: function () {
@@ -385,7 +389,8 @@ Ext.onReady(function () {
                     Ext.Msg.alert(res.success ? 'Sukses' : 'Gagal', res.message);
                     if (res.success) {
                         binDtlDiv.style.display = 'none';
-                        mainDs.load();
+                        window.addEventListener('resize', function () { if (gridContainer && gridContainer.clientWidth > 100) { gridMain.setWidth(gridContainer.clientWidth); gridMain.syncSize(); } });
+    mainDs.load();
                         document.getElementById('editorWdw').style.display = 'none';
                     }
                 },

@@ -20,7 +20,7 @@
 - **[ERROR]** `js/project.invoice.js (JS Syntax Error): /home/myadmin/proyekgmn-dev/js/project.invoice.js:605 | }); | ^`
 - **[ERROR]** `js/project.payment.js (JS Syntax Error): /home/myadmin/proyekgmn-dev/js/project.payment.js:1021 |             , |             ^`
 - **[ERROR]** `js/project.payment.print.js (JS Syntax Error): /home/myadmin/proyekgmn-dev/js/project.payment.print.js:189 | })(); | ^`
-- **[ERROR]** `js/project.progress.js (JS Syntax Error): /home/myadmin/proyekgmn-dev/js/project.progress.js:480 | }); | ^`
+- **[ERROR]** `js/project.progress.js?v=20261222c
 - **[ERROR]** `js/purchase.order.js (JS Syntax Error): /home/myadmin/proyekgmn-dev/js/purchase.order.js:480 | }); | ^`
 - **[ERROR]** `js/purchase.return.js (JS Syntax Error): /home/myadmin/proyekgmn-dev/js/purchase.return.js:319 |                 actHtml += '<button type="button" class="rtActionBtn app-btn app-btn-primary" data-act="' + a[0] + '" + a[2] + |                                                                                                                    ^^^^^^^^^^^`
 - **[ERROR]** `js/rab.js (JS Syntax Error): /home/myadmin/proyekgmn-dev/js/rab.js:100 |             tabsHtml += '<button onclick="switchRabCategory(\'' + cat + '\')" + active + '" class="app-btn app-btn-primary">' + |                                                                                           ^^^^^^^^^`
@@ -32,6 +32,6 @@
 - **[ERROR]** `js/subcon.invoice.js (JS Syntax Error): /home/myadmin/proyekgmn-dev/js/subcon.invoice.js:23 |         return '<button type="button" class="' + cls + '" ' + (attrs || '') + ' + bg + |                                                                               ^^^^^^^^`
 - **[ERROR]** `js/subcon.js (JS Syntax Error): /home/myadmin/proyekgmn-dev/js/subcon.js:38 |         return '<button type="button" class="' + cls + '" ' + (attrs || '') + ' + bg + |                                                                               ^^^^^^^^`
 - **[ERROR]** `js/supplier.payment.js (JS Syntax Error): /home/myadmin/proyekgmn-dev/js/supplier.payment.js:535 |         , |         ^`
-- **[ERROR]** `js/warehouse.issuing.js (JS Syntax Error): /home/myadmin/proyekgmn-dev/js/warehouse.issuing.js:252 |                 rb2 += '<button type="button" id="whPrintBtn" + bs + '" class="app-btn app-btn-primary">Cetak Ulang Surat Jalan (COPY)</button>'; |                                                                       ^^^^^^^^^`
+- **[ERROR]** `js/warehouse.issuing.js?v=20261222g'<button type="button" id="whPrintBtn" + bs + '" class="app-btn app-btn-primary">Cetak Ulang Surat Jalan (COPY)</button>'; |                                                                       ^^^^^^^^^`
 - **[ERROR]** `js/whrcv.js (JS Syntax Error): /home/myadmin/proyekgmn-dev/js/whrcv.js:668 | }); | ^`
 - **[ERROR]** `js/year.closing.js (JS Syntax Error): /home/myadmin/proyekgmn-dev/js/year.closing.js:299 |             html += '<div style="margin-top:8px"><button type="button" class="ycAllBtn app-btn app-btn-dark" + btnCss + '">Pilih Semua</button>' + |                                                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^`

@@ -47,7 +47,7 @@ define('SPK_SUBCON_REQUIRE_CLIENT_PAYMENT', false);
 // SPK SUBCON hanya boleh diterbitkan bila kontrak subkon yang terhubung berstatus Disetujui (aktifkan setelah tautan kontrak dipakai)
 define('SPK_SUBCON_REQUIRE_CONTRACT_ON_ISSUE', true);
 // SPK SUBCON wajib punya minimal satu item lingkup pekerjaan aktif sebelum diterbitkan (nyalakan setelah klaim kuantitas dipakai)
-define('SPK_SUBCON_REQUIRE_WORK_ITEMS_ON_ISSUE', true);
+define('SPK_SUBCON_REQUIRE_WORK_ITEMS_ON_ISSUE', false);
 
 if (session_status() === PHP_SESSION_NONE) { session_start(); }
 $spkUserId = (int)($_SESSION['user_id'] ?? 0);
@@ -181,7 +181,7 @@ function SpkList() {
         ? ", s.spk_type, s.execution_subcontractor_id, sb.name AS subcontractor_name, sc.id AS contract_id, sc.spk_no AS contract_no, sc.status AS contract_status"
         : ", 'INTERNAL'::text AS spk_type, NULL::int AS execution_subcontractor_id, NULL::text AS subcontractor_name, NULL::int AS contract_id, NULL::text AS contract_no, NULL::text AS contract_status";
     $jx = $ready
-        ? " LEFT JOIN subcontractors sb ON sb.id=s.execution_subcontractor_id LEFT JOIN subcon_contracts sc ON sc.spk_id=s.id"
+        ? " LEFT JOIN subcontractors sb ON sb.id=s.execution_subcontractor_id LEFT JOIN subcon_contracts sc ON sc.id = COALESCE(s.subcon_contract_id, (SELECT id FROM subcon_contracts WHERE spk_id=s.id LIMIT 1))"
         : "";
     $rows = WhRows("SELECT s.id, s.spk_no, s.spk_date, s.project_id, p.name AS project_name, s.foreman, s.description, s.status, s.remark $sx,
                            (SELECT COUNT(DISTINCT x.material_id) FROM spk_items x WHERE x.spk_id=s.id) AS item_count
@@ -210,7 +210,7 @@ function SpkDetail() {
         if (!empty($s['execution_subcontractor_id'])) {
             $sub = WhRow("SELECT id, name, COALESCE(code,'') AS code FROM subcontractors WHERE id=$1", array((int)$s['execution_subcontractor_id']));
         }
-        $contract = WhRow("SELECT id, spk_no AS contract_no, title, contract_value, status FROM subcon_contracts WHERE spk_id=$1", array($id));
+        $contract = WhRow("SELECT id, spk_no AS contract_no, title, contract_value, status FROM subcon_contracts WHERE id = COALESCE($2, (SELECT id FROM subcon_contracts WHERE spk_id=$1 LIMIT 1))", array($id, !empty($s["subcon_contract_id"]) ? (int)$s["subcon_contract_id"] : null));
     }
     WhJson(array('success' => true, 'header' => array_merge($s, array('project_name' => $p['name'], 'client_name' => $p['client_name'])),
                  'pay' => $pay, 'items' => SpkItemsWithUsage($id), 'tasks' => $tasks, 'issue_count' => SpkIssueCount($id),
@@ -345,11 +345,9 @@ function SpkLookupSubcontractors() {
 
 function SpkLookupTasks() {
     $pid = (int)WhReq('project_id'); $exclude = (int)WhReq('exclude_id');
-    if ($pid < 1 || !WhRow('SELECT 1 FROM projects WHERE id=$1', array($pid))) { throw new WhException('Pilih proyek yang valid.'); }
-    // Task boleh digunakan pada beberapa SPK. Kuantitas per Task dikontrol melalui tabel alokasi.
-    $rows = WhRows("SELECT t.id, t.task_name, COALESCE(t.description,'') AS description, t.start_date, t.end_date, COALESCE(t.status,'') AS status
-                    FROM public.project_tasks t WHERE t.project_id=$1
-                    ORDER BY t.start_date NULLS LAST, t.id", array($pid));
+    if ($pid < 1 || !WhRow('SELECT 1 FROM projects WHERE id=$1', array($pid))) throw new WhException('Pilih proyek yang valid.');
+    $rows = WhRows("SELECT t.id, t.task_name, COALESCE(t.description,'') AS description, t.start_date, t.end_date, COALESCE(t.status,'') AS status, sc.id AS subcon_contract_id, sc.spk_no AS contract_no, sc.status AS contract_status, COALESCE(sc.material_supply, 'EXCLUDE') AS material_supply, sc.subcontractor_id, sb.name AS subcontractor_name, (SELECT s2.spk_no FROM spk_tasks st2 JOIN spk s2 ON s2.id = st2.spk_id WHERE st2.task_id = t.id AND s2.status <> 'Dibatalkan' AND s2.id <> $2 LIMIT 1) AS used_spk_no FROM public.project_tasks t LEFT JOIN subcon_contract_tasks sct ON sct.task_id = t.id LEFT JOIN subcon_contracts sc ON sc.id = sct.contract_id AND sc.status <> 'Dibatalkan' LEFT JOIN subcontractors sb ON sb.id = sc.subcontractor_id WHERE t.project_id = $1 ORDER BY t.start_date NULLS LAST, t.id", array($pid, $exclude));
+    foreach ($rows as &$r) { $r['id'] = (int)$r['id']; $r['subcon_contract_id'] = $r['subcon_contract_id'] !== null ? (int)$r['subcon_contract_id'] : null; $r['subcontractor_id'] = $r['subcontractor_id'] !== null ? (int)$r['subcontractor_id'] : null; }
     WhJson(array('success'=>true,'totalCount'=>count($rows),'data'=>$rows));
 }
 
@@ -358,13 +356,48 @@ function SpkQuotaInfo() {
     WhJson(array('success' => true, 'data' => SpkProjectPaid($pid)));
 }
 
-// Material RAB proyek + kuota tersedia untuk SPK baru
+// Material RAB proyek + kuota tersedia untuk SPK baru (opsional filter by task_ids)
 function SpkLookupMaterials() {
     $pid = (int)WhReq('project_id'); $excl = (int)WhReq('exclude_id'); $q = strtolower(WhReq('query'));
+    $rawTids = trim((string)WhReq('task_ids'));
+    $filterTids = array();
+    if ($rawTids !== '') {
+        foreach (explode(',', $rawTids) as $tidStr) {
+            $tidVal = (int)trim($tidStr);
+            if ($tidVal > 0) { $filterTids[$tidVal] = true; }
+        }
+    }
+
+    $taskLinksByMat = array();
+    $tmRows = WhRows("SELECT bi.material_id, tm.task_id, pt.task_name, COALESCE(tm.qty_budget, 0) AS qty_task
+                      FROM public.task_materials tm
+                      JOIN public.project_tasks pt ON pt.id = tm.task_id
+                      JOIN public.budget_items bi ON bi.id = tm.budget_item_id
+                      WHERE pt.project_id = $1 AND bi.material_id IS NOT NULL
+                      ORDER BY pt.start_date NULLS LAST, pt.id", array($pid));
+    foreach ($tmRows as $tr) {
+        $mid = (int)$tr['material_id'];
+        $tid = (int)$tr['task_id'];
+        if (!isset($taskLinksByMat[$mid])) { $taskLinksByMat[$mid] = array(); }
+        $taskLinksByMat[$mid][] = array('task_id' => $tid, 'task_name' => $tr['task_name'], 'qty_task' => round((float)$tr['qty_task'], 4));
+    }
+
     $qt = SpkMaterialQuota($pid, $excl);
     $rows = array();
     foreach ($qt['materials'] as $m) {
         if ($q !== '' && strpos(strtolower($m['material_name'] . ' ' . $m['material_code']), $q) === false) { continue; }
+        $mid = (int)$m['material_id'];
+        $links = isset($taskLinksByMat[$mid]) ? $taskLinksByMat[$mid] : array();
+        if (!empty($filterTids)) {
+            $matchedLinks = array();
+            foreach ($links as $lk) {
+                if (isset($filterTids[(int)$lk['task_id']])) { $matchedLinks[] = $lk; }
+            }
+            if (empty($matchedLinks)) { continue; }
+            $m['task_links'] = $matchedLinks;
+        } else {
+            $m['task_links'] = $links;
+        }
         $rows[] = $m;
     }
     WhJson(array('success' => true, 'totalCount' => count($rows), 'data' => $rows, 'pay' => $qt['pay']));
@@ -443,16 +476,17 @@ function SpkSave() {
     WhQ('BEGIN');
     // Lock proyek agar kalkulasi kuota tidak berubah saat SPK disimpan.
     WhLock(0, 900000 + $projectId);
-    $taskIds = array();
+    $taskIds = array(); $detectedContractId = 0; $detectedSubconId = 0;
     foreach ($taskDetails as $td) {
         $tid = isset($td['task_id']) ? (int)$td['task_id'] : 0;
         if ($tid < 1 || isset($taskIds[$tid])) { throw new WhException('Task SPK tidak valid atau dipilih lebih dari sekali.'); }
         if (!WhRow('SELECT 1 FROM public.project_tasks WHERE id=$1 AND project_id=$2 FOR UPDATE', array($tid, $projectId))) {
             throw new WhException('Task yang dipilih bukan bagian dari proyek ini.');
         }
-        // Task dapat dibagi ke beberapa SPK; validasi kuantitas dilakukan pada alokasi Task.
+        $scRow = WhRow("SELECT sc.id AS contract_id, sc.subcontractor_id FROM subcon_contract_tasks sct JOIN subcon_contracts sc ON sc.id = sct.contract_id WHERE sct.task_id = $1 AND sc.status <> 'Dibatalkan' LIMIT 1", array($tid)); if ($scRow) { if (WhRow("SELECT 1 FROM spk_tasks st JOIN spk s ON s.id = st.spk_id WHERE st.task_id = $1 AND s.status <> 'Dibatalkan' AND s.id <> $2 LIMIT 1", array($tid, $id))) throw new WhException("Task ini sudah memiliki SPK aktif."); if ($detectedContractId > 0 && $detectedContractId !== (int)$scRow["contract_id"]) throw new WhException("Task dalam satu SPK harus dari Kontrak Subkon yang sama."); $detectedContractId = (int)$scRow["contract_id"]; $detectedSubconId = (int)$scRow["subcontractor_id"]; } elseif ($detectedContractId > 0) throw new WhException("Task Kerja Sendiri tidak dapat digabung dengan task Subkon.");
         $taskIds[$tid] = true;
     }
+    if ($detectedContractId > 0) { $type = 'SUBCON'; $subId = $detectedSubconId; } elseif ($type === 'SUBCON') throw new WhException('Task yang dipilih belum masuk Kontrak Subkon (porsi Kerja Sendiri).');
     $qt = SpkMaterialQuota($projectId, $id);
     foreach ($lines as $mid => $ln) {
         if (!isset($qt['materials'][$mid])) { throw new WhException('Material ID ' . $mid . ' tidak ditemukan dalam RAB proyek.'); }
@@ -471,8 +505,8 @@ function SpkSave() {
             if ($lc && ((int)$s['project_id'] !== $projectId || (int)$s['execution_subcontractor_id'] !== $subId)) {
                 throw new WhException('SPK ini sudah terhubung ke kontrak subkon: proyek dan subkontraktor tidak dapat diubah.');
             }
-            WhQ('UPDATE spk SET spk_date=$2, project_id=$3, foreman=$4, description=$5, remark=$6, execution_subcontractor_id=$7, work_start_date=$8, work_end_date=$9, updated_at=now() WHERE id=$1',
-                array($id, $date, $projectId, $foreman, $desc, $remark, $subId > 0 ? $subId : null, $ws, $we));
+            WhQ('UPDATE spk SET spk_date=$2, project_id=$3, foreman=$4, description=$5, remark=$6, spk_type=$7, execution_subcontractor_id=$8, subcon_contract_id=$9, work_start_date=$10, work_end_date=$11, updated_at=now() WHERE id=$1',
+                array($id, $date, $projectId, $foreman, $desc, $remark, $type, $subId > 0 ? $subId : null, $detectedContractId > 0 ? $detectedContractId : null, $ws, $we));
         } else {
             WhQ('UPDATE spk SET spk_date=$2, project_id=$3, foreman=$4, description=$5, remark=$6, updated_at=now() WHERE id=$1',
                 array($id, $date, $projectId, $foreman, $desc, $remark));
@@ -488,9 +522,9 @@ function SpkSave() {
     } else {
         $spkNo = CreateRefNo('spk', 'spk_no', 'SPK');
         if ($subconReady) {
-            $h = WhRow("INSERT INTO spk (spk_no, spk_date, project_id, foreman, description, status, remark, created_by, spk_type, execution_subcontractor_id, work_start_date, work_end_date)
-                        VALUES ($1,$2,$3,$4,$5,'Draft',$6,$7,$8,$9,$10,$11) RETURNING id",
-                       array($spkNo, $date, $projectId, $foreman, $desc, $remark, $userId, $type, $subId > 0 ? $subId : null, $ws, $we));
+            $h = WhRow("INSERT INTO spk (spk_no, spk_date, project_id, foreman, description, status, remark, created_by, spk_type, execution_subcontractor_id, subcon_contract_id, work_start_date, work_end_date)
+                        VALUES ($1,$2,$3,$4,$5,'Draft',$6,$7,$8,$9,$10,$11,$12) RETURNING id",
+                       array($spkNo, $date, $projectId, $foreman, $desc, $remark, $userId, $type, $subId > 0 ? $subId : null, $detectedContractId > 0 ? $detectedContractId : null, $ws, $we));
         } else {
             $h = WhRow("INSERT INTO spk (spk_no, spk_date, project_id, foreman, description, status, remark, created_by)
                         VALUES ($1,$2,$3,$4,$5,'Draft',$6,$7) RETURNING id",
@@ -554,8 +588,8 @@ function SpkIssue() {
     // SPK subkon tanpa material gudang tidak melepas stok, jadi tidak ikut syarat "harus ada pembayaran klien"
     $needPay  = !$isSubcon || count($spkItems) > 0 || SPK_SUBCON_REQUIRE_CLIENT_PAYMENT;
     if ($isSubcon && SPK_SUBCON_REQUIRE_CONTRACT_ON_ISSUE) {
-        $kc = WhRow('SELECT status FROM subcon_contracts WHERE spk_id=$1', array($id));
-        if (!$kc || $kc['status'] !== 'Disetujui') { throw new WhException('SPK Subkon belum dapat diterbitkan: kontrak subkon harus berstatus "Disetujui" terlebih dahulu. Buka menu Subkontraktor → pilih kontrak terkait → klik "Setujui SPK" (atau "Ajukan" lalu "Setujui").'); }
+        $cid = !empty($s['subcon_contract_id']) ? (int)$s['subcon_contract_id'] : 0; $kc = $cid > 0 ? WhRow('SELECT status FROM subcon_contracts WHERE id=$1', array($cid)) : WhRow('SELECT status FROM subcon_contracts WHERE spk_id=$1', array($id));
+        if (!$kc || !in_array($kc['status'], array('Disetujui', 'Selesai'), true)) { throw new WhException('SPK Subkon belum dapat diterbitkan: kontrak subkon harus berstatus "Disetujui" terlebih dahulu. Buka menu Subkontraktor → pilih kontrak terkait → klik "Setujui SPK" (atau "Ajukan" lalu "Setujui").'); }
     }
     if ($isSubcon && SPK_SUBCON_REQUIRE_WORK_ITEMS_ON_ISSUE && SpkHasWorkItems()) {
         $wc = WhRow("SELECT COUNT(*) AS n FROM spk_work_items WHERE spk_id=$1 AND status='ACTIVE'", array($id));

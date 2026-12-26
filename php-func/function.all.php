@@ -437,8 +437,9 @@ if (!defined('JRN_VALID_REF_TYPES')) {
         'wh_receiving', 'purchase_grn', 'purchase_invoice', 'purchase_return',
         'project_invoice', 'project_payment', 'material_out', 'supplier_return',
         'wip_release', 'stock_transfer', 'sales_proyekoice',
-        'material_leftover', 'subcon_leftover_buyback',
-        'subcon_progress', 'subcon_payment', 'subcon_invoice', 'subcon_invoice_pay',
+        'material_leftover', 'subcon_leftover_buyback', 'supplier_payment',
+        'subcon_progress', 'subcon_payment', 'subcon_invoice', 'subcon_invoice_pay', 'project_petty_cash',
+        'project_invoice_pokok', 'project_invoice_ppn', 'project_invoice_retention',
     ]));
 }
 
@@ -652,6 +653,13 @@ function ReverseJournalByReference($db, $referenceType, $referenceId) {
     if (!$journalIds) {
         return 0;
     }
+    // [F-03] jurnal di periode tertutup tidak boleh dihapus
+    $stmtClosed = $db->prepare("SELECT 1 FROM journal_entries j JOIN accounting_periods p ON j.journal_date BETWEEN p.start_date AND p.end_date
+                                WHERE j.reference_type = :rtype AND j.reference_id = :rid AND p.is_closed LIMIT 1");
+    $stmtClosed->execute(['rtype' => $referenceType, 'rid' => $referenceId]);
+    if ($stmtClosed->fetchColumn()) {
+        throw new Exception("Periode akuntansi jurnal ini sudah ditutup. Buka periode atau buat jurnal koreksi di periode berjalan.");
+    }
     $stmtDelLines  = $db->prepare("DELETE FROM journal_lines WHERE journal_id = :jid");
     $stmtDelHeader = $db->prepare("DELETE FROM journal_entries WHERE id = :jid");
     foreach ($journalIds as $jid) {
@@ -703,6 +711,7 @@ function PostStockMovement($db, $params) {
     $itemId        = intval($params['item_id'] ?? 0);
     $gradeId       = isset($params['grade_id']) && $params['grade_id'] !== '' ? intval($params['grade_id']) : null;
     $warehouseId   = intval($params['warehouse_id'] ?? 0);
+    $binLocationId = isset($params['bin_location_id']) && (int)$params['bin_location_id'] > 0 ? (int)$params['bin_location_id'] : null;
     $movementType  = strtoupper($params['movement_type'] ?? '');
     $qty           = round(floatval($params['qty'] ?? 0), 4);
     $unitCost      = round(floatval($params['unit_cost'] ?? 0), 4);
@@ -725,7 +734,8 @@ function PostStockMovement($db, $params) {
         'movement_date'  => $movementDate,
         'item_id'        => $itemId,
         'grade_id'       => $gradeId,
-        'warehouse_id'   => $warehouseId,
+        'warehouse_id'    => $warehouseId,
+        'bin_location_id' => $binLocationId,
         'movement_type'  => $movementType,
         'qty'            => $qty,
         'unit_cost'      => $unitCost,
@@ -903,7 +913,8 @@ function CreateRefNoDb($db, $table, $column, $prefix) {
     // project_invoices. Kolom & prefix divalidasi tetap (allowlist) supaya tidak bisa dipakai
     // sebagai vektor injeksi nama tabel/kolom.
     $allowed = ['wh_receiving_hdr'=>'ref_no', 'supplier_payments'=>'payment_no',
-                'purchase_orders'=>'po_number', 'grn_hdr'=>'ref_no', 'purchase_invoice_hdr'=>'inv_no',
+                'purchase_orders'=>'po_number',
+        'project_material_allocations' => 'allocation_no', 'grn_hdr'=>'ref_no', 'purchase_invoice_hdr'=>'inv_no',
                 'subcon_invoices'=>'invoice_no', 'subcon_invoice_payments'=>'payment_no',
                 'project_invoices'=>'inv_no'];
     if (!isset($allowed[$table]) || $allowed[$table] !== $column) throw new Exception('CreateRefNoDb: tabel/kolom tidak diizinkan.');
@@ -974,5 +985,18 @@ if (!function_exists('ProjectActualCost')) {
             'earned_value'  => round($ev, 2),
             'cpi'           => $cpi,
         ];
+    }
+}
+
+// Global Active Period Validation Helper (High - Titik 7)
+if (!function_exists('validate_active_period')) {
+    function validate_active_period($db, string $date): void {
+        if (trim($date) === '') return;
+        $st = $db->prepare("SELECT is_closed FROM public.accounting_periods WHERE :d BETWEEN start_date AND end_date LIMIT 1");
+        $st->execute([':d' => $date]);
+        $isClosed = $st->fetchColumn();
+        if ($isClosed === true || $isClosed === 't' || $isClosed === '1') {
+            throw new Exception("Transaksi ditolak: Tanggal {$date} berada pada Periode Akuntansi yang sudah ditutup (Closed Period).");
+        }
     }
 }

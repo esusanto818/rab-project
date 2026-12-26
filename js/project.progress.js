@@ -1,5 +1,5 @@
 /*
-  Document      : project.progress.js
+  Document      : project.progress.js?v=20261222c
   Description   : Progress Proyek (level proyek). Grid utama = daftar proyek dengan indikator progress terverifikasi vs biaya
                   (Earned Value sederhana); klik baris -> panel detail di bawah grid (angka EVM + riwayat klaim + tombol aksi).
                   Alur: lapangan mengajukan klaim (persen + bukti) -> orang LAIN memverifikasi / menolak -> baru projects.progress berubah.
@@ -27,7 +27,8 @@ Ext.onReady(function () {
     var APP_BASE_URL = window.APP_BASE_URL || '/';
   var CRD = APP_BASE_URL + 'php-crud/project.progressCRD.php';
     var ACCESS_REPORT = 2;      // lapor / batalkan klaim
-    var ACCESS_VERIFY = 3;      // verifikasi / tolak
+    var ACCESS_VERIFY = 3;
+    var ACCESS_RESET  = 4;
     var dataRecord = null;      // baris proyek terpilih
     var currentUserId = 0;      // dari list_log (untuk aturan pelapor != pemverifikasi)
     var allowSelfVerify = false; // dari list_log: bila true, pelapor boleh memverifikasi klaimnya sendiri (uji coba)
@@ -77,24 +78,22 @@ Ext.onReady(function () {
         return value;
     }
 
-    function proofLinks(v) {
-        if (!v) { return '-'; }
-        var out = [], parts = String(v).split(/\r?\n/);
+    function proofLinks(ref) {
+        if (!ref) return '-';
+        var parts = String(ref).split('|'), out = [], n = 0;
         for (var i = 0; i < parts.length; i++) {
-            var u = parts[i].replace(/^\s+|\s+$/g, '');
-            if (!u) { continue; }
-
-            var href = normalizeProofUrl(u);
-
-            if (!/^(https?:\/\/|\/)/i.test(href)) {
-                out.push(enc(href));
-                continue;
+            var item = String(parts[i] || '').trim();
+            if (!item) continue;
+            if (item.indexOf('uploads/progress/') >= 0 || /\.(jpg|jpeg|png|gif|webp|pdf)$/i.test(item)) {
+                n++;
+                var fname = item.split('/').pop().split('?')[0];
+                var url = '../php-crud/project.progressCRD.php?task=photo&file=' + encodeURIComponent(fname);
+                out.push('<a href="' + url + '" target="_blank" rel="noopener" style="color:#38bdf8;font-weight:700;text-decoration:underline;">Foto ' + n + '</a>');
+            } else {
+                out.push('<span>' + enc(item) + '</span>');
             }
-
-            var label = /\.(jpe?g|png|gif|webp)(\?.*)?$/i.test(href) ? 'Foto' : (/\.pdf(\?.*)?$/i.test(href) ? 'PDF' : 'Link');
-            out.push('<a href="' + enc(href) + '" target="_blank" >' + label + ' ' + (out.length + 1) + '</a>');
         }
-        return out.length ? out.join(' &nbsp;|&nbsp; ') : '-';
+        return out.length ? out.join(', ') : '-';
     }
 
     function cpiColor(st) {
@@ -152,14 +151,16 @@ Ext.onReady(function () {
         var d = dataRecord;
         if (!d) { dtlDiv.style.display = 'none'; return; }
         var noBudget = !(d.budget_base > 0);
-        var canReport = getFormAccess() >= ACCESS_REPORT && (d.status === 'Berjalan' || d.status === 'Tertunda');
-        var reportBar = '<div style="padding:2px 2px 8px 2px; text-align:right">' +
+        var canReport = getFormAccess() >= ACCESS_REPORT && (d.status === 'Belum Mulai' || d.status === 'Berjalan' || d.status === 'Tertunda');
+        var canReset = getFormAccess() >= ACCESS_RESET && (d.progress > 0 || rows.length > 0);
+        var resetBtnHtml = canReset ? '<button type="button" id="pgResetBtn" style="margin-right:8px;padding:6px 14px;background:#8e2b22;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:bold;">&#8634; Reset Progress (0%)</button>' : '';
+        var reportBar = '<div style="padding:2px 2px 8px 2px; text-align:right">' + resetBtnHtml +
             (canReport
                 ? '<button type="button" id="pgReportBtn">+ Lapor Progress</button>'
                 : '<span style="font-size:11px">' + (getFormAccess() < ACCESS_REPORT ? 'Anda tidak memiliki akses melapor progress.' : 'Proyek berstatus ' + enc(d.status) + ': progress tidak dapat dilaporkan.') + '</span>') +
             '</div>';
         
-        var html = '<h3 class="detail-title">Progress: ' + enc(d.name) + ' <span >(' + enc(d.cpi_status) + ')</span></h3>' +
+        var html = '<h3 class="detail-title">Progress: ' + enc(d.name) + ' &mdash; ' + (d.cpi_status === 'OK' ? 'Efisien (Sesuai Anggaran)' : (d.cpi_status === 'KUNING' ? 'Waspada (Biaya Mendekati Batas)' : (d.cpi_status === 'MERAH' ? (d.progress <= 0 ? 'Biaya Awal (Biaya Keluar, Fisik 0%)' : 'Over Budget (Biaya Melampaui Hasil)') : (d.cpi_status === 'NO BUDGET' ? 'Tanpa RAB' : 'Belum Ada Biaya')))) + '</h3>' +
                    '<hr class="detail-hr" />' + reportBar +
                    '<div style="padding:6px 10px; margin:0 2px 10px 2px; ; line-height:1.7">' +
                    (noBudget
@@ -172,25 +173,29 @@ Ext.onReady(function () {
                    '<br><span style="font-size:11px">Indeks biaya = nilai hasil / biaya aktual. Di bawah ' + fmtCpi(thresholds.yellow) +
                    ' kuning, di bawah ' + fmtCpi(thresholds.red) + ' merah (biaya melaju lebih cepat dari pekerjaan).</span></div>' +
                    '<table class="detail-table" width="100%" cellSpacing="0" cellPadding="0"><thead><tr class="header-row">' +
-                   '<th align="left">Tanggal</th><th align="right">Klaim</th><th align="left">Pelapor</th><th align="left">Bukti</th>' +
+                   '<th align="left">Tanggal</th><th align="left">Task Proyek</th><th align="right">Klaim</th><th align="left">SPK By</th><th align="left">Progress Update By</th><th align="left">Bukti</th>' +
                    '<th align="left">Catatan</th><th align="center">Status</th><th align="left">Verifikasi</th><th align="center">Aksi</th></tr></thead><tbody>';
         
         if (!rows.length) {
-            html += '<tr><td colspan="8" style="padding:15px; text-align:center">Belum ada klaim progress. Klik "+ Lapor Progress" untuk mengajukan; verifikasi dilakukan pengguna lain (akses level 3).</td></tr>';
+            html += '<tr><td colspan="10" style="padding:15px; text-align:center">Belum ada klaim progress. Klik "+ Lapor Progress" untuk mengajukan; verifikasi dilakukan pengguna lain (akses level 3).</td></tr>';
         }
 
         // SVG Icons untuk tombol aksi
         var iconCheck = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
         var iconCross = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+        var iconEdit  = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>';
+        var iconReturn = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>';
         var iconBan   = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>';
 
         Ext.each(rows, function (r) {
             var acts = '';
-            if (r.status === 'Diajukan') {
+            if (r.status === 'Diajukan' || r.status === 'Dikembalikan') {
                 var btnList = [];
-                if (getFormAccess() >= ACCESS_VERIFY && (allowSelfVerify || r.reported_by !== currentUserId)) {
+                if (r.status === 'Dikembalikan') { acts += '<span style="font-size:11px;color:#fb923c;font-weight:bold;display:block;margin-bottom:3px;">Perlu Revisi</span>'; }
+                if (r.status === 'Diajukan' && getFormAccess() >= ACCESS_VERIFY && (allowSelfVerify || r.reported_by !== currentUserId)) {
                     btnList.push('<button type="button" class="pgAct btn-act-icon btn-verify" data-act="verify" data-id="' + r.id + '" title="Verifikasi Progress">' + iconCheck + '</button>');
-                    btnList.push('<button type="button" class="pgAct btn-act-icon btn-reject" data-act="reject" data-id="' + r.id + '" title="Tolak Klaim">' + iconCross + '</button>');
+                    btnList.push('<button type="button" class="pgAct btn-act-icon" style="background:#d97706;color:#fff;" data-act="return" data-id="' + r.id + '" title="Kembalikan untuk Revisi">' + iconReturn + '</button>');
+                    btnList.push('<button type="button" class="pgAct btn-act-icon btn-reject" data-act="reject" data-id="' + r.id + '" title="Tolak Permanen">' + iconCross + '</button>');
                 } else if (r.reported_by === currentUserId) {
                     acts += '<span style="font-size:11px">Anda pelapor: verifikasi oleh pengguna lain</span> ';
                 } else if (getFormAccess() < ACCESS_VERIFY) {
@@ -198,6 +203,7 @@ Ext.onReady(function () {
                 }
                 
                 if (getFormAccess() >= ACCESS_REPORT && (r.reported_by === currentUserId || getFormAccess() >= ACCESS_VERIFY)) {
+                    btnList.push('<button type="button" class="pgAct btn-act-icon" style="background:#0369a1;color:#fff;" data-act="edit" data-id="' + r.id + '" title="Edit / Revisi Klaim">' + iconEdit + '</button>');
                     btnList.push('<button type="button" class="pgAct btn-act-icon btn-cancel" data-act="cancel" data-id="' + r.id + '" title="Batalkan Klaim">' + iconBan + '</button>');
                 }
 
@@ -210,13 +216,18 @@ Ext.onReady(function () {
             if (r.verify_note) ver += '<br><span style="font-size:11px">' + enc(r.verify_note) + '</span>';
             if (r.snap_cpi !== null && r.snap_cpi !== undefined) ver += '<br><span style="font-size:11px">indeks saat verifikasi ' + fmtCpi(r.snap_cpi) + '</span>';
             
+            var subTag = r.subcon_contract_no ? '<br><span style="font-size:11px;color:#38bdf8;">Subkon: ' + enc(r.subcontractor_name || '-') + ' (' + enc(r.subcon_contract_no) + ')' + (r.subcon_progress_ref ? ' &rarr; <b>' + enc(r.subcon_progress_ref) + '</b>' : '') + '</span>' : '';
+            var taskLabel = r.task_name ? (enc(r.task_name) + (r.task_percent_claimed !== null && r.task_percent_claimed !== undefined ? ' <b>(' + r.task_percent_claimed + '%)</b>' : '') + subTag) : '-';
+            var stColor = r.status === 'Diverifikasi' ? '#34d399' : (r.status === 'Dikembalikan' ? '#fb923c' : (String(r.status).indexOf('Ditolak') === 0 ? '#f87171' : '#fbbf24'));
             html += '<tr class="data-row">' +
                     '<td align="left">' + enc(r.report_date) + '</td>' +
-                    '<td align="right"><b>' + r.percent_claimed + '%</b> <span >(dari ' + r.prev_percent + '%)</span></td>' +
+                    '<td align="left">' + taskLabel + '</td>' +
+                    '<td align="right" style="white-space:nowrap;">' + (r.task_percent_claimed !== null && r.task_percent_claimed !== undefined && Number(r.task_percent_claimed) > 0 ? '<b>Task: ' + Number(r.task_percent_claimed) + '%</b><br><span style="font-size:11px;color:#94a3b8;">Proyek: ' + r.prev_percent + '% &rarr; ' + r.percent_claimed + '%</span>' : '<b>' + r.percent_claimed + '%</b> <span style="font-size:11px;color:#94a3b8;">(dari ' + r.prev_percent + '%)</span>') + '</td>' +
+                    '<td align="left">' + enc(r.req_by_name || '-') + '</td>' +
                     '<td align="left">' + enc(r.reporter_name || '-') + '</td>' +
                     '<td align="left">' + proofLinks(r.evidence_ref) + '</td>' +
                     '<td align="left">' + enc(r.note || '') + '</td>' +
-                    '<td align="center" style="font-weight:bold">' + enc(r.status) + '</td>' +
+                    '<td align="center" style="font-weight:bold;color:' + stColor + '">' + enc(r.status) + '</td>' +
                     '<td align="left">' + ver + '</td>' +
                     '<td align="center" style="white-space:nowrap">' + acts + '</td></tr>';
         });
@@ -226,6 +237,8 @@ Ext.onReady(function () {
 
         var rb = document.getElementById('pgReportBtn');
         if (rb) { rb.onclick = function () { openClaimWindow(dataRecord); }; }
+        var resetBtn = document.getElementById('pgResetBtn');
+        if (resetBtn) { resetBtn.onclick = function () { Ext.Msg.show({ title: 'Reset Progress (0%)', msg: 'Reset progress proyek <b>' + enc(d.name) + '</b> ke <b>0%</b> dan hapus seluruh transaksi + jurnal terkait?<br>Alasan reset (min. 5 karakter):', width: 520, minWidth: 520, prompt: true, multiline: 75, buttons: Ext.Msg.OKCANCEL, fn: function (btn, text) { if (btn !== 'ok') return; text = Ext.util.Format.trim(text || ''); if (text.length < 5) { Ext.Msg.alert('Peringatan', 'Alasan minimal 5 karakter.'); return; } ajax({ task: 'reset_progress', project_id: d.id, reason: text }, function (res) { Ext.Msg.alert(res.success ? 'Sukses' : 'Gagal', res.message || ''); if (res.success) refreshAll(d.id); }); } }); }; }
 
         var btns = dtlDiv.querySelectorAll('.pgAct');
         for (var i = 0; i < btns.length; i++) {
@@ -283,8 +296,19 @@ Ext.onReady(function () {
             { header: 'Biaya / Budget', dataIndex: 'cost_pct', width: 90, align: 'right', renderer: function (v) { return (v === null || v === undefined) ? '-' : fmtAmt(v) + '%'; } },
             { header: 'Indeks Biaya', dataIndex: 'cpi', width: 85, align: 'right', renderer: function (v) { return fmtCpi(v); } },
             {
-                header: 'Indikator', dataIndex: 'cpi_status', width: 90, align: 'center',
-                renderer: function (v) { return '<span style="font-weight:bold">' + enc(v || '-') + '</span>'; }
+                header: 'Indikator', dataIndex: 'cpi_status', width: 195, align: 'center',
+                renderer: function (v, meta, rec) {
+                    var prog = rec ? Number(rec.get('progress') || 0) : 0;
+                    var cpi = rec && rec.get('cpi') !== null ? Number(rec.get('cpi')).toFixed(2) : '-';
+                    var box = 'display:inline-block;padding:3px 9px;border-radius:7px;line-height:1.25;text-align:left;white-space:nowrap;';
+                    var sub = '<div style="font-size:10px;font-weight:400;opacity:0.9;margin-top:1px;">';
+                    if (v === 'OK') return '<span style="' + box + 'background:#065f46;color:#6ee7b7;border:1px solid #10b981;"><b>&#10003; Efisien</b>' + sub + 'Biaya sesuai progres (CPI ' + cpi + ')</div></span>';
+                    if (v === 'KUNING') return '<span style="' + box + 'background:#78350f;color:#fcd34d;border:1px solid #f59e0b;"><b>&#9888; Waspada</b>' + sub + 'Biaya mendekati batas (CPI ' + cpi + ')</div></span>';
+                    if (v === 'MERAH' && prog <= 0) return '<span style="' + box + 'background:#7c2d12;color:#fdba74;border:1px solid #f97316;"><b>&#9203; Biaya Awal</b>' + sub + 'Biaya keluar, fisik masih 0%</div></span>';
+                    if (v === 'MERAH') return '<span style="' + box + 'background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;"><b>&#10005; Over Budget</b>' + sub + 'Biaya melampaui hasil (CPI ' + cpi + ')</div></span>';
+                    if (v === 'NO BUDGET') return '<span style="' + box + 'background:#1e293b;color:#94a3b8;border:1px solid #475569;"><b>&#9675; Tanpa RAB</b>' + sub + 'Budget proyek belum diisi</div></span>';
+                    return '<span style="' + box + 'background:#0f172a;color:#64748b;border:1px solid #334155;"><b>&#8226; Belum Ada Biaya</b></span>';
+                }
             },
             {
                 header: 'Menunggu Verifikasi', dataIndex: 'pending_count', width: 110, align: 'center',
@@ -332,24 +356,69 @@ Ext.onReady(function () {
             return;
         }
         if (!dataRecord) { Ext.Msg.alert('Peringatan', 'Pilih proyek terlebih dahulu dari tabel.'); return; }
-        if (dataRecord.status !== 'Berjalan' && dataRecord.status !== 'Tertunda') {
+        if (dataRecord.status !== 'Belum Mulai' && dataRecord.status !== 'Berjalan' && dataRecord.status !== 'Tertunda') {
             Ext.Msg.alert('Peringatan', 'Progress hanya bisa dilaporkan untuk proyek berstatus Berjalan / Tertunda (status sekarang: ' + dataRecord.status + ').');
             return;
         }
         openClaimWindow(dataRecord);
     };
 
-    function openClaimWindow(proj) {
-        var fDate = new Ext.form.DateField({ fieldLabel: 'Tanggal Laporan', format: 'd/m/Y', value: new Date(), maxValue: new Date(), allowBlank: false, width: 130 });
+    function openClaimWindow(proj, editClaim) {
+        var isEdit = !!editClaim;
+        var taskStore = new Ext.data.ArrayStore({
+            idIndex: 0,
+            fields: ['id', 'task_name', 'task_label', 'subcon_contract_id', 'subcontractor_name', 'contract_no', { name: 'progress', type: 'float' }]
+        });
+        ajax({ task: 'list_tasks', project_id: proj.id }, function (res) {
+            if (!res.success) {
+                Ext.Msg.alert('Gagal Muat Task', res.message || 'Gagal mengambil daftar task.');
+                return;
+            }
+            var arr = [];
+            Ext.each(res.data || [], function (r) {
+                arr.push([parseInt(r.id, 10), r.task_name, r.task_label || r.task_name, r.subcon_contract_id, r.subcontractor_name, r.contract_no, parseFloat(r.progress || 0)]);
+            });
+            taskStore.loadData(arr);
+            if (isEdit && editClaim.task_id) {
+                fTask.setValue(parseInt(editClaim.task_id, 10));
+            }
+        });
+        var fTask = new Ext.form.ComboBox({
+            fieldLabel: 'Task Proyek',
+            store: taskStore,
+            valueField: 'id',
+            displayField: 'task_name',
+            mode: 'local',
+            triggerAction: 'all',
+            editable: false,
+            forceSelection: true,
+            allowBlank: false,
+            anchor: '95%',
+            emptyText: 'Pilih task yang dikerjakan...',
+            tpl: '<tpl for="."><div class="x-combo-list-item">{task_label}</div></tpl>',
+            listeners: {
+                select: function (cb, rec) {
+                    var curT = parseFloat(rec.get('progress') || 0);
+                    fPct.setMinValue(Math.min(100, Math.floor(curT) + 1));
+                    if (!fPct.getValue() || fPct.getValue() <= curT) {
+                        fPct.setValue(Math.min(100, Math.floor(curT) + 10));
+                    }
+                }
+            }
+        });
+        var initDt = (isEdit && editClaim.report_date) ? Date.parseDate(String(editClaim.report_date).substr(0, 10), 'Y-m-d') : new Date();
+        var fDate = new Ext.form.DateField({ fieldLabel: 'Tanggal Laporan', format: 'd/m/Y', value: initDt || new Date(), maxValue: new Date(), allowBlank: false, width: 130 });
         var fPct = new Ext.form.NumberField({
-            fieldLabel: 'Progress Diklaim (%)', allowDecimals: false, allowNegative: false, minValue: proj.progress + 1, maxValue: 100,
-            allowBlank: false, width: 90,
-            minText: 'Harus lebih besar dari progress terverifikasi (' + proj.progress + '%).'
+            fieldLabel: 'Progress Task (%)', allowDecimals: false, allowNegative: false, minValue: 1, maxValue: 100,
+            value: (isEdit && editClaim.task_percent_claimed) ? Number(editClaim.task_percent_claimed) : undefined,
+            allowBlank: false, width: 90
         });
         var fEvid = new Ext.form.TextField({ fieldLabel: 'No. BAP / keterangan bukti', anchor: '95%' });
         var fNote = new Ext.form.TextArea({ fieldLabel: 'Catatan', anchor: '95%', height: 55 });
 
-        var proofs = [], uploading = 0;
+        var proofs = [], uploading = 0, initBap = [];
+        if (isEdit && editClaim.evidence_ref) { String(editClaim.evidence_ref).split(/[\r\n|]+/).forEach(function (it) { it = String(it || '').trim(); if (!it) return; if (it.indexOf('uploads/progress/') >= 0 || /\.(jpg|jpeg|png|gif|webp|pdf)$/i.test(it)) proofs.push(it); else initBap.push(it); }); if (initBap.length) fEvid.setValue(initBap.join(', ')); }
+        if (isEdit && editClaim.note) { fNote.setValue(String(editClaim.note).replace(/\s*\[AI Verified:.*?\]$/, '')); }
         var fProofList = new Ext.form.DisplayField({ fieldLabel: 'Bukti foto / PDF', anchor: '95%', value: '' });
         function renderProofs() {
             var h = '';
@@ -390,31 +459,68 @@ Ext.onReady(function () {
         var fProofBtn = new Ext.Button({ text: '+ Unggah Foto / PDF Bukti...', minWidth: 220, handler: function () { fileInput.click(); } });
         renderProofs();
 
+        var fAiResult = new Ext.form.DisplayField({
+            fieldLabel: 'Hasil Analisa AI',
+            anchor: '98%',
+            value: '<div style="padding:8px 10px;border-radius:6px;background:#0f172a;border:1px solid #334155;color:#94a3b8;font-size:12px;line-height:1.45;">Menunggu pengajuan klaim. AI Vision akan otomatis memeriksa kesesuaian foto dengan Task Proyek yang dipilih.</div>'
+        });
+        fNote.setHeight(65);
+
+        var btnSubmit = new Ext.Button({
+            text: isEdit ? 'Simpan Perubahan' : 'Ajukan Klaim',
+            handler: function () {
+                if (!fTask.isValid() || !fDate.isValid() || !fPct.isValid()) { Ext.Msg.alert('Peringatan', 'Pilih Task Proyek, tanggal, dan persen progress task (1-100%).'); return; }
+                if (uploading > 0) { Ext.Msg.alert('Peringatan', 'Masih ada file yang sedang diunggah, tunggu sampai selesai.'); return; }
+                var lines = proofs.slice(0);
+                if (Ext.util.Format.trim(fEvid.getValue() || '') !== '') { lines.push(Ext.util.Format.trim(fEvid.getValue())); }
+                if (!lines.length) { Ext.Msg.alert('Peringatan', 'Bukti wajib: unggah foto / PDF atau isi no. BAP.'); return; }
+                fAiResult.setValue('<div style="padding:8px 10px;border-radius:6px;background:rgba(14,165,233,0.12);border:1px solid #0284c7;color:#7dd3fc;font-size:12px;">&#9203; Sedang menganalisa foto bukti terhadap Task Proyek menggunakan AI Vision...</div>');
+                btnSubmit.disable();
+                var params = {
+                    task: isEdit ? 'edit_claim' : 'submit_claim', id: isEdit ? editClaim.id : 0, project_id: proj.id, task_id: fTask.getValue(), report_date: ymd(fDate.getValue()),
+                    task_percent_claimed: fPct.getValue(), percent_claimed: fPct.getValue(), evidence_ref: lines.join('\n'), note: fNote.getValue()
+                };
+                ajax(params, function (res) {
+                    btnSubmit.enable();
+                    if (!res.success) {
+                        fAiResult.setValue('<div style="padding:8px 10px;border-radius:6px;background:rgba(239,68,68,0.14);border:1px solid #ef4444;color:#fca5a5;font-size:12px;">' + enc(res.message || 'Gagal mengajukan klaim.') + '</div>');
+                        return;
+                    }
+                    var d = res.data || {};
+                    if (d.ai_rejected) {
+                        fAiResult.setValue('<div style="padding:10px 12px;border-radius:6px;background:rgba(239,68,68,0.16);border:1px solid #ef4444;color:#fecaca;font-size:12px;line-height:1.5;">' +
+                            '<b style="color:#f87171;font-size:12.5px;">&#9888; AUDIT AI: TIDAK SESUAI TASK (PROGRESS DICATAT 0%)</b><br>' +
+                            '<b>Task Dilaporkan:</b> ' + enc(d.ai_task || '-') + '<br>' +
+                            '<b>Analisa Foto AI:</b> ' + enc(d.ai_reason || '-') + '<br>' +
+                            '<span style="color:#cbd5e1;">Foto bukti tetap tersimpan di arsip audit dengan status <b>Ditolak (0%)</b>.</span></div>');
+                        btnSubmit.hide();
+                        btnClose.setText('Tutup');
+                        refreshAll(proj.id);
+                    } else {
+                        fAiResult.setValue('<div style="padding:10px 12px;border-radius:6px;background:rgba(16,185,129,0.16);border:1px solid #10b981;color:#a7f3d0;font-size:12px;line-height:1.5;">' +
+                            '<b style="color:#34d399;font-size:12.5px;">&#10004; AUDIT AI: FOTO SESUAI TASK</b><br>' +
+                            '<b>Task Dilaporkan:</b> ' + enc(d.ai_task || '-') + '<br>' +
+                            '<b>Analisa Foto AI:</b> ' + enc(d.ai_reason || 'Sesuai pekerjaan lapangan.') + '</div>');
+                        btnSubmit.hide();
+                        btnClose.setText('Selesai & Tutup');
+                        refreshAll(proj.id);
+                    }
+                }, function () {
+                    btnSubmit.enable();
+                    Ext.Msg.alert('Gagal', 'Gagal menghubungi server.');
+                });
+            }
+        });
+        var btnClose = new Ext.Button({ text: 'Batal', handler: function () { win.close(); } });
+
         var win = new Ext.Window({
-            title: 'Lapor Progress - ' + proj.name, width: 520, height: 470, modal: true, layout: 'fit', cls: 'whDarkWin', minButtonWidth: 150,
+            title: (isEdit ? 'Edit Klaim Progress - ' : 'Lapor Progress - ') + proj.name, width: 680, height: 590, modal: true, layout: 'fit', cls: 'whDarkWin', minButtonWidth: 140,
             items: new Ext.form.FormPanel({
-                border: false, labelWidth: 150, bodyStyle: 'padding:12px',
-                items: [{ xtype: 'displayfield', hideLabel: true, value: 'Progress terverifikasi saat ini: <b>' + proj.progress + '%</b>. Klaim harus lebih besar dan akan diverifikasi oleh orang lain sebelum berlaku. Bukti wajib: unggah foto / PDF dan / atau isi no. BAP.' },
-                        fDate, fPct, fProofList, fProofBtn, fEvid, fNote]
+                border: false, labelWidth: 155, bodyStyle: 'padding:14px', autoScroll: true,
+                items: (isEdit && editClaim.status === 'Dikembalikan' && editClaim.verify_note ? [{ xtype: 'displayfield', hideLabel: true, style: 'margin-bottom:8px;padding:8px 10px;border-radius:6px;background:rgba(249,115,22,0.16);border:1px solid #f97316;color:#fed7aa;', value: '<b>&#8617; Catatan Revisi Verifikator:</b> ' + enc(editClaim.verify_note) }] : []).concat([{ xtype: 'displayfield', hideLabel: true, style: 'margin-bottom:8px;color:#cbd5e1;', value: 'Pilih <b>Task Proyek</b> & unggah foto bukti. AI Vision akan memverifikasi kesesuaian foto dengan task (jika tidak sesuai, foto tetap disimpan dengan progress <b>0%</b>).' },
+                        fTask, fDate, fPct, fProofList, fProofBtn, fEvid, fNote, fAiResult])
             }),
-            buttons: [
-                { text: 'Ajukan Klaim', handler: function () {
-                    if (!fDate.isValid() || !fPct.isValid()) { Ext.Msg.alert('Peringatan', 'Lengkapi tanggal dan persen (lebih besar dari ' + proj.progress + '%).'); return; }
-                    if (uploading > 0) { Ext.Msg.alert('Peringatan', 'Masih ada file yang sedang diunggah, tunggu sampai selesai.'); return; }
-                    var lines = proofs.slice(0);
-                    if (Ext.util.Format.trim(fEvid.getValue() || '') !== '') { lines.push(Ext.util.Format.trim(fEvid.getValue())); }
-                    if (!lines.length) { Ext.Msg.alert('Peringatan', 'Bukti wajib: unggah foto / PDF atau isi no. BAP.'); return; }
-                    var params = {
-                        task: 'submit_claim', project_id: proj.id, report_date: ymd(fDate.getValue()),
-                        percent_claimed: fPct.getValue(), evidence_ref: lines.join('\n'), note: fNote.getValue()
-                    };
-                    ajax(params, function (res) {
-                        Ext.Msg.alert(res.success ? 'Sukses' : 'Gagal', res.message || '');
-                        if (res.success) { win.close(); refreshAll(proj.id); }
-                    });
-                } },
-                { text: 'Batal', handler: function () { win.close(); } }
-            ],
+            buttons: [btnSubmit, btnClose],
             listeners: { close: function () {
                 if (fileInput.parentNode) { fileInput.parentNode.removeChild(fileInput); }
                 window.pgProofRemove = null;
@@ -425,6 +531,7 @@ Ext.onReady(function () {
 
     function doAction(act, claim) {
         var pid = dataRecord.id;
+        if (act === 'edit') { openClaimWindow(dataRecord, claim); return; }
         if (act === 'cancel') {
             Ext.Msg.confirm('Batalkan Klaim', 'Batalkan klaim progress <b>' + claim.percent_claimed + '%</b>?', function (b) {
                 if (b !== 'yes') return;
@@ -439,7 +546,7 @@ Ext.onReady(function () {
             Ext.Msg.alert('Akses Ditolak', 'Anda tidak memiliki hak akses untuk memverifikasi progress.');
             return;
         }
-        var approve = (act === 'verify');
+        var approve = (act === 'verify'), isReturn = (act === 'return'), decVal = approve ? 'Diverifikasi' : (isReturn ? 'Dikembalikan' : 'Ditolak');
         var msg;
         if (approve) {
             var ev = dataRecord.budget_base * claim.percent_claimed / 100;
@@ -449,12 +556,12 @@ Ext.onReady(function () {
                   (cpi !== null && cpi < thresholds.red ? '<br><span >Indeks MERAH - catatan verifikasi wajib bila tetap disetujui.</span>' : '') +
                   '<br>Catatan verifikasi:';
         } else {
-            msg = 'Tolak klaim progress <b>' + claim.percent_claimed + '%</b>?<br>Alasan penolakan (wajib):';
+            msg = isReturn ? 'Kembalikan klaim <b>' + claim.percent_claimed + '%</b> ke pelapor untuk direvisi?<br>Catatan revisi (wajib):' : 'Tolak permanen klaim <b>' + claim.percent_claimed + '%</b>?<br>Alasan penolakan (wajib):';
         }
         // [CHANGED] Ext.Msg.prompt -> Ext.Msg.show agar ukuran dialog bisa diatur: lebar 460px, kolom catatan tinggi 90px.
         //           Warna kolom catatan diatur di css/frm.css (.ext-mb-textarea).
         Ext.Msg.show({
-            title: approve ? 'Verifikasi Progress' : 'Tolak Klaim', msg: msg,
+            title: approve ? 'Verifikasi Progress' : (isReturn ? 'Kembalikan untuk Revisi' : 'Tolak Klaim'), msg: msg,
             width: 520, minWidth: 520,                 // [CHANGED] 460 -> 520: box catatan tidak terpotong
             prompt: true, multiline: 90,               // [CHANGED] textarea 90px (bawaan 75px)
             buttons: Ext.Msg.OKCANCEL, scope: this,
@@ -462,7 +569,7 @@ Ext.onReady(function () {
             if (btn !== 'ok') return;
             text = Ext.util.Format.trim(text || '');
             if (!approve && text === '') { Ext.Msg.alert('Peringatan', 'Alasan penolakan wajib diisi.'); return; }
-            ajax({ task: 'verify', id: claim.id, decision: approve ? 'Diverifikasi' : 'Ditolak', verify_note: text }, function (res) {
+            ajax({ task: 'verify', id: claim.id, decision: decVal, verify_note: text }, function (res) {
                 Ext.Msg.alert(res.success ? 'Sukses' : 'Gagal', res.message || '');
                 if (res.success) refreshAll(pid);
             });

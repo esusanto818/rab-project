@@ -1,0 +1,127 @@
+--- a/php-crud/smart_grnCRD.php
++++ b/php-crud/smart_grnCRD.php
+@@ -307,63 +307,48 @@
+-// [FIX 2026-12-17] Extended file validation - case insensitive
+-function validate_grn_file_extended($file, $userId): array {
+-    if (!isset($file['tmp_name']) || !isset($file['name'])) {
+-        return ['success' => false, 'path' => null, 'error' => 'File tidak valid'];
+-    }
+-
+-    $originalName = basename($file['name']);
+-    $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+-
+-    // Case-insensitive extension check
+-    $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'pdf'];
+-    if (!in_array($extension, $allowedExtensions, true)) {
+-        return ['success' => false, 'path' => null, 'error' => "Tipe file tidak didukung: {$extension}. Diizinkan: " . implode(', ', $allowedExtensions)];
+-    }
+-
+-    // Validate file size (max 10MB)
+-    if ($file['size'] > 10 * 1024 * 1024) {
+-        return ['success' => false, 'path' => null, 'error' => 'File terlalu besar (maks 10MB). Ukuran: ' . round($file['size'] / 1024 / 1024, 2) . 'MB'];
+-    }
+-
+-    // Check file content type
+-    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+-    $mimeType = finfo_file($finfo, $file['tmp_name']);
+-    finfo_close($finfo);
+-
+-    // Extended MIME types (case-insensitive matching not possible for MIME, handled by finfo)
+-    $allowedMimeTypes = [
+-        'application/pdf',
+-        'image/jpeg', 'image/jpg', 'image/pjpeg', 'image/x-png',
+-        'image/png', 'image/webp', 'image/gif'
+-    ];
+-
+-    if (!in_array($mimeType, $allowedMimeTypes, true)) {
+-        return ['success' => false, 'path' => null, 'error' => "Tipe MIME tidak didukung: {$mimeType}. Ekstensi: {$extension}"];
+-    }
+-
+-    // Generate safe filename
+-    $datePath = date('Y/m');
+-    $uploadDir = BASE_PATH . '/uploads/smart_grn/' . $datePath;
+-
+-    if (!is_dir($uploadDir)) {
+-        mkdir($uploadDir, 0755, true);
+-    }
+-
+-    $safeFilename = 'grn_' . $userId . '_' . time() . '_' . uniqid() . '.' . $extension;
+-    $targetPath = $uploadDir . '/' . $safeFilename;
+-
+-    // Move uploaded file
+-    if (!move_uploaded_file($file['tmp_name'], $targetPath)) {
+-        return ['success' => false, 'path' => null, 'error' => 'Gagal menyimpan file'];
+-    }
+-
+-    // Return relative path from BASE_PATH
+-    $relativePath = 'uploads/smart_grn/' . $datePath . '/' . $safeFilename;
+-
+-    return ['success' => true, 'path' => $relativePath, 'error' => null, 'mime' => $mimeType, 'ext' => $extension];
+-}
++// [FIX 2026-12-26] G4B-01 & G4B-02: Content Integrity, Directory Hardening, and IDOR protection
++function validate_grn_file_extended($file, $userId): array {
++    if (!isset($file['tmp_name']) || !isset($file['name'])) {
++        return ['success' => false, 'path' => null, 'error' => 'File tidak valid'];
++    }
++
++    $originalName = basename($file['name']);
++    $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
++
++    $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
++    if (!in_array($extension, $allowedExtensions, true)) {
++        return ['success' => false, 'path' => null, 'error' => "Tipe file tidak didukung: {$extension}"];
++    }
++
++    if ($file['size'] > 10 * 1024 * 1024) {
++        return ['success' => false, 'path' => null, 'error' => 'File terlalu besar (maks 10MB)'];
++    }
++
++    $finfo = finfo_open(FILEINFO_MIME_TYPE);
++    $mimeType = finfo_file($finfo, $file['tmp_name']);
++    finfo_close($finfo);
++
++    $allowedMimeTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
++    if (!in_array($mimeType, $allowedMimeTypes, true)) {
++        return ['success' => false, 'path' => null, 'error' => "Tipe MIME tidak cocok: {$mimeType}"];
++    }
++
++    if (strpos($mimeType, 'image/') === 0) {
++        $imgSize = @getimagesize($file['tmp_name']);
++        if (!$imgSize) {
++            return ['success' => false, 'path' => null, 'error' => 'Gambar tidak valid'];
++        }
++    }
++
++    $datePath = date('Y/m');
++    $uploadDir = BASE_PATH . '/uploads/smart_grn/' . $datePath;
++    if (!is_dir($uploadDir)) {
++        mkdir($uploadDir, 0755, true);
++    }
++
++    $htaccess = $uploadDir . '/.htaccess';
++    if (!file_exists($htaccess)) {
++        @file_put_contents($htaccess, "Options -ExecCGI -Indexes\nRemoveHandler .php .phtml .php3 .php4 .php5 .phps\nphp_flag engine off\n<FilesMatch \"\.(php|phtml|php3|php4|php5|phps)$\">\n    Order Allow,Deny\n    Deny from all\n</FilesMatch>");
++    }
++
++    $safeFilename = 'grn_' . bin2hex(random_bytes(16)) . '.' . $extension;
++    $targetPath = $uploadDir . '/' . $safeFilename;
++
++    if (!move_uploaded_file($file['tmp_name'], $targetPath)) {
++        return ['success' => false, 'path' => null, 'error' => 'Gagal menyimpan file'];
++    }
++
++    return ['success' => true, 'path' => 'uploads/smart_grn/' . $datePath . '/' . $safeFilename, 'error' => null];
++}
++
++function enforce_grn_owner($db, $grnId, $userId) {
++    $st = $db->prepare("SELECT created_by FROM grn_ai_extractions WHERE id = :id");
++    $st->execute([':id' => $grnId]);
++    $row = $st->fetch(PDO::FETCH_ASSOC);
++    if (!$row || (int)$row['created_by'] !== (int)$userId) {
++        if ((int)($_SESSION['user_role'] ?? 0) !== 1) {
++            http_response_code(403);
++            echo json_encode(['success' => false, 'message' => 'Anda tidak berhak mengakses dokumen ini']);
++            exit;
++        }
++    }
++}

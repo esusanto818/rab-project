@@ -4340,7 +4340,7 @@ switch ($task) {
 /**
  * warehouse.issuingCRD.php
  * ============================================================
- * Backend Controller Warehouse Issuing (Material Out ke proyek) - warehouse.issuing.js
+ * Backend Controller Warehouse Issuing (Material Out ke proyek) - warehouse.issuing.js?v=20261222g
  * Pola sama dengan rabCRD.php: PDO (class crud), dispatch lewat $_REQUEST['task'],
  * respons JSON {success, message, data, totalCount}.
  *

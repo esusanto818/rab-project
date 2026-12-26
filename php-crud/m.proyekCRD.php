@@ -14,6 +14,7 @@ ob_start();
 
 require_once __DIR__ . '/../php-func/function.all.php';
 require_once __DIR__ . '/../php-class/crudClass.php';
+require_once __DIR__ . '/../php-func/ai_client.php';
 
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -103,39 +104,16 @@ const MP_PPN_RULE    = 'PROJECT_INVOICE_PPN';      /* Dr Piutang Usaha / Cr PPN 
 function mpBool($v) { return $v === true || $v === 't' || $v === '1' || $v === 1; }
 
 /* [AUTO-INV][REFACTOR] panggilan Gemini dipakai bersama oleh breakdown task & analisis tagihan */
-function mpCallGemini($prompt, $timeout = 20) {
-    $apiKey = getenv('GOOGLE_API_KEY');
-    $candidateModels = ['gemini-3.6-flash','gemini-3.5-flash-lite'];
-    $response = null; $httpCode = 0; $lastErrorMsg = '';
-
-    foreach ($candidateModels as $model) {
-        $apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
-        for ($attempt = 1; $attempt <= 2; $attempt++) {
-            $ch = curl_init($apiUrl);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, "POST");
-            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
-                'contents' => [['parts' => [['text' => $prompt]]]],
-                'generationConfig' => ['responseMimeType' => 'application/json', 'maxOutputTokens' => 16384]   /* [AI-BOQ] BoQ + expense panjang */
-            ]));
-            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'x-goog-api-key: ' . $apiKey]);
-            curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
-
-            $response = curl_exec($ch);
-            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-
-            if ($httpCode === 200) break 2;
-            $lastErrorMsg = "Model {$model} (HTTP {$httpCode}): " . $response;
-            if ($httpCode === 503 || $httpCode === 429) sleep(1); else break;
+if (!function_exists("mpCallGemini")) {
+    function mpCallGemini($prompt, $timeout = 45) {
+        global $db;
+        $res = ai_request_with_failover($db, "M_PROYEK", (string)$prompt, ["timeout" => $timeout, "max_tokens" => 16384], (int)($_SESSION["user_id"] ?? 0));
+        if (empty($res["success"])) {
+            throw new Exception($res["error"] ?: "Semua provider AI gagal dihubungi.");
         }
+        $GLOBALS["mp_last_ai_meta"] = $res;
+        return $res["response"];
     }
-    if ($httpCode !== 200) {
-        throw new Exception("Gagal terhubung ke Gemini API: {$lastErrorMsg}");
-    }
-    $apiResult = json_decode($response, true);
-    $raw = $apiResult['candidates'][0]['content']['parts'][0]['text'] ?? '';
-    return trim(str_replace(['```json', '```'], '', $raw));
 }
 
 /* [JURNAL] jurnal penagihan: DPP -> pendapatan, PPN -> PPN Keluaran (sama dengan ti_post_journal) */
@@ -407,9 +385,13 @@ const MP_EXPENSE_CATEGORIES = ['Upah', 'Peralatan', 'Transport', 'Konsumsi', 'La
 function mpExpCategory($c) {
     $c = trim((string)$c);
     $lc = strtolower($c);
+    if ($lc === '') return 'Lain-lain';
     foreach (MP_EXPENSE_CATEGORIES as $valid) {
         if (strtolower($valid) === $lc) { return $valid; }
     }
+    $aliases = ['peralatn' => 'Peralatan', 'alat' => 'Peralatan', 'sewa alat' => 'Peralatan', 'equipment' => 'Peralatan', 'upah' => 'Upah', 'jasa' => 'Upah', 'tenaga' => 'Upah', 'subkon' => 'Upah', 'transport' => 'Transport', 'transportasi' => 'Transport', 'mobilisasi' => 'Transport', 'konsumsi' => 'Konsumsi', 'makan' => 'Konsumsi', 'lain' => 'Lain-lain', 'lainnya' => 'Lain-lain', 'overhead' => 'Lain-lain', 'perizinan' => 'Lain-lain'];
+    if (isset($aliases[$lc])) return $aliases[$lc];
+    foreach ($aliases as $k => $v) { if ($lc !== '' && strpos($lc, $k) !== false) return $v; }
     throw new Exception('Kategori biaya RAB tidak valid: "' . $c . '". Kategori yang diterima: ' . implode(', ', MP_EXPENSE_CATEGORIES) . '.');
 }
 
@@ -544,43 +526,54 @@ function mpCount($db, $sql, array $params, $tag) {
 }
 /* Alasan alokasi (task_materials.id) tidak boleh dilepas; '' = boleh */
 function mpAllocLock($db, $tmId, $taskId, $bid) {
-    if (mpTableExists($db, 'spk_task_materials') &&
-        mpCount($db, "SELECT COUNT(*) AS n FROM public.spk_task_materials WHERE task_material_id = :id", ['id' => $tmId], 'lk_spk_mat') > 0) return 'sudah dipakai SPK';
-    if (mpTableExists($db, 'task_expenses') && mpTableExists($db, 'spk_task_expenses') &&
-        mpCount($db, "SELECT COUNT(*) AS n FROM public.spk_task_expenses s JOIN public.task_expenses te ON te.id = s.task_expense_id
-                       WHERE te.task_id = :t AND te.budget_item_id = :b", ['t' => $taskId, 'b' => $bid], 'lk_spk_exp') > 0) return 'sudah dipakai SPK (biaya)';
+    if (mpTableExists($db, 'spk_task_materials')) {
+        $r = mpFetchOne($db, "SELECT s.spk_no, s.status FROM public.spk_task_materials stm JOIN public.spk_tasks st ON st.id = stm.spk_task_id JOIN public.spk s ON s.id = st.spk_id WHERE stm.task_material_id = :id AND s.status <> 'Dibatalkan' ORDER BY s.id LIMIT 1", ['id' => $tmId], 'lk_spk_mat');
+        if (is_array($r) && !empty($r['spk_no'])) return 'sudah ada SPK no. ' . $r['spk_no'] . ' (' . $r['status'] . ')';
+    }
+    if (mpTableExists($db, 'task_expenses') && mpTableExists($db, 'spk_task_expenses')) {
+        $r = mpFetchOne($db, "SELECT s.spk_no, s.status FROM public.spk_task_expenses ste JOIN public.task_expenses te ON te.id = ste.task_expense_id JOIN public.spk_tasks st ON st.id = ste.spk_task_id JOIN public.spk s ON s.id = st.spk_id WHERE te.task_id = :t AND te.budget_item_id = :b AND s.status <> 'Dibatalkan' ORDER BY s.id LIMIT 1", ['t' => $taskId, 'b' => $bid], 'lk_spk_exp');
+        if (is_array($r) && !empty($r['spk_no'])) return 'sudah ada SPK (biaya) no. ' . $r['spk_no'] . ' (' . $r['status'] . ')';
+    }
     return '';
 }
 /* Alasan item RAB tidak boleh dihapus; '' = boleh */
 function mpItemBlock($db, $projectId, $bid) {
-    $r = mpFetchOne($db, "SELECT po.po_number FROM public.po_items i JOIN public.purchase_orders po ON po.id = i.po_id
-                           WHERE i.budget_item_id = :b ORDER BY po.id LIMIT 1", ['b' => $bid], 'lk_po');
-    if (is_array($r) && !empty($r['po_number'])) return 'sudah dipakai PO ' . $r['po_number'];
-    if (mpTableExists($db, 'spk_work_items') &&
-        mpCount($db, "SELECT COUNT(*) AS n FROM public.spk_work_items WHERE budget_item_id = :b", ['b' => $bid], 'lk_swi') > 0) return 'sudah dipakai SPK';
-    if (mpTableExists($db, 'subcon_contracts') &&
-        mpCount($db, "SELECT COUNT(*) AS n FROM public.subcon_contracts WHERE budget_item_id = :b", ['b' => $bid], 'lk_subcon') > 0) return 'sudah dipakai kontrak subkon';
-    if (mpTableExists($db, 'task_expenses') &&
-        mpCount($db, "SELECT COUNT(*) AS n FROM public.task_expenses WHERE budget_item_id = :b", ['b' => $bid], 'lk_texp') > 0) return 'sudah dialokasikan sebagai biaya task';
+    $r = mpFetchOne($db, "SELECT po.po_number FROM public.po_items i JOIN public.purchase_orders po ON po.id = i.po_id WHERE i.budget_item_id = :b AND COALESCE(po.status,'') <> 'Dibatalkan' ORDER BY po.id LIMIT 1", ['b' => $bid], 'lk_po');
+    if (is_array($r) && !empty($r['po_number'])) return 'sudah ada PO no. ' . $r['po_number'];
+    if (mpTableExists($db, 'spk_work_items')) {
+        $r = mpFetchOne($db, "SELECT s.spk_no FROM public.spk_work_items swi JOIN public.spk s ON s.id = swi.spk_id WHERE swi.budget_item_id = :b AND s.status <> 'Dibatalkan' ORDER BY s.id LIMIT 1", ['b' => $bid], 'lk_swi');
+        if (is_array($r) && !empty($r['spk_no'])) return 'sudah ada SPK no. ' . $r['spk_no'];
+    }
+    if (mpTableExists($db, 'subcon_contracts')) {
+        $r = mpFetchOne($db, "SELECT spk_no FROM public.subcon_contracts WHERE budget_item_id = :b AND status <> 'Dibatalkan' ORDER BY id LIMIT 1", ['b' => $bid], 'lk_subcon');
+        if (is_array($r) && !empty($r['spk_no'])) return 'sudah ada Kontrak Subkon no. ' . $r['spk_no'];
+    }
     if (mpTableExists($db, 'material_out_items') && mpTableExists($db, 'material_out_header')) {
         $bi = mpFetchOne($db, "SELECT material_id FROM public.budget_items WHERE id = :b", ['b' => $bid], 'lk_bi');
         $mid = (is_array($bi) && $bi['material_id'] !== null) ? (int)$bi['material_id'] : 0;
-        if ($mid > 0 && mpCount($db, "SELECT COUNT(*) AS n FROM public.material_out_items i JOIN public.material_out_header h ON h.id = i.material_out_id
-                                       WHERE h.project_id = :p AND i.material_id = :m AND h.status = 'posted'", ['p' => $projectId, 'm' => $mid], 'lk_issue') > 0) {
-            return 'sudah di-issue dari gudang';
+        if ($mid > 0) {
+            $r = mpFetchOne($db, "SELECT h.ref_no FROM public.material_out_items i JOIN public.material_out_header h ON h.id = i.material_out_id WHERE h.project_id = :p AND i.material_id = :m AND h.status = 'posted' ORDER BY h.id LIMIT 1", ['p' => $projectId, 'm' => $mid], 'lk_issue');
+            if (is_array($r) && !empty($r['ref_no'])) return 'sudah ada Pengeluaran Gudang no. ' . $r['ref_no'];
         }
     }
     return '';
 }
 /* Alasan task tidak boleh dihapus; '' = boleh */
 function mpTaskBlock($db, $taskId) {
-    if (mpTableExists($db, 'spk_tasks') &&
-        mpCount($db, "SELECT COUNT(*) AS n FROM public.spk_tasks WHERE task_id = :t", ['t' => $taskId], 'lk_spk_task') > 0) return 'sudah dipakai SPK';
-    if (mpTableExists($db, 'spk_work_items') &&
-        mpCount($db, "SELECT COUNT(*) AS n FROM public.spk_work_items WHERE project_task_id = :t", ['t' => $taskId], 'lk_swi_task') > 0) return 'sudah dipakai SPK';
-    if (mpTableExists($db, 'subcon_contract_tasks') &&
-        mpCount($db, "SELECT COUNT(*) AS n FROM public.subcon_contract_tasks WHERE task_id = :t", ['t' => $taskId], 'lk_subcon_task') > 0) return 'sudah dipakai kontrak subkon';
-    if (mpCount($db, "SELECT COUNT(*) AS n FROM public.project_invoices WHERE task_id = :t AND COALESCE(paid_amount,0) > 0", ['t' => $taskId], 'lk_inv_paid') > 0) return 'tagihannya sudah ada pembayaran';
+    if (mpTableExists($db, 'spk_tasks')) {
+        $r = mpFetchOne($db, "SELECT s.spk_no, s.status FROM public.spk_tasks st JOIN public.spk s ON s.id = st.spk_id WHERE st.task_id = :t AND s.status <> 'Dibatalkan' ORDER BY s.id LIMIT 1", ['t' => $taskId], 'lk_spk_task');
+        if (is_array($r) && !empty($r['spk_no'])) return 'sudah ada SPK no. ' . $r['spk_no'] . ' (' . $r['status'] . ')';
+    }
+    if (mpTableExists($db, 'spk_work_items')) {
+        $r = mpFetchOne($db, "SELECT s.spk_no, s.status FROM public.spk_work_items swi JOIN public.spk s ON s.id = swi.spk_id WHERE swi.project_task_id = :t AND s.status <> 'Dibatalkan' ORDER BY s.id LIMIT 1", ['t' => $taskId], 'lk_swi_task');
+        if (is_array($r) && !empty($r['spk_no'])) return 'sudah ada SPK no. ' . $r['spk_no'] . ' (' . $r['status'] . ')';
+    }
+    if (mpTableExists($db, 'subcon_contract_tasks')) {
+        $r = mpFetchOne($db, "SELECT sc.spk_no, sc.status FROM public.subcon_contract_tasks sct JOIN public.subcon_contracts sc ON sc.id = sct.contract_id WHERE sct.task_id = :t AND sc.status <> 'Dibatalkan' ORDER BY sc.id LIMIT 1", ['t' => $taskId], 'lk_subcon_task');
+        if (is_array($r) && !empty($r['spk_no'])) return 'sudah ada Kontrak Subkon no. ' . $r['spk_no'] . ' (' . $r['status'] . ')';
+    }
+    $r = mpFetchOne($db, "SELECT inv_no FROM public.project_invoices WHERE task_id = :t AND COALESCE(paid_amount,0) > 0 ORDER BY id LIMIT 1", ['t' => $taskId], 'lk_inv_paid');
+    if (is_array($r) && !empty($r['inv_no'])) return 'sudah ada pembayaran pada Invoice no. ' . $r['inv_no'];
     return '';
 }
 function mpItemName($db, $bid) {
@@ -623,6 +616,7 @@ function mpMatchInfo(array $m, array $planTasks) {
 /* $ignoreTaskIds: task yang akan diganti -> alokasinya tidak dihitung (agar analisis ulang tidak menggandakan qty RAB) */
 function mpLoadMaterialContext($db, $projectId, array $ignoreTaskIds = []) {
     $ign = $ignoreTaskIds ? ' AND tm.task_id NOT IN (' . implode(',', array_map('intval', $ignoreTaskIds)) . ')' : '';
+    $ignE = $ignoreTaskIds ? ' AND te.task_id NOT IN (' . implode(',', array_map('intval', $ignoreTaskIds)) . ')' : '';
     $has = mpHasPriceRange($db);
     $mnSel = $has ? "CASE WHEN COALESCE(bi.category,'Material') = 'Material' THEN m.estimated_price_min ELSE em.default_price_min END" : 'NULL';
     $mxSel = "CASE WHEN COALESCE(bi.category,'Material') = 'Material' THEN m.estimated_price ELSE em.default_price END";
@@ -633,7 +627,7 @@ function mpLoadMaterialContext($db, $projectId, array $ignoreTaskIds = []) {
                COALESCE(bi.qty_plan,0) AS qty_plan,
                COALESCE(bi.unit_price_plan,0) AS unit_price_plan,
                COALESCE({$mnSel}, 0) AS master_min, COALESCE({$mxSel}, 0) AS master_max,       -- rentang harga dari MASTER (mata uang dasar)
-               COALESCE((SELECT SUM(tm.qty_budget) FROM public.task_materials tm WHERE tm.budget_item_id = bi.id{$ign}),0) AS qty_allocated
+               CASE WHEN COALESCE(bi.category,'Material') = 'Material' THEN COALESCE((SELECT SUM(tm.qty_budget) FROM public.task_materials tm WHERE tm.budget_item_id = bi.id{$ign}),0) ELSE COALESCE((SELECT SUM(te.amount_budget) FROM public.task_expenses te WHERE te.budget_item_id = bi.id{$ignE}),0) / NULLIF(bi.unit_price_plan, 0) END AS qty_allocated
           FROM public.budget_items bi
           LEFT JOIN public.materials m ON m.id = bi.material_id
           LEFT JOIN expense_master em ON em.id = bi.expense_id
@@ -652,7 +646,19 @@ function mpLoadMaterialContext($db, $projectId, array $ignoreTaskIds = []) {
         $r['material_id'] = $r['material_id'] !== null ? (int)$r['material_id'] : 0;
         $r['expense_id'] = $r['expense_id'] !== null ? (int)$r['expense_id'] : 0;
         foreach (['qty_plan','qty_allocated','unit_price_plan','master_min','master_max'] as $f) $r[$f] = (float)$r[$f];
-        $ctx['total_plan'] += $r['qty_plan'] * $r['unit_price_plan'];                 /* total RAB proyek saat ini (mata uang anggaran) */
+        $isReplacedOnly = false;
+        if ($ignoreTaskIds && $r['qty_allocated'] <= MP_EPS) {
+            $biId = (int)$r['budget_item_id'];
+            $ignStr = implode(',', array_map('intval', $ignoreTaskIds));
+            $inIgn = mpCount($db, "SELECT COUNT(*) AS n FROM public.task_materials WHERE budget_item_id = :b AND task_id IN ({$ignStr})", ['b' => $biId], 'ign_m')
+                   + mpCount($db, "SELECT COUNT(*) AS n FROM public.task_expenses WHERE budget_item_id = :b AND task_id IN ({$ignStr})", ['b' => $biId], 'ign_e');
+            if ($inIgn > 0 && mpItemBlock($db, $projectId, $biId) === '') {
+                $isReplacedOnly = true;
+            }
+        }
+        if (!$isReplacedOnly) {
+            $ctx['total_plan'] += $r['qty_plan'] * $r['unit_price_plan'];
+        }
         $k = mpNorm($r['material_name']);
         if ($r['category'] !== 'Material') {                                   /* semua kategori non-material = biaya (Upah, Peralatan, ...) */
             $ctx['exp'][] = $r; $ctx['expById'][$r['budget_item_id']] = $r;
@@ -863,17 +869,27 @@ try {
     switch ($task) {
 
         case 'read':
+            $qStr = trim((string)($_REQUEST['query'] ?? ''));
+            $whereSql = '';
+            $readParams = [];
+            if ($qStr !== '') {
+                $whereSql = "WHERE (p.name ILIKE :q OR COALESCE(c.name,'') ILIKE :q OR COALESCE(e.employee_name,'') ILIKE :q OR COALESCE(loc.name, p.location, '') ILIKE :q OR COALESCE(p.status,'') ILIKE :q)";
+                $readParams[':q'] = '%' . $qStr . '%';
+            }
             $sql = "SELECT p.id, p.name, p.client_id, c.name AS client_name,
                            p.pic_id, e.employee_name AS pic_name,
                            p.location_id, loc.name AS location_name, p.location,
-                           p.start_date, p.end_date, p.budget, p.contract_value, p.spent, p.progress,
+                           p.start_date, p.end_date, p.budget, p.contract_value,
+                           COALESCE((SELECT SUM(bi.qty_plan * bi.unit_price_plan) FROM public.budget_items bi WHERE bi.project_id = p.id), 0) AS total_rab,
+                           p.spent, p.progress,
                            p.status, p.notes, p.project_scope
                     FROM projects p
                     LEFT JOIN clients c ON c.id = p.client_id
                     LEFT JOIN m_employee e ON e.id = p.pic_id
                     LEFT JOIN m_location loc ON loc.id = p.location_id
+                    {$whereSql}
                     ORDER BY p.id DESC";
-            $data = mpFetchAll($db, $sql, [], 'read');
+            $data = mpFetchAll($db, $sql, $readParams, 'read');
             mpJson(['success' => true, 'totalCount' => count($data), 'data' => $data]);
             break;
 
@@ -925,25 +941,22 @@ try {
                             WHERE tm.task_id = t.id AND COALESCE(bi.category,'Material') = 'Material'
                        ), '') AS materials,
                        COALESCE((
-                           SELECT string_agg(bi.item_name || ': ' || tm.qty_budget::text || ' ' || COALESCE(bi.unit,''), ', ' ORDER BY bi.item_name)
-                             FROM public.task_materials tm
-                             {$joins}
-                            WHERE tm.task_id = t.id AND COALESCE(bi.category,'Material') <> 'Material'
+                           SELECT string_agg(bi.item_name || ': ' || ROUND(te.amount_budget / NULLIF(bi.unit_price_plan,0), 2)::text || ' ' || COALESCE(bi.unit,''), ', ' ORDER BY bi.item_name)
+                             FROM public.task_expenses te
+                             JOIN public.budget_items bi ON bi.id = te.budget_item_id
+                            WHERE te.task_id = t.id
                        ), '') AS expenses,
                        COALESCE((
-                           SELECT json_agg(json_build_object(
-                                      'kind', CASE WHEN COALESCE(bi.category,'Material') = 'Material' THEN 'M' ELSE 'E' END,
-                                      'name', bi.item_name, 'unit', COALESCE(bi.unit,''), 'qty', tm.qty_budget,
-                                      'pmin', {$pMinSql}, 'pmax', {$pMaxSql})
-                                  ORDER BY (COALESCE(bi.category,'Material') = 'Material') DESC, bi.item_name)
-                             FROM public.task_materials tm
-                             {$joins}
-                            WHERE tm.task_id = t.id
+                           SELECT json_agg(row_to_json(x) ORDER BY (x.kind = 'M') DESC, x.name) FROM (
+                                SELECT 'M' AS kind, bi.item_name AS name, COALESCE(bi.unit,'') AS unit, tm.qty_budget AS qty, {$pMinSql} AS pmin, {$pMaxSql} AS pmax
+                                FROM public.task_materials tm {$joins} WHERE tm.task_id = t.id
+                                UNION ALL
+                                SELECT 'E' AS kind, bi.item_name AS name, COALESCE(bi.unit,'') AS unit, ROUND(te.amount_budget / NULLIF(bi.unit_price_plan,0), 3) AS qty, {$pMinSql} AS pmin, {$pMaxSql} AS pmax
+                                FROM public.task_expenses te JOIN public.budget_items bi ON bi.id = te.budget_item_id LEFT JOIN public.materials m ON m.id = bi.material_id LEFT JOIN expense_master em ON em.id = bi.expense_id WHERE te.task_id = t.id
+                            ) x
                        ), '[]') AS items_json,
-                       COALESCE((SELECT SUM(tm.qty_budget * {$pMaxSql}) FROM public.task_materials tm
-                                   {$joins} WHERE tm.task_id = t.id), 0) AS total_max,
-                       COALESCE((SELECT SUM(tm.qty_budget * {$pMinSql}) FROM public.task_materials tm
-                                   {$joins} WHERE tm.task_id = t.id), 0) AS total_min
+                       COALESCE((SELECT SUM(tm.qty_budget * {$pMaxSql}) FROM public.task_materials tm {$joins} WHERE tm.task_id = t.id), 0) + COALESCE((SELECT SUM(te.amount_budget) FROM public.task_expenses te WHERE te.task_id = t.id), 0) AS total_max,
+                       COALESCE((SELECT SUM(tm.qty_budget * {$pMinSql}) FROM public.task_materials tm {$joins} WHERE tm.task_id = t.id), 0) + COALESCE((SELECT SUM(te.amount_budget) FROM public.task_expenses te WHERE te.task_id = t.id), 0) AS total_min
                   FROM public.project_tasks t
                  WHERE t.project_id = :pid
                  ORDER BY t.start_date ASC, t.id ASC
@@ -958,7 +971,7 @@ try {
             $summary = null;
             $pj = mpFetchOne($db, "SELECT status, budget, contract_value, budget_exch_rate FROM projects WHERE id = :id", ['id' => $projectId], 'read_tasks_proj');
             if ($pj) {
-                $rt = mpFetchOne($db, "SELECT COALESCE(SUM(qty_plan * unit_price_plan),0) AS s FROM public.budget_items WHERE project_id = :p", ['p' => $projectId], 'read_tasks_rab');
+                $rt = mpFetchOne($db, "SELECT COALESCE(SUM(qty_plan * unit_price_plan), 0) AS s FROM public.budget_items WHERE project_id = :p", ['p' => $projectId], 'read_tasks_rab');
                 $rt0 = (float)($pj['budget_exch_rate'] ?? 1); if ($rt0 <= 0) $rt0 = 1;
                 $summary = mpPlafonFlags($pj, $rt0, (float)$rt['s'] * $rt0, 0.0);
                 $tm = 0.0; foreach ($tasks as $tk2) $tm += $tk2['total_max'];
@@ -1059,8 +1072,8 @@ Tanggal mulai: {$pStart}
 Tanggal selesai: {$pEnd}
 Budget: {$pBudget}
 
-ITEM YANG SUDAH ADA DI RAB PROYEK (JSON; pakai nama PERSIS sama bila item yang sama dibutuhkan):
-{$existingJson}
+CATATAN PERENCANAAN:
+Susun kebutuhan material dan biaya/jasa secara LENGKAP dan MANDIRI berdasarkan lingkup proyek di atas (jangan membatasi diri hanya pada item yang sudah ada). Setiap item baru akan otomatis didaftarkan ke Master Barang/Biaya beserta harga min-max-nya lalu dimasukkan ke RAB.
 
 ATURAN:
 1. Buat 5 sampai 9 Task berurutan logis sesuai lingkup (contoh gudang baja: Persiapan & Pekerjaan Tanah; Pondasi/Sipil/Lantai; Struktur Baja & Atap; Dinding & Finishing Arsitektural; MEP/Fasilitas Pelengkap; Pembersihan & Serah Terima). Sesuaikan dengan jenis proyek sebenarnya.
@@ -1068,7 +1081,7 @@ ATURAN:
 3. Hitung volume dari dimensi pada lingkup. Bila dimensi tidak disebut, buat asumsi wajar dan tuliskan pada assumption.
 4. materials = bahan fisik. Task pekerjaan fisik utama WAJIB memuat material selengkap yang dibutuhkan di lapangan (utama + pendukung + aksesori), umumnya 4 sampai 10 material per Task. Contoh: struktur baja = baja WF, besi CNP/gording, atap spandek, baut & anchor bolt, cat anti karat, insulasi; sipil = ready mix beton (mutu K sesuai fungsi), wiremesh, besi beton, batu belah & semen, floor hardener; dinding = bata ringan, semen mortar, cladding, rolling door, pintu darurat.
 5. expenses = biaya NON-material (setiap expense WAJIB punya category: Upah, Peralatan, Transport, Konsumsi, atau Lain-lain; upah/jasa tenaga/subkon = Upah, sewa alat = Peralatan, angkut/mobilisasi = Transport, makan-minum pekerja = Konsumsi, perizinan/overhead/lainnya = Lain-lain): upah/jasa tenaga kerja, jasa fabrikasi & ereksi, sewa alat berat, subkontraktor, mobilisasi/demobilisasi, perizinan, pekerjaan tanah (cut & fill, pemadatan), MEP berbasis jasa, K3, pembersihan, serah terima, overhead lapangan.
-6. SETIAP Task WAJIB berisi minimal satu item pada materials ATAU expenses; tidak boleh keduanya kosong. Task tanpa material (persiapan lahan, pekerjaan tanah, mobilisasi, perizinan, pembersihan, serah terima) WAJIB diisi expenses yang rinci. Task fisik sebaiknya memuat materials DAN expenses (jasa pasang/ereksi/sewa alat).
+6. WAJIB MUTLAK: SETIAP Task HARUS memiliki rincian item pada materials DAN/ATAU expenses (minimal 2-6 item per Task); DILARANG KERAS mengembalikan Task dengan materials kosong dan expenses kosong. Task tanpa material (persiapan lahan, pekerjaan tanah, mobilisasi, perizinan, pembersihan, serah terima) WAJIB diisi expenses yang rinci. Task fisik sebaiknya memuat materials DAN expenses (jasa pasang/ereksi/sewa alat).
 7. Setiap item: nama (material_name atau expense_name, tanpa spesifikasi panjang), spec (spesifikasi/keterangan singkat), unit (satuan baku: kg, m2, m3, m1, batang, lembar, sak, set, pail, roll, unit, truk untuk material; ls, hari, OH, bulan, m2, m3, kg, unit untuk expense), qty_estimate (angka > 0), unit_price_min dan unit_price_max (angka Rupiah per satuan; min <= max, ikuti kisaran harga pasar), reason (singkat).
 8. Gunakan angka murni pada JSON (tanpa titik pemisah ribuan, tanpa teks "Rp").
 9. Item yang sama boleh muncul di beberapa Task dengan qty terbagi; jangan menggandakan kebutuhan. Jangan memasukkan upah/jasa sebagai material; jangan memasukkan bahan sebagai expense.
@@ -1099,7 +1112,12 @@ PROMPT;
             $plan = json_decode($aiRawText, true);
             if (is_array($plan) && isset($plan[0]['task_name'])) $plan = ['tasks' => $plan];   /* toleransi: AI mengembalikan array saja */
             if (!is_array($plan) || empty($plan['tasks']) || !is_array($plan['tasks'])) {
-                throw new Exception('AI gagal menghasilkan rencana Task dan material yang valid.');
+                $m = $GLOBALS['mp_last_ai_meta'] ?? [];
+                $prov = trim(($m['provider'] ?? 'unknown') . ' / ' . ($m['model'] ?? '-'));
+                $jErr = json_last_error() !== JSON_ERROR_NONE ? json_last_error_msg() : 'Struktur JSON tidak memiliki array tasks';
+                $snip = mb_substr(trim((string)$aiRawText), 0, 220);
+                $fb = !empty($m['fallback_notes']) ? ' | Failover: ' . implode('; ', $m['fallback_notes']) : '';
+                throw new Exception("AI gagal menghasilkan JSON Task yang valid [{$prov}]: {$jErr}{$fb}. Cuplikan respons: {$snip}");
             }
 
             $validDate = function($v) {
@@ -1129,7 +1147,7 @@ PROMPT;
             /* [DEDUP] task hasil analisis yang namanya hampir sama dengan task lama akan MENIMPA task lama saat disimpan */
             /* -> alokasi task lama itu tidak dihitung (qty RAB tidak dobel); konteks dimuat ulang dengan pengecualian tsb */
             $taskMatch = mpMatchTasks($db, $projectId, $normalizedTasks);
-            $ctx = mpLoadMaterialContext($db, $projectId, mpMatchIds($taskMatch));
+            $triPrev = mpTaskReplaceInfo($db, $projectId); $ctx = mpLoadMaterialContext($db, $projectId, array_values(array_unique(array_merge(mpMatchIds($taskMatch), $triPrev['replaceable_ids']))));
             $tot = mpAnnotateTasks($normalizedTasks, $ctx, $rate, true);            /* cocokkan RAB/master, harga min/max, total */
             $meta = mpPlanMeta($proj, $ctx, $rate, $tot, $normalizedTasks);
             $meta = array_merge($meta, mpMatchInfo($taskMatch, $normalizedTasks));
@@ -1141,7 +1159,7 @@ PROMPT;
                 'message' => 'Draft Task, material dan biaya (expense) berhasil dibuat. Periksa dan ubah sebelum menyimpan; total memakai harga MAKSIMUM.',
                 'coverage_valid' => $covered,
                 'notes' => $coverageNotes,
-                'analysis' => trim((string)($plan['analysis'] ?? '')),
+                'analysis' => trim((string)($plan['analysis'] ?? '')) . (!empty($GLOBALS['mp_last_ai_meta']['provider']) ? " [AI: " . strtoupper($GLOBALS['mp_last_ai_meta']['provider']) . " / " . $GLOBALS['mp_last_ai_meta']['model'] . (!empty($GLOBALS['mp_last_ai_meta']['fallback_notes']) ? " — Failover dari: " . implode("; ", $GLOBALS['mp_last_ai_meta']['fallback_notes']) : "") . "]" : ""),
                 'boq_total' => round($tot['max'], 2), 'boq_total_min' => round($tot['min'], 2),
                 'mat_total' => round($tot['mat'], 2), 'exp_total' => round($tot['exp'], 2),
                 'data' => ['project_id' => $projectId, 'tasks' => $normalizedTasks],
@@ -1168,8 +1186,8 @@ PROMPT;
             $ids = [];
             foreach ($trows as $tr) $ids[] = (int)$tr['id'];
             $ctx = mpLoadMaterialContext($db, $projectId, $ids);                    /* semua task dimuat = diganti draft -> alokasinya tidak dihitung */
-            $allocs = mpFetchAll($db, "SELECT id, task_id, budget_item_id, qty_budget FROM public.task_materials
-                                         WHERE task_id IN (" . implode(',', $ids) . ") ORDER BY id", [], 'load_plan_alloc');
+            $allocs = mpFetchAll($db, "SELECT id, task_id, budget_item_id, qty_budget, 'M' AS kind FROM public.task_materials WHERE task_id IN (" . implode(',', $ids) . ")
+                UNION ALL SELECT te.id, te.task_id, te.budget_item_id, ROUND(te.amount_budget / NULLIF(bi.unit_price_plan, 0), 3) AS qty_budget, 'E' AS kind FROM public.task_expenses te JOIN public.budget_items bi ON bi.id = te.budget_item_id WHERE te.task_id IN (" . implode(',', $ids) . ") ORDER BY id", [], 'load_plan_alloc');
             $tasks = []; $byId = [];
             foreach ($trows as $tr) {
                 $tasks[] = ['task_id' => (int)$tr['id'], 'task_name' => $tr['task_name'], 'description' => $tr['description'], 'assumption' => '',
@@ -1245,7 +1263,7 @@ PROMPT;
                 $ctx = mpLoadMaterialContext($db, $projectId, mpLoadedIds());
             } else {
                 $taskMatch = mpMatchTasks($db, $projectId, $tasksIn);         /* [DEDUP] task hampir sama dgn task lama -> akan ditimpa saat simpan */
-                $ctx = mpLoadMaterialContext($db, $projectId, mpMatchIds($taskMatch));
+                $triPrev = mpTaskReplaceInfo($db, $projectId); $ctx = mpLoadMaterialContext($db, $projectId, array_values(array_unique(array_merge(mpMatchIds($taskMatch), $triPrev['replaceable_ids']))));
             }
             $tot = mpAnnotateTasks($tasksIn, $ctx, $rate, false);                   /* qty 0 dipertahankan agar baris yang sedang diedit tidak hilang */
             $meta = mpPlanMeta($proj, $ctx, $rate, $tot, $tasksIn);
@@ -1437,6 +1455,9 @@ PROMPT;
                         if ($need > $r['qty_plan'] + MP_EPS) {
                             mpExec($db, "UPDATE public.budget_items SET qty_plan = :q WHERE id = :id", ['q' => $need, 'id' => $a['bid']], 'topup_rab');
                             $topups++; $touched[$a['bid']] = true;
+                        } elseif (abs($need - $r['qty_plan']) > MP_EPS && $need > 0 && mpItemBlock($db, $projectId, $a['bid']) === '') {
+                            mpExec($db, "UPDATE public.budget_items SET qty_plan = :q WHERE id = :id", ['q' => $need, 'id' => $a['bid']], 'sync_rab_qty');
+                            $touched[$a['bid']] = true;
                         }
                         continue;
                     }
@@ -1487,7 +1508,7 @@ PROMPT;
                 unset($a);
 
                 /* Plafon: total RAB (qty x harga RAB, mata uang anggaran) tidak boleh melebihi nilai kontrak; budget hanya diperingatkan */
-                $rt = mpFetchOne($db, "SELECT COALESCE(SUM(qty_plan * unit_price_plan),0) AS s FROM public.budget_items WHERE project_id = :p", ['p' => $projectId], 'rab_total_after');
+                $rt = mpFetchOne($db, "SELECT COALESCE(SUM(qty_plan * unit_price_plan), 0) AS s FROM public.budget_items WHERE project_id = :p", ['p' => $projectId], 'rab_total_after');
                 $rabAfter = (float)$rt['s'];
                 $contract = (float)($proj['contract_value'] ?? 0); $budget = (float)($proj['budget'] ?? 0);
                 if ($contract > 0 && $rabAfter > $contract + 0.01 && (!$editMode || $rabAfter > $ctx['total_plan'] + 0.01)) {   /* [EDIT-SAVED] mode edit: hanya ditolak bila edit MENAMBAH total RAB */
@@ -1545,67 +1566,100 @@ PROMPT;
                         if ($taskId <= 0) throw new Exception('Gagal mendapatkan ID Task baru.');
                         $taskNew++;
                     }
-                    $perTask = [];                                                    /* item sama di satu task digabung */
-                    foreach ($tc['lines'] as $ln) {
-                        $bid = $agg[$ln['key']]['bid'];
-                        $perTask[$bid] = round(($perTask[$bid] ?? 0) + $ln['qty'], 3);
+                    $perTaskMat = []; $perTaskExp = [];
+                    foreach ($tc["lines"] as $ln) {
+                        $it = $agg[$ln["key"]]; $bid = $it["bid"];
+                        if ($it["kind"] === "expenses") {
+                            $amt = round(($ln["qty"] * $it["pmax"]) / $rate, 2);
+                            $perTaskExp[$bid] = round(($perTaskExp[$bid] ?? 0) + $amt, 2);
+                        } else {
+                            $perTaskMat[$bid] = round(($perTaskMat[$bid] ?? 0) + $ln["qty"], 3);
+                        }
                     }
-                    foreach ($perTask as $bid => $qty) {
-                        if (isset($existingAlloc[$bid])) {                            /* [DEDUP] item sudah dialokasikan ke task ini -> qty ditimpa */
-                            $stAllocUpd->execute([':qty' => $qty, ':id' => $existingAlloc[$bid]]);
+                    foreach ($perTaskMat as $bid => $qty) {
+                        if (isset($existingAlloc[$bid])) {
+                            $stAllocUpd->execute([":qty" => $qty, ":id" => $existingAlloc[$bid]]);
                             unset($existingAlloc[$bid]);
                         } else {
-                            $stMaterial->execute([':tid' => $taskId, ':bid' => $bid, ':qty' => $qty]);
+                            $stMaterial->execute([":tid" => $taskId, ":bid" => $bid, ":qty" => $qty]);
                         }
                         $allocCount++;
                     }
-                    foreach ($existingAlloc as $xbid => $aid) {                       /* alokasi lama yang tidak ada di hasil baru */
+                    $exExp = [];
+                    foreach (mpFetchAll($db, "SELECT id, budget_item_id FROM public.task_expenses WHERE task_id = :t", [":t" => $taskId], "sel_te") as $er) $exExp[(int)$er["budget_item_id"]] = (int)$er["id"];
+                    foreach ($perTaskExp as $bid => $amt) {
+                        if (isset($exExp[$bid])) {
+                            mpExec($db, "UPDATE public.task_expenses SET amount_budget = :a, updated_at = NOW() WHERE id = :id", [":a" => $amt, ":id" => $exExp[$bid]], "upd_te");
+                            unset($exExp[$bid]);
+                        } else {
+                            mpExec($db, "INSERT INTO public.task_expenses (task_id, budget_item_id, amount_budget, created_at, updated_at) VALUES (:t, :b, :a, NOW(), NOW())", [":t" => $taskId, ":b" => $bid, ":a" => $amt], "ins_te");
+                        }
+                        $allocCount++;
+                    }
+                    foreach ($exExp as $xbid => $teid) {
+                        mpExec($db, "DELETE FROM public.task_expenses WHERE id = :id", [":id" => $teid], "del_te");
+                        $orphan[(int)$xbid] = true;
+                    }
+                    foreach ($existingAlloc as $xbid => $aid) {
                         if ($editMode) {
-                            if (!in_array($aid, $tc['loaded_alloc'], true)) continue;      /* ditambah pihak lain setelah jendela dibuka -> jangan disentuh */
-                            $why = mpAllocLock($db, $aid, $taskId, (int)$xbid);            /* [EDIT-SAVED] ditolak bila dipakai SPK */
+                            if (!in_array($aid, $tc['loaded_alloc'], true)) continue;
+                            $why = mpAllocLock($db, $aid, $taskId, (int)$xbid);
                             if ($why !== '') throw new Exception('"' . mpItemName($db, (int)$xbid) . '" tidak dapat dihapus dari Task "' . $tc['name'] . '": ' . $why . '. Tidak ada data yang tersimpan.');
                             $stAllocDelEdit->execute([':id' => $aid]);
-                            $allocRemoved++; $orphan[(int)$xbid] = true;                   /* kandidat hapus item RAB bila tak dipakai task lain */
-                        } else {                                                           /* mode AI: dilepas bila belum dipakai SPK */
+                            $allocRemoved++; $orphan[(int)$xbid] = true;
+                        } else {
                             $stAllocDel->execute([':id' => $aid]);
-                            $allocRemoved += $stAllocDel->rowCount();
+                            if ($stAllocDel->rowCount() > 0) { $allocRemoved += $stAllocDel->rowCount(); $orphan[(int)$xbid] = true; }
                         }
                     }
                     $taskCount++;
                 }
-                if ($editMode) {
-                    /* [EDIT-SAVED] 1) task yang dimuat tetapi sudah dihapus dari draft -> hapus, DITOLAK bila dipakai */
-                    $keepIds = [];
-                    foreach ($tasksClean as $tc) { if ($tc['match_id'] > 0) $keepIds[(int)$tc['match_id']] = true; }
-                    foreach ($loadedIds as $lid) {
-                        if (isset($keepIds[$lid])) continue;
-                        $tr = mpFetchOne($db, "SELECT id, task_name FROM public.project_tasks WHERE id = :id AND project_id = :p", ['id' => $lid, 'p' => $projectId], 'edit_del_task');
-                        if (!is_array($tr)) continue;                                       /* sudah dihapus pihak lain */
-                        $why = mpTaskBlock($db, $lid);
-                        $als = mpFetchAll($db, "SELECT id, budget_item_id FROM public.task_materials WHERE task_id = :t", ['t' => $lid], 'edit_del_allocs');
-                        if ($why === '') {
-                            foreach ($als as $al) {
-                                $why = mpAllocLock($db, (int)$al['id'], $lid, (int)$al['budget_item_id']);
-                                if ($why !== '') { $why = '"' . mpItemName($db, (int)$al['budget_item_id']) . '" ' . $why; break; }
-                            }
+                $keepIds = [];
+                foreach ($tasksClean as $tc) { if ($tc['match_id'] > 0) $keepIds[(int)$tc['match_id']] = true; }
+                $candidateDelIds = $editMode ? $loadedIds : mpTaskReplaceInfo($db, $projectId)['replaceable_ids'];
+                foreach ($candidateDelIds as $lid) {
+                    if (isset($keepIds[$lid])) continue;
+                    $tr = mpFetchOne($db, "SELECT id, task_name FROM public.project_tasks WHERE id = :id AND project_id = :p", ['id' => $lid, 'p' => $projectId], 'del_task_chk');
+                    if (!is_array($tr)) continue;
+                    $why = mpTaskBlock($db, $lid);
+                    $als = mpFetchAll($db, "SELECT id, budget_item_id FROM public.task_materials WHERE task_id = :t", ['t' => $lid], 'del_task_allocs');
+                    $exAls = mpFetchAll($db, "SELECT id, budget_item_id FROM public.task_expenses WHERE task_id = :t", ['t' => $lid], 'del_task_exp_allocs');
+                    if ($why === '') {
+                        foreach ($als as $al) {
+                            $why = mpAllocLock($db, (int)$al['id'], $lid, (int)$al['budget_item_id']);
+                            if ($why !== '') { $why = '"' . mpItemName($db, (int)$al['budget_item_id']) . '" ' . $why; break; }
                         }
-                        if ($why !== '') throw new Exception('Task "' . $tr['task_name'] . '" tidak dapat dihapus: ' . $why . '. Tidak ada data yang tersimpan.');
-                        foreach ($als as $al) $orphan[(int)$al['budget_item_id']] = true;
-                        mpExec($db, "DELETE FROM public.task_materials WHERE task_id = :t", ['t' => $lid], 'edit_del_alloc_rows');
-                        mpExec($db, "UPDATE public.project_invoices SET task_id = NULL WHERE task_id = :t", ['t' => $lid], 'edit_del_inv_unlink');   /* tagihan belum dibayar dilepas dari task */
-                        mpExec($db, "DELETE FROM public.project_tasks WHERE id = :id AND project_id = :p", ['id' => $lid, 'p' => $projectId], 'edit_del_task_row');
-                        $taskDeleted++;
                     }
-                    /* 2) item RAB yatim (tidak lagi dialokasikan ke task mana pun) -> hapus, DITOLAK bila dipakai PO / SPK / subkon / issue gudang */
-                    foreach (array_keys($orphan) as $obid) {
-                        if (mpCount($db, "SELECT COUNT(*) AS n FROM public.task_materials WHERE budget_item_id = :b", ['b' => $obid], 'edit_orphan_left') > 0) continue;
-                        $bi = mpFetchOne($db, "SELECT item_name FROM public.budget_items WHERE id = :b AND project_id = :p", ['b' => $obid, 'p' => $projectId], 'edit_orphan_item');
-                        if (!is_array($bi)) continue;
-                        $why = mpItemBlock($db, $projectId, $obid);
-                        if ($why !== '') throw new Exception('Item "' . $bi['item_name'] . '" tidak dapat dihapus dari RAB: ' . $why . '. Tidak ada data yang tersimpan.');
-                        mpExec($db, "DELETE FROM public.budget_items WHERE id = :b AND project_id = :p", ['b' => $obid, 'p' => $projectId], 'edit_orphan_del');
-                        $itemDeleted++;
+                    if ($why !== '') {
+                        if ($editMode) throw new Exception('Task "' . $tr['task_name'] . '" tidak dapat dihapus: ' . $why . '. Tidak ada data yang tersimpan.');
+                        continue;
                     }
+                    foreach ($als as $al) $orphan[(int)$al['budget_item_id']] = true;
+                    foreach ($exAls as $eal) $orphan[(int)$eal['budget_item_id']] = true;
+                    mpExec($db, "DELETE FROM public.task_materials WHERE task_id = :t", ['t' => $lid], 'del_alloc_rows');
+                    mpExec($db, "DELETE FROM public.task_expenses WHERE task_id = :t", ['t' => $lid], 'del_exp_alloc_rows');
+                    mpExec($db, "UPDATE public.project_invoices SET task_id = NULL WHERE task_id = :t", ['t' => $lid], 'del_inv_unlink');
+                    mpExec($db, "DELETE FROM public.project_tasks WHERE id = :id AND project_id = :p", ['id' => $lid, 'p' => $projectId], 'del_task_row');
+                    $taskDeleted++;
+                }
+                $allOrphans = array_keys($orphan);
+                foreach (mpFetchAll($db, "SELECT id FROM public.budget_items WHERE project_id = :p", ['p' => $projectId], 'all_bi_chk') as $biRow) {
+                    $allOrphans[] = (int)$biRow['id'];
+                }
+                $allOrphans = array_values(array_unique($allOrphans));
+                foreach ($allOrphans as $obid) {
+                    $usedM = mpCount($db, "SELECT COUNT(*) AS n FROM public.task_materials WHERE budget_item_id = :b", ['b' => $obid], 'orphan_left_m');
+                    $usedE = mpCount($db, "SELECT COUNT(*) AS n FROM public.task_expenses WHERE budget_item_id = :b", ['b' => $obid], 'orphan_left_e');
+                    if ($usedM + $usedE > 0) continue;
+                    $bi = mpFetchOne($db, "SELECT item_name FROM public.budget_items WHERE id = :b AND project_id = :p", ['b' => $obid, 'p' => $projectId], 'orphan_item');
+                    if (!is_array($bi)) continue;
+                    $why = mpItemBlock($db, $projectId, $obid);
+                    if ($why !== '') {
+                        if ($editMode && isset($orphan[$obid])) throw new Exception('Item "' . $bi['item_name'] . '" tidak dapat dihapus dari RAB: ' . $why . '. Tidak ada data yang tersimpan.');
+                        continue;
+                    }
+                    mpExec($db, "DELETE FROM public.budget_items WHERE id = :b AND project_id = :p", ['b' => $obid, 'p' => $projectId], 'orphan_del');
+                    $itemDeleted++;
                 }
                 $db->commit();
 
@@ -1626,7 +1680,7 @@ PROMPT;
                 }
                 mpJson([
                     'success' => true,
-                    'message' => "{$taskCount} Task dan {$allocCount} alokasi (material + biaya) disimpan. Master baru: {$newMaterials} material, {$newExpMaster} biaya; item RAB baru: {$newRabMat} material, {$newRabExp} biaya; RAB ditambah qty: {$topups}. " . " Task: {$taskNew} baru, {$taskOver} ditimpa (nama hampir sama dengan task lama)." . ($allocRemoved > 0 ? " {$allocRemoved} alokasi lama yang tidak ada di hasil baru dilepas." : '') . ($editMode ? " Dihapus: {$taskDeleted} task, {$itemDeleted} item RAB yang tidak lagi dipakai." : '') . ($filledRange > 0 ? " Rentang harga master diisi untuk {$filledRange} item." : '') .
+                    'message' => "{$taskCount} Task dan {$allocCount} alokasi (material + biaya) disimpan. Master baru: {$newMaterials} material, {$newExpMaster} biaya; item RAB baru: {$newRabMat} material, {$newRabExp} biaya; RAB ditambah qty: {$topups}. " . " Task: {$taskNew} baru, {$taskOver} ditimpa (nama hampir sama dengan task lama)." . ($allocRemoved > 0 ? " {$allocRemoved} alokasi lama yang tidak ada di hasil baru dilepas." : '') . (($taskDeleted > 0 || $itemDeleted > 0) ? " Dihapus: {$taskDeleted} task, {$itemDeleted} item RAB yang tidak lagi dipakai." : '') . ($filledRange > 0 ? " Rentang harga master diisi untuk {$filledRange} item." : '') .
                                  ($persistBC ? " Budget (" . mpIdr((float)$proj['budget']) . ") dan nilai kontrak (" . mpIdr((float)$proj['contract_value']) . ") dari form ikut disimpan ke proyek." : '') . $warn,
                     'project_budget_saved' => (bool)$persistBC, 'task_count' => $taskCount, 'allocation_count' => $allocCount, 'task_new' => $taskNew, 'task_overwritten' => $taskOver, 'task_deleted' => $taskDeleted, 'rab_item_deleted' => $itemDeleted,
                     'new_material_count' => $newMaterials, 'new_expense_master_count' => $newExpMaster, 'new_rab_count' => $newRabMat + $newRabExp,

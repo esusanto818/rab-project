@@ -90,36 +90,98 @@ function ti_has_journal($db, int $invId): bool {
 
 /** Jurnal penagihan: DPP ke pendapatan + PPN ke PPN Keluaran (bila ada) + Retensi (bila diatur di fiscal_config). */
 function ti_post_journal($db, int $invId, string $invNo, string $date, float $dpp, float $ppn, string $projectName, float $retentionAmount = 0.0): void {
-    // Cek apakah akun retensi khusus terdaftar di fiscal_config
-    $stRet = $db->query("SELECT id FROM public.fiscal_config WHERE rule_code = 'PROJECT_RETENTION' AND is_active LIMIT 1");
-    $hasRetentionRule = (bool)$stRet->fetchColumn();
+    $stRule = $db->prepare("SELECT debit_account_id, credit_account_id FROM fiscal_config WHERE rule_code = 'PROJECT_INVOICE' AND is_active = true LIMIT 1");
+    $stRule->execute();
+    $rInv = $stRule->fetch(PDO::FETCH_ASSOC);
+    if (!$rInv) throw new TiError("Rule posting 'PROJECT_INVOICE' tidak ditemukan.");
+    $arAccountId = (int)$rInv['debit_account_id'];
+    $revenueAccountId = (int)$rInv['credit_account_id'];
+
+    $retAccountId = 0;
+    $stRetRule = $db->prepare("SELECT debit_account_id FROM fiscal_config WHERE rule_code = 'PROJECT_RETENTION' AND is_active = true LIMIT 1");
+    $stRetRule->execute();
+    $rRet = $stRetRule->fetch(PDO::FETCH_ASSOC);
+    if ($rRet) {
+        $retAccountId = (int)$rRet['debit_account_id'];
+    }
+
+    $ppnAccountId = 0;
+    $stPpnRule = $db->prepare("SELECT credit_account_id FROM fiscal_config WHERE rule_code = 'PROJECT_INVOICE_PPN' AND is_active = true LIMIT 1");
+    $stPpnRule->execute();
+    $rPpn = $stPpnRule->fetch(PDO::FETCH_ASSOC);
+    if ($rPpn) {
+        $ppnAccountId = (int)$rPpn['credit_account_id'];
+    }
 
     $netDpp = $dpp;
-    if ($hasRetentionRule && $retentionAmount > TI_EPS) {
+    $hasRetention = ($retentionAmount > TI_EPS && $retAccountId > 0);
+    if ($hasRetention) {
         $netDpp = round($dpp - $retentionAmount, 2);
         if ($netDpp < 0) $netDpp = 0.0;
     }
 
-    $jr = AutoPostJournal($db, [
-        'rule_code' => 'PROJECT_INVOICE', 'reference_type' => TI_JOURNAL_REF, 'reference_id' => $invId,
-        'journal_date' => $date, 'amount' => $netDpp, 'description' => "Tagihan termin {$invNo} - {$projectName}",
-    ]);
-    if (!$jr['success']) throw new TiError('Gagal posting jurnal penagihan: ' . $jr['message']);
-
-    if ($hasRetentionRule && $retentionAmount > TI_EPS) {
-        $jrRet = AutoPostJournal($db, [
-            'rule_code' => 'PROJECT_RETENTION', 'reference_type' => TI_JOURNAL_REF, 'reference_id' => $invId,
-            'journal_date' => $date, 'amount' => $retentionAmount, 'description' => "Retensi ditahan termin {$invNo} - {$projectName}",
-        ]);
-        if (!$jrRet['success']) throw new TiError('Gagal posting jurnal retensi proyek: ' . $jrRet['message']);
+    $stmtPeriod = $db->prepare("SELECT id, is_closed FROM accounting_periods WHERE :jdate BETWEEN start_date AND end_date LIMIT 1");
+    $stmtPeriod->execute(['jdate' => $date]);
+    $period = $stmtPeriod->fetch(PDO::FETCH_ASSOC);
+    if (!$period || $period['is_closed']) {
+        throw new TiError("Periode akuntansi untuk tanggal {$date} tidak valid atau sudah ditutup.");
     }
 
-    if ($ppn > TI_EPS) {
-        $jr = AutoPostJournal($db, [
-            'rule_code' => TI_PPN_RULE, 'reference_type' => TI_JOURNAL_REF, 'reference_id' => $invId,
-            'journal_date' => $date, 'amount' => $ppn, 'description' => "PPN Keluaran termin {$invNo} - {$projectName}",
-        ]);
-        if (!$jr['success']) throw new TiError('Gagal posting jurnal PPN Keluaran: ' . $jr['message']);
+    $refNo = JournalNextRefNo($db);
+
+    DbOrFail($db, $db->insert('journal_entries', [
+        'ref_no'         => $refNo,
+        'journal_date'   => $date,
+        'period_id'      => $period['id'],
+        'reference_type' => TI_JOURNAL_REF,
+        'reference_id'   => $invId,
+        'description'    => "Tagihan termin {$invNo} - {$projectName}",
+        'status'         => 'posted',
+        'posted_by'      => $_SESSION['user_id'] ?? null,
+        'posted_at'      => date('Y-m-d H:i:s')
+    ]), 'insert journal_entries project_invoice');
+
+    $stmtNewId = $db->prepare("SELECT id FROM journal_entries WHERE ref_no = :no");
+    $stmtNewId->execute(['no' => $refNo]);
+    $journalId = (int)$stmtNewId->fetchColumn();
+    if (!$journalId) throw new TiError('Gagal membuat header jurnal penagihan.');
+
+    DbOrFail($db, $db->insert('journal_lines', [
+        'journal_id'  => $journalId,
+        'account_id'  => $arAccountId,
+        'debit'       => round($dpp + $ppn, 2),
+        'credit'      => 0,
+        'description' => "Piutang termin {$invNo}"
+    ]), 'insert AR debit');
+
+    if ($netDpp > 0) {
+        DbOrFail($db, $db->insert('journal_lines', [
+            'journal_id'  => $journalId,
+            'account_id'  => $revenueAccountId,
+            'debit'       => 0,
+            'credit'      => $netDpp,
+            'description' => "Pendapatan termin {$invNo}"
+        ]), 'insert Revenue credit');
+    }
+
+    if ($hasRetention && $retentionAmount > 0) {
+        DbOrFail($db, $db->insert('journal_lines', [
+            'journal_id'  => $journalId,
+            'account_id'  => $retAccountId,
+            'debit'       => $retentionAmount,
+            'credit'      => 0,
+            'description' => "Retensi ditahan termin {$invNo}"
+        ]), 'insert Retention debit');
+    }
+
+    if ($ppn > 0 && $ppnAccountId > 0) {
+        DbOrFail($db, $db->insert('journal_lines', [
+            'journal_id'  => $journalId,
+            'account_id'  => $ppnAccountId,
+            'debit'       => 0,
+            'credit'      => $ppn,
+            'description' => "PPN Keluaran termin {$invNo}"
+        ]), 'insert PPN credit');
     }
 }
 
@@ -318,18 +380,36 @@ try {
             }
             $w = count($where) ? 'WHERE ' . implode(' AND ', $where) : '';
 
+            // Cek apakah kolom task_id / is_auto ada di project_invoices
+            $colSt = $db->query("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='project_invoices'");
+            $invCols = array_column($colSt->fetchAll(PDO::FETCH_ASSOC), 'column_name');
+            $hasTaskId = in_array('task_id', $invCols, true);
+            $hasIsAuto = in_array('is_auto', $invCols, true);
+
+            $taskJoin = $hasTaskId ? "LEFT JOIN public.project_tasks pt ON pt.id = v.task_id" : "";
+            $taskExpr = $hasTaskId
+                ? "COALESCE(pt.task_name, NULLIF(substring(COALESCE(v.remark, '') FROM 'task ''([^'']+)'''), ''), '-')"
+                : "COALESCE(NULLIF(substring(COALESCE(v.remark, '') FROM 'task ''([^'']+)'''), ''), '-')";
+            $autoExpr = $hasIsAuto
+                ? "(COALESCE(v.is_auto, false) OR COALESCE(v.remark, '') ILIKE '%Tagihan otomatis%')"
+                : "(COALESCE(v.remark, '') ILIKE '%Tagihan otomatis%')";
+
             $base = "
                 SELECT v.id, v.inv_no, v.invoice_date, v.due_date, v.termin_name, v.percentage, v.amount, v.paid_amount,
                        v.dpp_amount, v.ppn_rate, v.ppn_amount, v.faktur_pajak_no, v.faktur_pajak_date, v.remark,
-                       v.retention_pct, v.retention_amount,                       -- [GAP-AR-01]
+                       v.retention_pct, v.retention_amount,
                        v.release_status, v.release_no, v.release_date, v.released_by, v.release_note,
                        e.employee_name AS released_by_name,
-                       p.id AS project_id, p.name AS project_name, cl.id AS client_id, cl.name AS client_name,
+                       p.id AS project_id, p.name AS project_name, COALESCE(p.contract_value, 0) AS contract_value,
+                       cl.id AS client_id, cl.name AS client_name,
+                       {$taskExpr} AS trigger_task_name,
+                       {$autoExpr} AS is_auto,
                        ROW_NUMBER() OVER (PARTITION BY v.project_id ORDER BY v.invoice_date, v.id) AS termin_no
                   FROM public.project_invoices v
                   JOIN public.projects p ON p.id = v.project_id
                   LEFT JOIN public.clients cl ON cl.id = p.client_id
-                  LEFT JOIN public.m_user_system u ON u.id = v.released_by        -- [RELEASE-LAYER]
+                  {$taskJoin}
+                  LEFT JOIN public.m_user_system u ON u.id = v.released_by
                   LEFT JOIN public.m_employee e ON e.id = u.employee_id";
 
             $st = $db->prepare("SELECT COUNT(*) FROM ({$base}) x {$w}");
@@ -372,6 +452,8 @@ try {
                           'retention_pct', 'retention_amount'] as $f) $r[$f] = $r[$f] !== null ? (float)$r[$f] : 0.0;   // [GAP-AR-01]
                 $r['remaining'] = round($r['amount'] - $r['paid_amount'], 2);
                 $r['status'] = ($r['remaining'] <= 0.005) ? 'Lunas' : ($r['paid_amount'] > 0.005 ? 'Sebagian' : 'Belum Bayar');
+                $r['is_auto'] = ($r['is_auto'] === true || $r['is_auto'] === 't' || $r['is_auto'] === '1' || $r['is_auto'] === 1);
+                $r['contract_value'] = isset($r['contract_value']) ? (float)$r['contract_value'] : 0.0;
                 $r['is_overdue'] = ($r['remaining'] > 0.005 && $r['due_date'] !== null && (int)$r['days_overdue'] > 0);
                 $r['days_overdue'] = $r['is_overdue'] ? (int)$r['days_overdue'] : 0;
             }
@@ -494,26 +576,11 @@ try {
                     }
                     ti_check_faktur_unique($db, $fpNo, $id);
 
-                    // Validate total invoice amount against project contract
-                    $contract = $db->prepare("SELECT contract_amount FROM projects WHERE id = :project_id");
-                    $contract->execute([':project_id' => $projectId]);
-                    $contractAmount = $contract->fetchColumn();
-
-                    $existingInvoices = $db->prepare("SELECT COALESCE(SUM(amount), 0) AS total_invoiced
-                                        FROM project_invoices
-                                        WHERE project_id = :project_id AND status = 'posted' AND id != :id");
-                    $existingInvoices->execute([':project_id' => $projectId, ':id' => $id]);
-                    $totalInvoiced = $existingInvoices->fetchColumn();
-
                     $ppnAmt = ($ppnRate > 0) ? round($amt * $ppnRate / 100, 2) : 0.0;
                     $total = round($amt + $ppnAmt, 2);
                     // [GAP-AR-01] retensi dihitung dari DPP (bukan dari total termasuk PPN), sesuai
                     // konvensi retensi proyek (projects.retention_pct berlaku untuk nilai kontrak/DPP).
                     $retAmt = $retPct > 0 ? round($amt * $retPct / 100, 2) : 0.0;
-
-                    if (($totalInvoiced + $total) > $contractAmount) {
-                        throw new Exception("Total akumulasi termin invoice (" . number_format($totalInvoiced + $total, 2) . ") melebihi nilai kontrak proyek (" . number_format($contractAmount, 2) . ")");
-                    }
 
                     if ($id > 0) {
                         // [RELEASE-LAYER] invoice lama (pra migrasi) bisa sudah punya jurnal saat masih draft -> reverse saja;

@@ -56,19 +56,23 @@ Ext.onReady(function () {
 
     var ICON = {
         docs: '<svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>',
-        pos:  '<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zM3 12l9 4 9-4M3 17l9 4 9-4"/></svg>'
+        pos:  '<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zM3 12l9 4 9-4M3 17l9 4 9-4"/></svg>',
+        sell: '<svg viewBox="0 0 24 24"><path d="M7 18h10v-2H7v2zm0-4h10v-2H7v2zm0-4h10V8H7v2zm-2 8c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V8H5v10z"/></svg>'
     };
     var TABS = [
         { key: 'docs', title: 'Dokumen Retur Sisa', sub: 'Sisa material kembali ke gudang' },
-        { key: 'pos',  title: 'Posisi per Proyek',  sub: 'Issue, retur sisa, terpakai vs RAB' }
+        { key: 'pos',  title: 'Posisi per Proyek',  sub: 'Issue, retur sisa, terpakai vs RAB' },
+        { key: 'sell', title: 'Jual / Buy-Back Sisa', sub: 'Jual sisa atau Beli Kembali' }
     ];
     var host = document.getElementById('divMainGrid');
     var html = '<div class="lo-tabs" id="loTabs">';
     Ext.each(TABS, function (t) {
         html += '<div class="lo-tab" id="loTab_' + t.key + '">' + ICON[t.key] + '<span><span class="tt">' + t.title + '</span><span class="st">' + t.sub + '</span></span></div>';
     });
-    html += '</div><div class="lo-filter" id="loFilter"><label>Proyek</label><select id="loProject"><option value="0">(Semua proyek)</option></select>' +
-            '<button type="button" class="btn" id="loGo">Tampilkan</button></div>';
+    html += '</div><div class="lo-filter" id="loFilter" style="display:flex;align-items:center;gap:10px;padding:8px 10px;min-height:42px;box-sizing:border-box;">' +
+            '<label style="font-weight:600;">Proyek</label>' +
+            '<select id="loProject" style="height:30px;padding:4px 8px;border-radius:4px;"><option value="0">(Semua proyek)</option></select>' +
+            '<button type="button" class="btn" id="loGo" style="height:30px;padding:0 16px;background:#066b78;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer;">Tampilkan</button></div>';
     Ext.each(TABS, function (t) {
         html += '<div class="lo-panel" id="loPanel_' + t.key + '" style="display:none"><div id="loGrid_' + t.key + '"></div>' +
                 (t.key === 'docs' ? '<div id="loDtl" class="detail-panel-container" style="display:none;overflow-y:auto;margin-top:8px"></div>' : '') + '</div>';
@@ -79,7 +83,7 @@ Ext.onReady(function () {
     // 1. Stores
     // ------------------------------------------------------------
     // PENTING: assignment polos (bukan var/let) -- konvensi search box global. mainDs = store dokumen (tab 1).
-    mainDs = jsonStore('list', ['id', 'ref_no', 'doc_date', 'status', 'remark', 'project_id', 'project_name', 'warehouse_id', 'warehouse_name',
+    mainDs = jsonStore('list', ['id', 'ref_no', 'doc_date', 'status', 'remark', 'project_id', 'project_name', 'warehouse_id', 'warehouse_name', 'owner_type',
                                 { name: 'line_count', type: 'int' }, fl('total_amount')]);
     var posDs = jsonStore('position', ['project_id', 'project_name', 'material_id', 'material_code', 'material_name', 'unit',
                                        fl('rab_qty'), fl('issued_qty'), fl('issued_amt'), fl('lo_qty'), fl('lo_amt'), fl('net_qty'), fl('net_amt'), 'used_pct']);
@@ -105,7 +109,15 @@ Ext.onReady(function () {
     // ------------------------------------------------------------
     var h = Math.max(Math.round(maxGridHeight(host)) - 120, 260);
     var statusRenderer = function (v) {
-        return '<span style="font-weight:bold">' + enc(v) + '</span>';
+        var c = (v === 'posted') ? '#00ff4c' : ((v === 'reversed') ? '#fb7185' : '#e6a817');
+        return '<span style="font-weight:bold;color:' + c + '">' + enc(v) + '</span>';
+    };
+    var ownerTypeRenderer = function (v) {
+        var val = v || 'OWNED';
+        if (val === 'CLIENT_SUPPLIED') {
+            return '<span class="badge-client-supplied">Client Supplied</span>';
+        }
+        return '<span class="badge-owned">Owned</span>';
     };
     var builders = {
         docs: function () {
@@ -115,12 +127,13 @@ Ext.onReady(function () {
                 columns: [
                     { header: 'No. Dokumen', dataIndex: 'ref_no', width: 120 },
                     { header: 'Tanggal', dataIndex: 'doc_date', width: 85, align: 'center' },
-                    { header: 'Proyek', dataIndex: 'project_name', width: 220, renderer: CellWrap },
-                    { header: 'Gudang Tujuan', dataIndex: 'warehouse_name', width: 150, renderer: CellWrap },
-                    { header: 'Item', dataIndex: 'line_count', width: 50, align: 'center' },
-                    { header: 'Nilai (Rp)', dataIndex: 'total_amount', width: 120, align: 'right', renderer: function (v) { return fmtAmt(v); } },
-                    { header: 'Catatan', dataIndex: 'remark', width: 180, renderer: function (v) { return CellWrap(v || ''); } },
-                    { header: 'Status', dataIndex: 'status', width: 80, align: 'center', renderer: statusRenderer }
+                    { header: 'Proyek', dataIndex: 'project_name', width: 200, renderer: CellWrap },
+                    { header: 'Gudang Tujuan', dataIndex: 'warehouse_name', width: 130, renderer: CellWrap },
+                    { header: 'Kepemilikan', dataIndex: 'owner_type', width: 110, align: 'center', renderer: ownerTypeRenderer },
+                    { header: 'Item', dataIndex: 'line_count', width: 45, align: 'center' },
+                    { header: 'Nilai (Rp)', dataIndex: 'total_amount', width: 110, align: 'right', renderer: function (v) { return fmtAmt(v); } },
+                    { header: 'Catatan', dataIndex: 'remark', width: 150, renderer: function (v) { return CellWrap(v || ''); } },
+                    { header: 'Status', dataIndex: 'status', width: 75, align: 'center', renderer: statusRenderer }
                 ],
                 listeners: {
                     rowclick: function (g, i) {
@@ -152,6 +165,20 @@ Ext.onReady(function () {
                     { header: 'Nilai Bersih (WIP)', dataIndex: 'net_amt', width: 120, align: 'right', renderer: function (v) { return '<b>' + fmtAmt(v) + '</b>'; } }
                 ]
             });
+        },
+        sell: function () {
+            return new Ext.grid.GridPanel({
+                renderTo: 'loGrid_sell', height: h, store: new Ext.data.JsonStore({ url: CRD, baseParams: { task: 'list_sellable_lots' }, root: 'data', fields: ['material_id', 'material_name', 'material_code', fl('available_qty')] }),
+                loadMask: true, stripeRows: true, viewConfig: { forceFit: true },
+                columns: [
+                    { header: 'Kode', dataIndex: 'material_code', width: 80 },
+                    { header: 'Material', dataIndex: 'material_name', width: 250 },
+                    { header: 'Qty Tersedia', dataIndex: 'available_qty', width: 100, align: 'right', renderer: fmtQty },
+                    { header: 'Tindakan', dataIndex: 'material_id', width: 100, renderer: function(v, m, r) {
+                        return '<button onclick="openSellModal(' + v + ', \'' + enc(r.get('material_name')) + '\', ' + r.get('available_qty') + ')">Jual / Beli</button>';
+                    } }
+                ]
+            });
         }
     };
     var grids = {};
@@ -168,7 +195,20 @@ Ext.onReady(function () {
 
     function updateButtons() {
         mainBtnEnable('#addData');
-        if (activeKey === 'docs' && dataRecord && dataRecord.status === 'posted') mainBtnEnable('#deleteData'); else mainBtnDisable('#deleteData');
+        if (activeKey === 'docs' && dataRecord && dataRecord.status === 'posted') {
+            mainBtnEnable('#deleteData');
+            if (dataRecord.owner_type === 'CLIENT_SUPPLIED') {
+                if (document.getElementById('btn-return-client')) document.getElementById('btn-return-client').style.display = 'inline-flex';
+                if (document.getElementById('btn-convert-purchase')) document.getElementById('btn-convert-purchase').style.display = 'inline-flex';
+            } else {
+                if (document.getElementById('btn-return-client')) document.getElementById('btn-return-client').style.display = 'none';
+                if (document.getElementById('btn-convert-purchase')) document.getElementById('btn-convert-purchase').style.display = 'none';
+            }
+        } else {
+            mainBtnDisable('#deleteData');
+            if (document.getElementById('btn-return-client')) document.getElementById('btn-return-client').style.display = 'none';
+            if (document.getElementById('btn-convert-purchase')) document.getElementById('btn-convert-purchase').style.display = 'none';
+        }
         mainBtnDisable('#editData');
     }
     editDataDisable();
@@ -236,7 +276,20 @@ Ext.onReady(function () {
         }
         var detailGrid = new Ext.grid.EditorGridPanel({
             region: 'center', store: editStore, clicksToEdit: 1, stripeRows: true, viewConfig: { forceFit: true },
-            tbar: [fMat, { text: 'Tambah', cls: BTN_CLS, handler: addMaterial }],
+            tbar: [
+                fMat,
+                ' ',
+                {
+                    xtype: 'box',
+                    autoEl: {
+                        tag: 'button',
+                        type: 'button',
+                        html: '+ Tambah Item',
+                        style: 'height:26px;padding:0 14px;margin-left:6px;background:#066b78;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer;'
+                    },
+                    listeners: { render: function (c) { c.getEl().on('click', addMaterial); } }
+                }
+            ],
             bbar: ['Qty retur dibatasi qty issue bersih proyek. Nilai = biaya rata-rata issue bersih; WIP proyek berkurang sebesar nilai ini.'],
             columns: [
                 { header: 'Kode', dataIndex: 'material_code', width: 80 },
@@ -267,26 +320,45 @@ Ext.onReady(function () {
                 { columnWidth: 0.5, layout: 'form', border: false, labelWidth: 110, items: [fRemark] }
             ]
         });
+        function doSaveLeftover() {
+            if (!fProject.getValue() || !fWh.getValue() || !fDate.getValue()) { showErr('Proyek, gudang tujuan, dan tanggal wajib diisi.'); return; }
+            var arr = [], err = '';
+            editStore.each(function (r) {
+                var q = parseFloat(r.get('qty')) || 0;
+                if (q <= 0) { err = 'Qty retur ' + r.get('material_name') + ' harus lebih besar dari 0.'; return false; }
+                arr.push({ material_id: r.get('material_id'), qty: q, notes: r.get('notes') || '' });
+            });
+            if (err) { showErr(err); return; }
+            if (!arr.length) { showErr('Tambahkan minimal satu material.'); return; }
+            ajax({ task: 'save', project_id: fProject.getValue(), warehouse_id: fWh.getValue(), doc_date: ymd(fDate.getValue()),
+                   remark: fRemark.getValue(), details: Ext.util.JSON.encode(arr) }, function (res) {
+                if (res.success) { win.close(); Ext.Msg.alert('Sukses', res.message); loadAll(); }
+                else showErr(res.message || 'Proses gagal.');
+            });
+        }
         var win = new Ext.Window({
-            title: 'Retur Sisa Material (Left Over) Baru', width: 960, height: 560, modal: true, layout: 'border', items: [form, detailGrid],
-            buttons: [
-                { text: 'Simpan & Posting', cls: BTN_CLS, handler: function () {
-                    if (!fProject.getValue() || !fWh.getValue() || !fDate.getValue()) { showErr('Proyek, gudang tujuan, dan tanggal wajib diisi.'); return; }
-                    var arr = [], err = '';
-                    editStore.each(function (r) {
-                        var q = parseFloat(r.get('qty')) || 0;
-                        if (q <= 0) { err = 'Qty retur ' + r.get('material_name') + ' harus lebih besar dari 0.'; return false; }
-                        arr.push({ material_id: r.get('material_id'), qty: q, notes: r.get('notes') || '' });
-                    });
-                    if (err) { showErr(err); return; }
-                    if (!arr.length) { showErr('Tambahkan minimal satu material.'); return; }
-                    ajax({ task: 'save', project_id: fProject.getValue(), warehouse_id: fWh.getValue(), doc_date: ymd(fDate.getValue()),
-                           remark: fRemark.getValue(), details: Ext.util.JSON.encode(arr) }, function (res) {
-                        if (res.success) { win.close(); Ext.Msg.alert('Sukses', res.message); loadAll(); }
-                        else showErr(res.message || 'Proses gagal.');
-                    });
-                } },
-                { text: 'Batal', cls: BTN_CLS, handler: function () { win.close(); } }
+            title: 'Retur Sisa Material (Left Over) Baru', width: 1020, height: 580, modal: true, layout: 'border', items: [form, detailGrid],
+            fbar: [
+                {
+                    xtype: 'box',
+                    autoEl: {
+                        tag: 'button',
+                        type: 'button',
+                        html: 'Simpan &amp; Posting',
+                        style: 'padding:8px 20px;background:#066b78;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer;'
+                    },
+                    listeners: { render: function (c) { c.getEl().on('click', doSaveLeftover); } }
+                },
+                {
+                    xtype: 'box',
+                    autoEl: {
+                        tag: 'button',
+                        type: 'button',
+                        html: 'Batal',
+                        style: 'margin-left:8px;padding:8px 20px;background:#800020;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer;'
+                    },
+                    listeners: { render: function (c) { c.getEl().on('click', function () { win.close(); }); } }
+                }
             ]
         });
         win.show();
@@ -313,7 +385,83 @@ Ext.onReady(function () {
             });
         });
     };
+
+    // Aksi Client-Supplied
+    var actionClient = document.createElement('a');
+    actionClient.href = 'javascript:void(0);';
+    actionClient.id = 'btn-return-client';
+    actionClient.style.display = 'none';
+    actionClient.innerHTML = '<t>Return</t><i class="material-icons md-22 white">undo</i>';
+    document.getElementById('iconMenuL').appendChild(actionClient);
+    actionClient.onclick = function() {
+        if(!dataRecord || dataRecord.owner_type !== 'CLIENT_SUPPLIED') return;
+        ajax({ task: 'return_to_client', id: dataRecord.id }, function(res) {
+            Ext.Msg.alert(res.success ? 'Sukses' : 'Gagal', res.message || '');
+            if(res.success) loadAll();
+        });
+    };
+
+    var actionConvert = document.createElement('a');
+    actionConvert.href = 'javascript:void(0);';
+    actionConvert.id = 'btn-convert-purchase';
+    actionConvert.style.display = 'none';
+    actionConvert.innerHTML = '<t>Convert</t><i class="material-icons md-22 white">shopping_cart</i>';
+    document.getElementById('iconMenuL').appendChild(actionConvert);
+    actionConvert.onclick = function() {
+        if(!dataRecord || dataRecord.owner_type !== 'CLIENT_SUPPLIED') return;
+        ajax({ task: 'convert_to_purchase', id: dataRecord.id }, function(res) {
+            Ext.Msg.alert(res.success ? 'Sukses' : 'Gagal', res.message || '');
+            if(res.success) loadAll();
+        });
+    };
+
     if (document.getElementById('popOK')) document.getElementById('popOK').onclick = function () { document.getElementById('popWdw').style.display = 'none'; };
+
+    // Global helper untuk modal Jual/Buy-Back
+    window.openSellModal = function(matId, matName, maxQty) {
+        var fType = new Ext.form.ComboBox({
+            fieldLabel: 'Tipe Transaksi', store: new Ext.data.SimpleStore({ fields: ['id', 'name'], data: [['SELL', 'Jual (Sell)'], ['BUY_BACK', 'Beli Kembali (Buy-Back)']] }),
+            displayField: 'name', valueField: 'id', mode: 'local', triggerAction: 'all', value: 'SELL', anchor: '95%', allowBlank: false
+        });
+        var fQty = new Ext.form.NumberField({ fieldLabel: 'Kuantitas', value: maxQty, maxValue: maxQty, minValue: 0.0001, decimalPrecision: 4, anchor: '95%', allowBlank: false });
+        var fPrice = new Ext.form.NumberField({ fieldLabel: 'Harga Satuan (Rp)', value: 0, minValue: 0, decimalPrecision: 2, anchor: '95%', allowBlank: false });
+        var fRemark = new Ext.form.TextField({ fieldLabel: 'Keterangan', anchor: '95%' });
+
+        var frm = new Ext.form.FormPanel({
+            frame: true, bodyStyle: 'padding:10px;', labelWidth: 120, defaultType: 'textfield',
+            items: [
+                { xtype: 'displayfield', fieldLabel: 'Material', value: matName },
+                { xtype: 'displayfield', fieldLabel: 'Max Qty Tersedia', value: fmtQty(maxQty) },
+                fType, fQty, fPrice, fRemark
+            ]
+        });
+
+        var w = new Ext.Window({
+            title: 'Transaksi Jual / Buy-Back Sisa Material', width: 450, height: 280, modal: true, layout: 'fit', items: [frm],
+            buttons: [
+                {
+                    text: 'Kirim / Simpan',
+                    handler: function() {
+                        var pid = filterProject();
+                        if (!pid) { showErr('Pilih proyek terlebih dahulu.'); return; }
+                        var qtyVal = fQty.getValue();
+                        if (qtyVal <= 0 || qtyVal > maxQty) { showErr('Kuantitas tidak valid.'); return; }
+                        ajax({
+                            task: 'post_sell_buyback',
+                            project_id: pid,
+                            type: fType.getValue(),
+                            details: Ext.util.JSON.encode([{ material_id: matId, qty: qtyVal, price: fPrice.getValue(), remark: fRemark.getValue() }])
+                        }, function(res) {
+                            Ext.Msg.alert(res.success ? 'Sukses' : 'Gagal', res.message || '');
+                            if (res.success) { w.close(); loadAll(); }
+                        });
+                    }
+                },
+                { text: 'Batal', handler: function() { w.close(); } }
+            ]
+        });
+        w.show();
+    };
 
     // ------------------------------------------------------------
     // 5. Data awal

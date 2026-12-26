@@ -599,7 +599,7 @@ Ext.onReady(function () {
         renderTo: 'editorFormGrid',
         // [RELEASE-LAYER] kosong = belum ada tagihan resmi yang diterbitkan ke client ini
         // [GRID-WRAP 2026-11-17] forceFit dimatikan agar nominal / header panjang tidak terpotong "..." (pola js/project.invoice.js).
-        viewConfig: { forceFit: false, scrollOffset: 0, deferEmptyText: false,
+        viewConfig: { forceFit: true, scrollOffset: 0, deferEmptyText: false,
                       emptyText: '<div>Belum ada tagihan yang diterbitkan (release) untuk client ini. ' +
                                  'Release dulu dari menu Tagihan ke Klien.</div>' },
         height: 280,
@@ -615,7 +615,7 @@ Ext.onReady(function () {
             },
             { header: 'Tagihan incl. PPN (IDR)', dataIndex: 'amount', width: 140, align: 'right', renderer: function (v) { return fmtAmt(v); } },   // [GRID-WRAP] 110 -> 140
             { header: 'Terbayar (IDR)', dataIndex: 'paid_amount', width: 135, align: 'right', renderer: function (v) { return fmtAmt(v); } },      // [GRID-WRAP] 110 -> 135
-            { header: 'Sisa Tagihan (IDR)', dataIndex: 'remaining', width: 140, align: 'right', renderer: function (v) { return fmtAmt(v); } },    // [GRID-WRAP] 110 -> 140
+            { header: 'Sisa Hutang Klien (IDR)', dataIndex: 'remaining', width: 145, align: 'right', renderer: function (v) { return '<b style="color:#fb923c">' + fmtAmt(v) + '</b>'; } },    // [GRID-WRAP] 110 -> 140
             {
                 header: 'Bayar Sekarang', dataIndex: 'pay', width: 140, align: 'right',           // [GRID-WRAP] 120 -> 140
                 editor: new myNumberField({ decimalPrecision: 2 }),
@@ -690,8 +690,9 @@ Ext.onReady(function () {
         var ef = document.getElementById('editorForm'), ld = document.getElementById('lblPpAlloc');
         if (!ef || !ld || !itemGrid.rendered || ef.offsetHeight === 0) return;
         var tot = ld.parentNode.parentNode;
-        var avail = ef.getBoundingClientRect().bottom - itemGrid.getEl().dom.getBoundingClientRect().top - tot.offsetHeight - 24;
-        itemGrid.setHeight(Math.max(120, Math.floor(avail)));
+        var avail = ef.getBoundingClientRect().bottom - itemGrid.getEl().dom.getBoundingClientRect().top - tot.offsetHeight - 28;
+        itemGrid.setHeight(Math.max(240, Math.floor(avail)));
+        try { itemGrid.getView().layout(); } catch (e) {}
     }
     Ext.EventManager.onWindowResize(fitGrid);
 
@@ -747,7 +748,7 @@ Ext.onReady(function () {
                 store: ds, stripeRows: true, cls: 'ppDepGrid',
                 // [GRID-WRAP 2026-11-17] forceFit dimatikan + wrap scoped (.ppDepGrid) agar header/nominal
                 // riwayat deposit tidak terpotong "..." (pola sama seperti grid utama pembayaran).
-                viewConfig: { forceFit: false, scrollOffset: 0, deferEmptyText: false, emptyText: '<div style="padding:12px;">Belum ada deposit.</div>' },
+                viewConfig: { forceFit: true, scrollOffset: 0, deferEmptyText: false, emptyText: '<div style="padding:12px;">Belum ada deposit.</div>' },
                 columns: [
                     { header: 'Tanggal', dataIndex: 'payment_date', width: 95, align: 'center' },                       // [GRID-WRAP] 90 -> 95
                     { header: 'No. Pembayaran', dataIndex: 'payment_no', width: 140 },                                     // [GRID-WRAP] 130 -> 140 (PPAY-...)
@@ -867,23 +868,23 @@ Ext.onReady(function () {
         if (!fClient || !fClient.getValue()) { fInfo.setValue(''); return; }
         var cv = 0, tt = 0, tp = 0, bt = 0, td = 0, lines = '';
         Ext.each(projSummary, function (p) {
-            var bel = Math.max(p.contract_value - p.total_dpp, 0);      // [PPN] kontrak dibanding DPP termin, bukan tagihan incl. PPN
+            var bel = Math.max(p.contract_value - p.total_dpp, 0);
             cv += p.contract_value; tt += p.total_termin; tp += p.total_paid; bt += bel; td += p.total_draft || 0;
-            lines += '<div>&bull; <b>' + enc(p.project_name) + '</b>' +
-                     ' &nbsp;&ndash;&nbsp; kontrak <b>' + fmtAmt(p.contract_value) + '</b>' +
-                     ' &nbsp;|&nbsp; termin (incl. PPN) <b>' + fmtAmt(p.total_termin) + '</b>' +
-                     ' &nbsp;|&nbsp; dibayar <b>' + fmtAmt(p.total_paid) + '</b>' +
-                     ' &nbsp;|&nbsp; belum ditagihkan <b>' + fmtAmt(bel) + '</b>' +
-                     (p.draft_count ? ' &nbsp;|&nbsp; <span>draft ' + p.draft_count + ' x (' + fmtAmt(p.total_draft || 0) + ')</span>' : '') + '</div>';   // [RELEASE-LAYER]
+            lines += '<div class="pp-summary-item">&bull; <b style="color:#38bdf8">' + enc(p.project_name) + '</b>' +
+                     ' &mdash; Kontrak: <b>' + fmtAmt(p.contract_value) + '</b>' +
+                     ' | Termin: <b>' + fmtAmt(p.total_termin) + '</b>' +
+                     ' | Dibayar: <b style="color:#4ade80">' + fmtAmt(p.total_paid) + '</b>' +
+                     ' | Sisa Kontrak: <b>' + fmtAmt(bel) + '</b>' +
+                     (p.draft_count ? ' | <span style="color:#fbbf24">Draft: ' + p.draft_count + ' dok (' + fmtAmt(p.total_draft || 0) + ')</span>' : '') + '</div>';
         });
         var multi = projSummary.length > 1;
-        fInfo.setValue('<div style="padding:6px 2px 2px 2px;">' +
-                       '<div>' + (multi ? ('Total ' + projSummary.length + ' proyek &nbsp;&ndash;&nbsp; ') : '') +
-                       'Nilai kontrak: <b>' + fmtAmt(cv) + '</b> &nbsp;|&nbsp; Total termin: <b>' + fmtAmt(tt) +
-                       '</b> &nbsp;|&nbsp; Sudah dibayar: <b>' + fmtAmt(tp) + '</b> &nbsp;|&nbsp; Belum ditagihkan: <b>' + fmtAmt(bt) + '</b>' +
-                       (td > 0 ? ' &nbsp;|&nbsp; <span>Belum diterbitkan (draft): <b>' + fmtAmt(td) + '</b></span>' : '') + '</div>' +   // [RELEASE-LAYER]
-                       (multi ? ('<div style="margin-top:4px;">' + lines + '</div>') : '') + '</div>');
-        setTimeout(fitGrid, 0);
+        fInfo.setValue('<div class="pp-summary-box">' +
+                       '<div class="pp-summary-head">' + (multi ? ('<b>Total ' + projSummary.length + ' Proyek</b> &mdash; ') : '') +
+                       'Nilai Kontrak: <b>' + fmtAmt(cv) + '</b> &nbsp;|&nbsp; Total Termin: <b>' + fmtAmt(tt) +
+                       '</b> &nbsp;|&nbsp; Sudah Dibayar: <b style="color:#4ade80">' + fmtAmt(tp) + '</b> &nbsp;|&nbsp; Sisa Piutang (Grid): <b style="color:#fb923c">' + fmtAmt(Math.max(tt - tp, 0)) + '</b> &nbsp;|&nbsp; Sisa Nilai Kontrak: <b>' + fmtAmt(bt) + '</b>' +
+                       (td > 0 ? ' &nbsp;|&nbsp; <span style="color:#fbbf24">Draft: <b>' + fmtAmt(td) + '</b></span>' : '') + '</div>' +
+                       (multi ? ('<div class="pp-summary-grid">' + lines + '</div>') : '') + '</div>');
+        setTimeout(fitGrid, 20);
     }
 
     function loadOutstanding(clientId, cb) {
@@ -940,7 +941,7 @@ Ext.onReady(function () {
     function applyCurrencyLabels() {
         var code = curCode();
         if (fTotal && fTotal.label) fTotal.label.update('Jumlah Diterima (' + code + ')');
-        itemGrid.getColumnModel().setColumnHeader(8, 'Bayar Sekarang (' + code + ')');
+        itemGrid.getColumnModel().setColumnHeader(9, 'Bayar Sekarang (' + code + ')');
     }
 
     function refreshRate() {
@@ -1316,7 +1317,9 @@ Ext.onReady(function () {
     function showEditor(title) {
         var addWdw = document.getElementById('addWdw');
         if (addWdw) addWdw.style.display = 'none';
-        document.getElementById('editorWdw').style.display = 'block';
+        var ed = document.getElementById('editorWdw');
+        ed.classList.add('pp-wide-editor');
+        ed.style.display = 'block';
         document.getElementById('editorFormHeaderText').innerHTML = '&nbsp;&nbsp;' + enc(title);
         var ef = document.getElementById('editorForm');
         if (ef) ef.style.overflowY = 'auto';

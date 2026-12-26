@@ -18,7 +18,7 @@ Ext.onReady(function () {
     var PPN_DEFAULT = 11;
     var dataRecord = null, editingId = 0, hdrForm = null, hdrForm2 = null;
     var curDetail = null;
-    var fProject, fSub, fTitle, fBud, fValue, fPpn, fPph, fRet, fDp, fStart, fEnd, fScope, fNotes, fSpk;
+    var fProject, fSub, fMatSupply, fValue, fPpn, fPph, fRet, fDp, fStart, fEnd, fNotes;
     
     function getFormAccess() { return (typeof formAccess !== 'undefined') ? formAccess : (window.formAccess || 0); }
     function enc(v) { return Ext.util.Format.htmlEncode(v == null ? '' : v); }
@@ -104,7 +104,7 @@ Ext.onReady(function () {
         var h = d.header, t = d.totals, tasks = d.tasks || [], prog = d.progress || [], pays = d.payments || [], jr = d.journals || [];
         var html = '<h3 class="detail-title">SPK: ' + enc(h.spk_no) + ' <span >(' + enc(h.status) + ')</span></h3><hr class="detail-hr" />' +
             '<div style="padding:4px 2px 10px 2px">Proyek: <b>' + enc(h.project_name) + '</b> &nbsp;|&nbsp; Subkon: <b>' + enc(h.subcontractor_name) + '</b>' +
-            (h.npwp_no ? ' (NPWP ' + enc(h.npwp_no) + ')' : '') + ' &nbsp;|&nbsp; Pekerjaan: <b>' + enc(h.title) + '</b>' +
+            (h.npwp_no ? ' (NPWP ' + enc(h.npwp_no) + ')' : '') + ' &nbsp;|&nbsp; Pekerjaan: <b>' + enc(h.title) + '</b> &nbsp;|&nbsp; Material: <b>' + ((h.material_supply === 'INCLUDE') ? 'Include (By Subcon)' : 'Exclude (By Company)') + '</b>' +
             (h.budget_item_name ? ' &nbsp;|&nbsp; RAB: <b>' + enc(h.budget_item_name) + '</b>' : '') +
             ' &nbsp;|&nbsp; Jadwal: ' + enc(h.start_date || '-') + ' s/d ' + enc(h.end_date || '-') +
             (h.linked_spk_no ? ' &nbsp;|&nbsp; SPK Subkon: <b>' + enc(h.linked_spk_no) + '</b> (' + enc(h.linked_spk_status || '-') + ')' : ' &nbsp;|&nbsp; <span >SPK Subkon: belum ditautkan</span> <span style="font-size:11px">(Edit kontrak &rarr; pilih SPK di field "Tautan SPK Subkon")</span>') + '</div>' +
@@ -129,7 +129,7 @@ Ext.onReady(function () {
         
         html += '<h4 style="margin:14px 0 4px 0">Prestasi</h4><table class="detail-table" width="100%" cellSpacing="0" cellPadding="0"><thead><tr class="header-row">' +
             th('No.') + th('Tanggal') + th('Progres Kum.', 'right') + th('Nilai (DPP)', 'right') + th('PPN', 'right') + th('PPh', 'right') + th('Retensi', 'right') + th('Pot. Uang Muka', 'right') +
-            th('Nilai Bayar', 'right') + th('Dibayar', 'right') + th('Status') + th('Jejak') + th('') + '</tr></thead><tbody>';
+            th('Nilai Bayar', 'right') + th('Dibayar', 'right') + th('Status') + th('Jejak') + th('Kelola Prestasi', 'right') + '</tr></thead><tbody>';
         if (!prog.length) html += '<tr><td colspan="13" style="padding:12px;text-align:center">Belum ada prestasi.</td></tr>';
         Ext.each(prog, function (p) {
             var acts = '';
@@ -139,7 +139,14 @@ Ext.onReady(function () {
                 // klaim kuantitas baru bisa disetujui setelah inspeksinya disetujui
                 if (!(p.qty_lines > 0) || p.insp_status === 'APPROVED') acts += uiBtn('scAct', 'Setujui', TEAL, 'data-act="approve_progress" data-id="' + p.id + '"');
             }
-            if (p.status !== 'Dibatalkan') acts += uiBtn('scAct', 'Batal', BURG, 'data-act="cancel_progress" data-id="' + p.id + '"');
+            var why = '';
+            if (p.status === 'Disetujui') {
+                if (h.status === 'Selesai') why = 'SPK sudah selesai';
+                else if (parseFloat(p.paid_amount) > 0) why = 'Sudah dibayar';
+                else Ext.each(prog, function (q) { if (q.status === 'Disetujui' && parseInt(q.id, 10) > parseInt(p.id, 10)) why = 'Batalkan prestasi yang lebih baru dulu'; });
+            }
+            if (p.status !== 'Dibatalkan') acts += why ? '<span style="font-size:11px">' + why + '</span>'
+                : uiBtn('scAct', 'Batal Prestasi', BURG, 'data-act="cancel_progress" data-id="' + p.id + '"');
             html += '<tr class="data-row">' + td(enc(p.ref_no)) + td(enc(p.progress_date)) + td(fmtPct(p.cum_pct), 'right') + td(fmtAmt(p.gross_amount), 'right') +
                 td(fmtAmt(p.ppn_amount), 'right') + td(fmtAmt(p.pph_amount), 'right') + td(fmtAmt(p.retention_amount), 'right') + td(fmtAmt(p.dp_recovery), 'right') +
                 td('<b>' + fmtAmt(p.net_payable) + '</b>', 'right') + td(fmtAmt(p.paid_amount), 'right') +
@@ -155,7 +162,7 @@ Ext.onReady(function () {
             html += '<h4 style="margin:14px 0 4px 0">Inspeksi Kuantitas</h4>' +
                 '<p style="margin:2px 0 6px 0;font-size:11px">Hanya kuantitas yang lolos inspeksi (qty_passed) yang dihitung sebagai dasar pembayaran. Setujui inspeksi terlebih dahulu sebelum menyetujui prestasi.</p>' +
                 '<table class="detail-table" width="100%" cellSpacing="0" cellPadding="0"><thead><tr class="header-row">' +
-                th('No. Inspeksi') + th('Prestasi') + th('Tanggal') + th('Hasil per baris') + th('Status') + th('Jejak') + th('') + '</tr></thead><tbody>';
+                th('No. Inspeksi') + th('Prestasi') + th('Tanggal') + th('Hasil per baris') + th('Status') + th('Jejak') + th('Kelola Inspeksi', 'right') + '</tr></thead><tbody>';
             Ext.each(insp, function (i) {
                 var lines = '', pr = null, acts = '';
                 Ext.each(i.items || [], function (it) {
@@ -166,7 +173,7 @@ Ext.onReady(function () {
                 });
                 Ext.each(prog, function (p) { if (parseInt(p.id, 10) === i.progress_id) pr = p; });
                 if (i.status === 'DRAFT') acts += uiBtn('scAct', 'Edit', GREY, 'data-act="edit_inspection" data-id="' + i.progress_id + '"') + uiBtn('scAct', 'Setujui', TEAL, 'data-act="approve_inspection" data-id="' + i.id + '"');
-                if ((i.status === 'DRAFT' || i.status === 'APPROVED') && pr && pr.status === 'Draft') acts += uiBtn('scAct', 'Batal', BURG, 'data-act="cancel_inspection" data-id="' + i.id + '"');
+                if ((i.status === 'DRAFT' || i.status === 'APPROVED') && pr && pr.status === 'Draft') acts += uiBtn('scAct', 'Batal Inspeksi', BURG, 'data-act="cancel_inspection" data-id="' + i.id + '"');
                 var col = i.status === 'APPROVED' ? '#7fe0a0' : (i.status === 'DRAFT' ? '#e6a817' : '#c46a6a');
                 html += '<tr class="data-row">' + td(enc(i.inspection_no)) + td(enc(i.progress_ref)) + td(enc(i.inspection_date)) + td(lines || '-') +
                     td('<span style="font-weight:bold">' + enc(i.status) + '</span>' + (i.general_result ? '<br/><span style="font-size:11px">' + enc(i.general_result) + '</span>' : '')) +
@@ -177,7 +184,7 @@ Ext.onReady(function () {
         }
         
         html += '<h4 style="margin:14px 0 4px 0">Pembayaran</h4><table class="detail-table" width="100%" cellSpacing="0" cellPadding="0"><thead><tr class="header-row">' +
-            th('No.') + th('Tanggal') + th('Jenis') + th('Prestasi') + th('Akun Kas/Bank') + th('Referensi') + th('Jumlah', 'right') + th('Status') + th('Jejak') + th('') + '</tr></thead><tbody>';
+            th('No.') + th('Tanggal') + th('Jenis') + th('Prestasi') + th('Akun Kas/Bank') + th('Referensi') + th('Jumlah', 'right') + th('Status') + th('Jejak') + th('Kelola Pembayaran', 'right') + '</tr></thead><tbody>';
         if (!pays.length) html += '<tr><td colspan="10" style="padding:12px;text-align:center">Belum ada pembayaran.</td></tr>';
         Ext.each(pays, function (y) {
             var typ = y.pay_type === 'DP' ? 'Uang Muka' : (y.pay_type === 'RETENSI' ? 'Lepas Retensi' : 'Prestasi');
@@ -185,7 +192,7 @@ Ext.onReady(function () {
                 td(enc(y.account_code + ' ' + y.account_name)) + td(enc(y.reference_no || '')) + td(fmtAmt(y.amount), 'right') +
                 td('<span style="font-weight:bold">' + enc(y.status) + '</span>') +
                 td('<span style="font-size:11px">' + enc(y.created_by_name || '-') + (y.cancel_reason ? '<br/>batal: ' + enc(y.cancel_reason) : '') + '</span>') +
-                td(y.status === 'Posted' ? uiBtn('scAct', 'Batal', BURG, 'data-act="cancel_payment" data-id="' + y.id + '"') : '', 'right') + '</tr>';
+                td(y.status === 'Posted' ? uiBtn('scAct', 'Batal Bayar', BURG, 'data-act="cancel_payment" data-id="' + y.id + '"') : '', 'right') + '</tr>';
         });
         html += '</tbody></table>';
         
@@ -205,7 +212,9 @@ Ext.onReady(function () {
         if (h.status === 'Disetujui' && t.dp_planned > 0 && t.dp_paid < t.dp_planned - VEPS) btns += uiBtn('scAct', 'Bayar Uang Muka', GREY, 'data-act="pay_dp"');
         if ((h.status === 'Disetujui' || h.status === 'Selesai') && t.payable_balance > VEPS) btns += uiBtn('scAct', 'Bayar Prestasi', GREY, 'data-act="pay_progress"');
         if (h.status === 'Selesai' && t.retention_balance > VEPS) btns += uiBtn('scAct', 'Lepas Retensi', GREY, 'data-act="pay_retention"');
-        if (btns) html += '<div style="margin-top:15px;text-align:right">' + btns + '</div>';
+        if (btns) html = html.replace('<hr class="detail-hr" />', function (hr) {
+            return hr + '<div style="position:sticky;top:0;z-index:5;padding:6px 0;text-align:right;background:#0b2233">' + btns + '</div>';
+        });
         
         dtlDiv.innerHTML = html;
         dtlDiv.style.display = 'block';
@@ -276,6 +285,8 @@ Ext.onReady(function () {
     var taskDs = new Ext.data.Store({
         url: CRD, baseParams: { task: 'list_project_tasks' },
         reader: rdr([{ name: 'id' }, { name: 'task_name' }, { name: 'start_date' }, { name: 'end_date' },
+                     { name: 'exp_min', type: 'float' }, { name: 'exp_max', type: 'float' }, { name: 'exp_avg', type: 'float' },
+                     { name: 'inc_min', type: 'float' }, { name: 'inc_max', type: 'float' }, { name: 'inc_avg', type: 'float' },
                      { name: 'label', convert: function (v, r) { return r.task_name + ' (' + (r.start_date || '-') + ' s/d ' + (r.end_date || '-') + ')'; } }]),
         listeners: { exception: storeError }
     });
@@ -287,7 +298,7 @@ Ext.onReady(function () {
     mainDs = new Ext.data.Store({
         url: CRD, baseParams: { task: 'list_contracts' },
         reader: new Ext.data.JsonReader({ root: 'data', totalProperty: 'totalCount' }, [
-            { name: 'id' }, { name: 'spk_no' }, { name: 'spk_id' }, { name: 'linked_spk_no' }, { name: 'linked_spk_status' }, { name: 'project_id' }, { name: 'project_name' }, { name: 'subcontractor_name' }, { name: 'title' }, { name: 'status' },
+            { name: 'id' }, { name: 'spk_no' }, { name: 'spk_id' }, { name: 'linked_spk_no' }, { name: 'linked_spk_status' }, { name: 'project_id' }, { name: 'project_name' }, { name: 'subcontractor_name' }, { name: 'title' }, { name: 'material_supply' }, { name: 'status' },
             { name: 'contract_value', type: 'float' }, { name: 'progress_pct', type: 'float' }, { name: 'billed_net', type: 'float' },
             { name: 'progress_paid', type: 'float' }, { name: 'payable_balance', type: 'float' }, { name: 'retention_held', type: 'float' }
         ]),
@@ -303,7 +314,7 @@ Ext.onReady(function () {
             { header: 'SPK Ref', dataIndex: 'linked_spk_no', width: 110, renderer: function (v) { return v ? enc(v) : '-'; } },
             { header: 'Proyek', dataIndex: 'project_name', width: 200, renderer: CellWrap },
             { header: 'Subkontraktor', dataIndex: 'subcontractor_name', width: 160, renderer: CellWrap },
-            { header: 'Pekerjaan', dataIndex: 'title', width: 190, renderer: CellWrap },
+            { header: 'Pekerjaan', dataIndex: 'title', width: 190, renderer: CellWrap }, { header: 'Material', dataIndex: 'material_supply', width: 145, align: 'center', renderer: function (v) { var inc = (v === 'INCLUDE'); return '<span style="font-weight:bold;color:' + (inc ? '#e6a817' : '#2bc1e2') + '">' + (inc ? 'Include (By Subcon)' : 'Exclude (By Company)') + '</span>'; } },
             { header: 'Nilai Kontrak', dataIndex: 'contract_value', width: 115, align: 'right', renderer: fmtAmt },
             { header: 'Progres', dataIndex: 'progress_pct', width: 70, align: 'right', renderer: fmtPct },
             { header: 'Hutang Prestasi', dataIndex: 'billed_net', width: 115, align: 'right', renderer: fmtAmt },
@@ -336,52 +347,113 @@ Ext.onReady(function () {
     // ------------------------------------------------------------
     // 2. Editor SPK: header + pembagian ke task
     // ------------------------------------------------------------
-    var taskField = [{ name: 'task_id' }, { name: 'task_name' }, { name: 'task_value', type: 'float' }, { name: 'jadwal' }, { name: 'notes' }, { name: 'work_item_id' }, { name: 'wi_label' }];
+    var taskField = [{ name: 'task_id' }, { name: 'task_name' }, { name: 'task_value', type: 'float' }, { name: 'est_min', type: 'float' }, { name: 'est_max', type: 'float' }, { name: 'jadwal' }, { name: 'notes' }, { name: 'work_item_id' }, { name: 'wi_label' }];
     var itemDs = new Ext.data.Store({ reader: new Ext.data.JsonReader({ root: 'data' }, taskField) });
     var editorDeleter = new Extensive.grid.ItemDeleter({ header: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#e05353" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>' });
-    itemDs.on('remove', function () { updateSummary(); });
+    itemDs.on('remove', function () { if (typeof syncContractTotalFromTasks === 'function') syncContractTotalFromTasks(); else updateSummary(); });
+    function applyTaskEstimate(row, tr, resetToAvg) {
+        if (!row || !tr) return;
+        var inc = (fMatSupply && fMatSupply.getValue() === 'INCLUDE');
+        var mn = parseFloat(tr.get(inc ? 'inc_min' : 'exp_min')) || 0;
+        var mx = parseFloat(tr.get(inc ? 'inc_max' : 'exp_max')) || 0;
+        var avg = parseFloat(tr.get(inc ? 'inc_avg' : 'exp_avg')) || round2((mn + mx) / 2);
+        row.set('est_min', mn);
+        row.set('est_max', mx);
+        if (resetToAvg) row.set('task_value', avg);
+    }
+    function syncContractTotalFromTasks() {
+        if (!fValue) return;
+        var sum = 0;
+        itemDs.each(function (r) { sum += parseFloat(r.get('task_value')) || 0; });
+        fValue.setValue(round2(sum));
+        updateSummary();
+    }
     var itemGrid = new stdGridEditor({
         selModel: editorDeleter, store: itemDs, renderTo: 'editorFormGrid',
         viewConfig: { forceFit: true, scrollOffset: 0 }, height: 240,
         columns: [
             {
-                header: 'Task Proyek (kosongkan = seluruh pekerjaan)', dataIndex: 'task_id', width: 330,
+                header: 'Task Proyek', dataIndex: 'task_id', width: 340,
                 editor: new myComboField({
-                    store: taskDs, displayField: 'label', valueField: 'id', mode: 'local', triggerAction: 'all', forceSelection: false,
-                    listeners: { select: function (combo, record) {
-                        var row = itemGrid.getSelectionModel().getSelected();
-                        if (row) { row.set('task_id', record.get('id')); row.set('task_name', record.get('task_name')); row.set('jadwal', (record.get('start_date') || '-') + ' s/d ' + (record.get('end_date') || '-')); }
-                    } }
+                    store: taskDs, displayField: 'label', valueField: 'id', mode: 'local',
+                    triggerAction: 'all', editable: false, forceSelection: true,
+                    listeners: {
+                        select: function (combo, record) {
+                            var tid = parseInt(record.get('id'), 10) || 0;
+                            var row = itemGrid._activeRow || itemGrid.getSelectionModel().getSelected();
+                            var dup = false;
+                            itemDs.each(function (r) {
+                                if (r !== row && (parseInt(r.get('task_id'), 10) || 0) === tid) dup = true;
+                            });
+                            if (dup) {
+                                showErr('Task ini sudah dipilih pada baris lain.');
+                                combo.clearValue();
+                                return;
+                            }
+                            if (row) {
+                                row.set('task_id', tid);
+                                row.set('task_name', record.get('task_name'));
+                                row.set('jadwal', (record.get('start_date') || '-') + ' s/d ' + (record.get('end_date') || '-'));
+                                applyTaskEstimate(row, record, true);
+                                syncContractTotalFromTasks();
+                            }
+                        }
+                    }
                 }),
-                renderer: function (v, m, rec) { return rec.get('task_name') ? enc(rec.get('task_name')) : '<i >(seluruh pekerjaan)</i>'; }
+                renderer: function (v, m, rec) {
+                    var tid = parseInt(v, 10) || 0;
+                    if (tid > 0) {
+                        var idx = taskDs.findExact('id', tid);
+                        if (idx >= 0) {
+                            var tr = taskDs.getAt(idx);
+                            rec.data.task_name = tr.get('task_name');
+                            rec.data.jadwal = (tr.get('start_date') || '-') + ' s/d ' + (tr.get('end_date') || '-');
+                        }
+                    }
+                    return rec.get('task_name') ? enc(rec.get('task_name')) : '<i>Pilih task proyek...</i>';
+                }
             },
+                        { header: 'Jadwal Task', dataIndex: 'jadwal', width: 170 },
             {
-                header: 'Item Lingkup SPK (klaim qty + inspeksi)', dataIndex: 'work_item_id', width: 290,
-                editor: new myComboField({
-                    store: workDs, displayField: 'label', valueField: 'id', mode: 'local', triggerAction: 'all', forceSelection: false,
-                    listeners: { select: function (combo, rec) {
-                        var row = itemGrid.getSelectionModel().getSelected();
-                        if (!row) return;
-                        var dup = false;
-                        itemDs.each(function (r) { if (r !== row && r.get('work_item_id') && parseInt(r.get('work_item_id'), 10) === parseInt(rec.get('id'), 10)) dup = true; });
-                        if (dup) { showErr('Item lingkup ini sudah dipakai pada baris lain.'); itemGrid.stopEditing(true); return; }
-                        var cfg = mappedCfg(rec);
-                        row.set('task_id', cfg.task_id); row.set('task_name', cfg.task_name); row.set('task_value', cfg.task_value);
-                        row.set('jadwal', cfg.jadwal); row.set('wi_label', cfg.wi_label);
-                        updateSummary();
-                    } }
-                }),
-                renderer: function (v, m, rec) { return rec.get('work_item_id') ? enc(rec.get('wi_label')) : '<i >(tanpa lingkup: progres dalam %)</i>'; }
+                header: 'Nilai Task (DPP)', dataIndex: 'task_value', width: 165, align: 'right',
+                editor: new myNumberField({ decimalPrecision: 2, allowNegative: false }),
+                renderer: function (v, m, r) {
+                    var mx = parseFloat(r.get('est_max')) || 0;
+                    var mn = parseFloat(r.get('est_min')) || 0;
+                    var sub = mx > 0 ? '<br><span style="font-size:10.5px;color:#94a3b8;">Max: ' + fmtAmt(mx) + ' | Min: ' + fmtAmt(mn) + '</span>' : '';
+                    return '<b>' + fmtAmt(v) + '</b>' + sub;
+                }
             },
-            { header: 'Jadwal Task', dataIndex: 'jadwal', width: 170 },
-            { header: 'Nilai Task (DPP)', dataIndex: 'task_value', width: 130, align: 'right', editor: new myNumberField({ decimalPrecision: 2, allowNegative: false }), renderer: fmtAmt },
             { header: 'Catatan', dataIndex: 'notes', width: 160, editor: new myTextField() },
             editorDeleter
         ],
         listeners: {
-            afteredit: function () { updateSummary(); },
+            validateedit: function (e) {
+                if (e.field === 'task_value') {
+                    var nv = parseFloat(e.value) || 0;
+                    var mx = parseFloat(e.record.get('est_max')) || 0;
+                    if (mx > 0 && nv > mx + VEPS) {
+                        showErr('Nilai task tidak boleh melebihi estimasi maksimum proyek: <b>' + fmtAmt(mx) + '</b>.');
+                        e.cancel = true;
+                    }
+                }
+            },
+            afteredit: function (e) {
+                if (e.field === 'task_id') {
+                    var tid = parseInt(e.value, 10) || 0;
+                    var idx = tid > 0 ? taskDs.findBy(function (r) { return parseInt(r.get('id'), 10) === tid; }) : -1;
+                    if (idx >= 0) {
+                        var tr = taskDs.getAt(idx);
+                        e.record.set('task_id', tid);
+                        e.record.set('task_name', tr.get('task_name'));
+                        e.record.set('jadwal', (tr.get('start_date') || '-') + ' s/d ' + (tr.get('end_date') || '-'));
+                        applyTaskEstimate(e.record, tr, true);
+                    }
+                }
+                syncContractTotalFromTasks();
+            },
             // baris yang sudah dipetakan ke item lingkup: task & nilai ditentukan item lingkup, tidak diedit manual
-            beforeedit: function (e) { if (e.record.get('work_item_id') && (e.field === 'task_value' || e.field === 'task_id')) return false; }
+            beforeedit: function (e) { itemGrid._activeRow = e.record; if (e.record.get('work_item_id') && (e.field === 'task_value' || e.field === 'task_id')) return false; }
         }
     });
     itemGrid.addClass('x-grid3-gridEditor');
@@ -393,7 +465,7 @@ Ext.onReady(function () {
         mk('scHdrForm', 'margin-bottom:2px;');
         mk('scHdrForm2', 'margin-bottom:6px;');
         var bar = mk('scAddBar', 'margin:4px 0 6px 0;');
-        bar.innerHTML = uiBtn('scBtnAddRow', '+ Tambah Task', '#2e6da4') + uiBtn('scBtnSplit', 'Bagi Rata ke Semua Baris', GREY) + uiBtn('scBtnNewSub', '+ Subkontraktor Baru', GREY) + uiBtn('scBtnFromScope', 'Isi dari Lingkup SPK', TEAL);
+        bar.innerHTML = uiBtn('scBtnAddRow', '+ Tambah Task', '#2e6da4') + uiBtn('scBtnSplit', 'Bagi Rata ke Semua Baris', GREY) + uiBtn('scBtnNewSub', '+ Subkontraktor Baru', GREY);
         var sum = document.createElement('div'); sum.id = 'scSummary';
         sum.style.cssText = 'padding:10px 14px;margin-top:8px;font-size:13px;text-align:right;background:#1f2d3a;color:#ffffff !important;border-radius:4px;';
         g.parentNode.insertBefore(sum, g.nextSibling);
@@ -474,43 +546,40 @@ Ext.onReady(function () {
             listeners: { select: function () { onProjectChange(); } } });
         fSub = new myComboField({ fieldLabel: 'Subkontraktor', store: subDs, displayField: 'name', valueField: 'id', mode: 'local', triggerAction: 'all', forceSelection: true, allowBlank: false, anchor: '95%',
             listeners: { select: function (c, rec) {
-                reloadSpkOptions(false);
-                fPph.setValue(rec.get('pph_rate'));
+                                fPph.setValue(rec.get('pph_rate'));
                 var pkp = rec.get('is_pkp'); fPpn.setValue((pkp === true || pkp === 't' || pkp === 'true') ? PPN_DEFAULT : 0);
                 updateSummary();
             } } });
-        fTitle = new myTextField({ fieldLabel: 'Pekerjaan', anchor: '95%', allowBlank: false });
-        fBud = new myComboField({ fieldLabel: 'Baris RAB', store: budDs, displayField: 'label', valueField: 'id', mode: 'local', triggerAction: 'all', forceSelection: true, anchor: '95%', value: 0 });
-        fValue = new myNumberField({ fieldLabel: 'Nilai Kontrak (DPP)', decimalPrecision: 2, allowNegative: false, width: 150, listeners: { change: function () { updateSummary(); } } });
+        fMatSupply = new myComboField({ fieldLabel: 'Material', store: new Ext.data.ArrayStore({ fields: ['val', 'label'], data: [['EXCLUDE', 'Exclude (By Company)'], ['INCLUDE', 'Include (By Subcon)']] }), displayField: 'label', valueField: 'val', value: 'EXCLUDE', mode: 'local', triggerAction: 'all', editable: false, forceSelection: true, anchor: '95%',
+            listeners: { select: function () {
+                itemDs.each(function (r) {
+                    var tid = parseInt(r.get('task_id'), 10) || 0;
+                    if (tid > 0) {
+                        var idx = taskDs.findBy(function (x) { return parseInt(x.get('id'), 10) === tid; });
+                        if (idx >= 0) applyTaskEstimate(r, taskDs.getAt(idx), true);
+                    }
+                });
+                syncContractTotalFromTasks();
+            }}
+        });
+                fValue = new myNumberField({ fieldLabel: 'Nilai Kontrak (DPP)', decimalPrecision: 2, allowNegative: false, width: 150, listeners: { change: function () { updateSummary(); } } });
         fPpn = new myNumberField({ fieldLabel: 'Tarif PPN (%)', decimalPrecision: 2, allowNegative: false, width: 80, value: 0, listeners: { change: function () { updateSummary(); } } });
         fPph = new myNumberField({ fieldLabel: 'Tarif PPh Final (%)', decimalPrecision: 2, allowNegative: false, width: 80, value: 0 });
         fRet = new myNumberField({ fieldLabel: 'Retensi (%)', decimalPrecision: 2, allowNegative: false, width: 80, value: 0 });
         fDp = new myNumberField({ fieldLabel: 'Uang Muka (%)', decimalPrecision: 2, allowNegative: false, width: 80, value: 0 });
         fStart = new Ext.form.DateField({ fieldLabel: 'Tgl Mulai', format: 'd/m/Y', width: 130 });
         fEnd = new Ext.form.DateField({ fieldLabel: 'Tgl Selesai', format: 'd/m/Y', width: 130 });
-        fScope = new myTextField({ fieldLabel: 'Lingkup', anchor: '95%' });
-        fNotes = new myTextField({ fieldLabel: 'Catatan', anchor: '95%' });
-        fSpk = new myComboField({ fieldLabel: 'Tautan SPK Subkon', store: spkDs, displayField: 'label', valueField: 'id', mode: 'local', triggerAction: 'all',
-            forceSelection: true, allowBlank: true, anchor: '95%', emptyText: 'Pilih SPK Subkon (diperlukan untuk klaim qty & inspeksi lapangan)...',
-            listeners: { select: function () { unmapRows(); loadWorkItems(); } } });
-        var col = function (w, items) { return { columnWidth: w, layout: 'form', border: false, labelWidth: 120, items: items }; };
+                fNotes = new Ext.form.TextArea({ fieldLabel: 'Catatan', anchor: '98%', height: 54 });
+                var col = function (w, items) { return { columnWidth: w, layout: 'form', border: false, labelWidth: 120, items: items }; };
         hdrForm = new Ext.form.FormPanel({ renderTo: 'scHdrForm', border: false, layout: 'column', bodyStyle: 'padding:4px 2px 0 2px',
-            items: [col(0.36, [fProject, fSub, fTitle, fBud]), col(0.30, [fValue, fPpn, fPph]), col(0.34, [fRet, fDp, fStart, fEnd])] });
+            items: [col(0.36, [fProject, fSub, fMatSupply]), col(0.30, [fValue, fPpn, fPph]), col(0.34, [fRet, fDp, fStart, fEnd])] });
         hdrForm2 = new Ext.form.FormPanel({ renderTo: 'scHdrForm2', border: false, layout: 'column', bodyStyle: 'padding:0 2px 4px 2px',
-            items: [col(0.5, [fScope, fSpk]), col(0.5, [fNotes])] });
-        // inject SPK hint below hdrForm2
-        var spkHint = document.createElement('div');
-        spkHint.id = 'scSpkHint';
-        spkHint.style.cssText = 'padding:0 2px 4px 128px;color:#668894;font-size:11px;';
-        spkHint.innerHTML = 'Jika SPK dipilih: gunakan "Isi dari Lingkup SPK" agar nilai kontrak &amp; task otomatis terisi sesuai volume pekerjaan SPK. Tanpa SPK: progres dihitung dalam %.';
-        var hf2El = document.getElementById('scHdrForm2');
-        if (hf2El && hf2El.parentNode) hf2El.parentNode.insertBefore(spkHint, hf2El.nextSibling);
-        var bar = document.getElementById('scAddBar');
+            items: [col(1.0, [fNotes])] });
+                var bar = document.getElementById('scAddBar');
         bar.getElementsByClassName('scBtnAddRow')[0].onclick = function () { itemDs.add(newTaskRec()); updateSummary(); };
         bar.getElementsByClassName('scBtnSplit')[0].onclick = splitEvenly;
         bar.getElementsByClassName('scBtnNewSub')[0].onclick = openSubcontractor;
-        bar.getElementsByClassName('scBtnFromScope')[0].onclick = fillFromScope;
-    }
+            }
     
     function newTaskRec(cfg) {
         var Rec = itemDs.recordType || Ext.data.Record.create(taskField);
@@ -526,12 +595,11 @@ Ext.onReady(function () {
     }
     
     function onProjectChange() {
-        itemDs.removeAll(); fBud.clearValue(); fBud.setValue(0);
-        reloadSpkOptions(false);
-        var pid = fProject.getValue();
-        if (!pid) { taskDs.removeAll(); budDs.removeAll(); updateSummary(); return; }
-        taskDs.load({ params: { project_id: pid } });
-        budDs.load({ params: { project_id: pid, contract_id: editingId || 0 } });
+        itemDs.removeAll();
+                var pid = fProject.getValue();
+        if (!pid) { taskDs.removeAll(); updateSummary(); return; }
+        taskDs.load({ params: { project_id: pid, contract_id: editingId || 0 } });
+        
         updateSummary();
     }
     
@@ -878,10 +946,9 @@ Ext.onReady(function () {
     // 5. Handler tombol template
     // ------------------------------------------------------------
     function fillEmpty() {
-        fProject.clearValue(); fSub.clearValue(); fTitle.setValue(''); fBud.setValue(0); fValue.setValue(0); fPpn.setValue(0); fPph.setValue(0);
-        fRet.setValue(0); fDp.setValue(0); fStart.setValue(''); fEnd.setValue(''); fScope.setValue(''); fNotes.setValue('');
-        fSpk.clearValue(); spkDs.removeAll(); workDs.removeAll();
-        taskDs.removeAll(); budDs.removeAll(); itemDs.removeAll(); updateSummary();
+        fProject.clearValue(); fSub.clearValue(); fMatSupply.setValue('EXCLUDE'); fValue.setValue(0); fPpn.setValue(0); fPph.setValue(0);
+        fRet.setValue(0); fDp.setValue(0); fStart.setValue(''); fEnd.setValue(''); fNotes.setValue('');
+                taskDs.removeAll(); budDs.removeAll(); itemDs.removeAll(); updateSummary();
     }
     
     document.getElementById('addData').onclick = function () {
@@ -901,25 +968,14 @@ Ext.onReady(function () {
             editingId = parseInt(h.id, 10);
             showEditor('Edit SPK ' + h.spk_no);
             loadMasters(function () {
-                taskDs.load({ params: { project_id: h.project_id }, callback: function () {
+                taskDs.load({ params: { project_id: h.project_id, contract_id: editingId }, callback: function () {
                     budDs.load({ params: { project_id: h.project_id, contract_id: editingId }, callback: function () {
-                        fProject.setValue(parseInt(h.project_id, 10)); fSub.setValue(parseInt(h.subcontractor_id, 10)); fTitle.setValue(h.title);
-                        fBud.setValue(h.budget_item_id ? parseInt(h.budget_item_id, 10) : 0);
+                        fProject.setValue(parseInt(h.project_id, 10)); fSub.setValue(parseInt(h.subcontractor_id, 10)); fMatSupply.setValue(h.material_supply || 'EXCLUDE');
                         fValue.setValue(parseFloat(h.contract_value)); fPpn.setValue(parseFloat(h.ppn_rate)); fPph.setValue(parseFloat(h.pph_rate));
                         fRet.setValue(parseFloat(h.retention_pct)); fDp.setValue(parseFloat(h.dp_pct));
                         fStart.setValue(h.start_date ? Date.parseDate(h.start_date, 'Y-m-d') : ''); fEnd.setValue(h.end_date ? Date.parseDate(h.end_date, 'Y-m-d') : '');
-                        fScope.setValue(h.scope || ''); fNotes.setValue(h.notes || '');
-                        // pilihan SPK: muat dulu, baru pasang nilai tersimpan (SPK yang sudah tertaut ikut muncul karena contract_id dikirim)
-                        spkDs.load({ params: { project_id: h.project_id, subcontractor_id: h.subcontractor_id, contract_id: editingId }, callback: function () {
-                            if (h.spk_id) {
-                                if (spkDs.findExact('id', h.spk_id) < 0) {   // SPK sudah Selesai/Dibatalkan tapi masih tertaut: tampilkan tetap
-                                    spkDs.add(new spkDs.recordType({ id: h.spk_id, spk_no: h.linked_spk_no, status: h.linked_spk_status, description: '', label: h.linked_spk_no + ' (' + h.linked_spk_status + ')' }));
-                                }
-                                fSpk.setValue(parseInt(h.spk_id, 10));
-                                loadWorkItems();
-                            }
-                        } });
-                        itemDs.removeAll();
+                        fNotes.setValue(h.notes || '');
+                                                itemDs.removeAll();
                         Ext.each(res.data.tasks, function (x) {
                             itemDs.add(newTaskRec({ task_id: x.task_id, task_name: x.task_name, task_value: parseFloat(x.task_value), notes: x.notes || '',
                                                     jadwal: x.start_date ? x.start_date + ' s/d ' + (x.end_date || '-') : '',
@@ -936,22 +992,22 @@ Ext.onReady(function () {
     document.getElementById('saveEdit').onclick = function () {
         if (!fProject.getValue()) { showErr('Proyek wajib dipilih.'); return; }
         if (!fSub.getValue()) { showErr('Subkontraktor wajib dipilih.'); return; }
-        if (!fTitle.getValue()) { showErr('Pekerjaan wajib diisi.'); return; }
+        
         var val = parseFloat(fValue.getValue()) || 0;
         if (val <= 0) { showErr('Nilai kontrak harus lebih besar dari 0.'); return; }
         var arr = [], sum = 0;
         itemDs.each(function (r) {
             var v = parseFloat(r.get('task_value')) || 0;
-            if (v <= 0 && !r.get('task_id') && !r.get('task_name')) return;
+            if (v <= 0 && !r.get('task_id') && !r.get('work_item_id')) return; if (!r.get('task_id') && !r.get('work_item_id')) { showErr('Setiap baris task wajib memilih Task Proyek yang tersedia.'); arr = null; return false; }
             sum += v;
             arr.push({ task_id: r.get('task_id') || 0, task_name: r.get('task_name') || '', task_value: v, notes: r.get('notes') || '', work_item_id: r.get('work_item_id') || 0 });
         });
-        if (arr.length && Math.abs(sum - val) > VEPS) { showErr('Total pembagian task (' + fmtAmt(sum) + ') harus sama dengan nilai kontrak (' + fmtAmt(val) + ').'); return; }
+        if (arr === null) return; if (!arr.length) { showErr('Minimal satu task proyek wajib dipilih.'); return; } if (Math.abs(sum - val) > VEPS) { showErr('Total pembagian task (' + fmtAmt(sum) + ') harus sama dengan nilai kontrak (' + fmtAmt(val) + ').'); return; }
         ajax({
-            task: 'save_contract', id: editingId, project_id: fProject.getValue(), subcontractor_id: fSub.getValue(), title: fTitle.getValue(),
-            budget_item_id: fBud.getValue() || 0, contract_value: val, ppn_rate: fPpn.getValue() || 0, pph_rate: fPph.getValue() || 0,
+            task: 'save_contract', id: editingId, project_id: fProject.getValue(), subcontractor_id: fSub.getValue(), material_supply: fMatSupply.getValue() || 'EXCLUDE',
+            budget_item_id: 0, contract_value: val, ppn_rate: fPpn.getValue() || 0, pph_rate: fPph.getValue() || 0,
             retention_pct: fRet.getValue() || 0, dp_pct: fDp.getValue() || 0, start_date: ymd(fStart.getValue()), end_date: ymd(fEnd.getValue()),
-            scope: fScope.getValue(), notes: fNotes.getValue(), tasks: Ext.util.JSON.encode(arr), spk_id: fSpk.getValue() || 0
+            notes: fNotes.getValue(), tasks: Ext.util.JSON.encode(arr), spk_id: 0
         }, function (res) {
             if (res.success) {
                 document.getElementById('editorWdw').style.display = 'none';

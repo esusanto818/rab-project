@@ -299,7 +299,18 @@ if ($scAccess < $scRequired) {
 }
 
 try {
-    switch ($task) {
+    function sc_task_est_sql($db): array {
+    $hasMin = (bool)$db->query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='materials' AND column_name='estimated_price_min' LIMIT 1")->fetchColumn();
+    $mMin = $hasMin ? "LEAST(COALESCE(NULLIF(m.estimated_price_min, 0), bi.unit_price_plan), bi.unit_price_plan)" : "COALESCE(bi.unit_price_plan, 0)";
+    $eMin = $hasMin ? "LEAST(COALESCE(NULLIF(em.default_price_min, 0), bi.unit_price_plan), bi.unit_price_plan)" : "COALESCE(bi.unit_price_plan, 0)";
+    $matMax = "COALESCE((SELECT SUM(tm.qty_budget * COALESCE(bi.unit_price_plan, 0)) FROM public.task_materials tm JOIN public.budget_items bi ON bi.id = tm.budget_item_id WHERE tm.task_id = pt.id), 0)";
+    $matMin = "COALESCE((SELECT SUM(tm.qty_budget * {$mMin}) FROM public.task_materials tm JOIN public.budget_items bi ON bi.id = tm.budget_item_id LEFT JOIN public.materials m ON m.id = bi.material_id WHERE tm.task_id = pt.id), 0)";
+    $expMax = "COALESCE((SELECT SUM(te.amount_budget) FROM public.task_expenses te WHERE te.task_id = pt.id), 0)";
+    $expMin = "COALESCE((SELECT SUM(ROUND(te.amount_budget / NULLIF(bi.unit_price_plan, 0), 3) * {$eMin}) FROM public.task_expenses te JOIN public.budget_items bi ON bi.id = te.budget_item_id LEFT JOIN expense_master em ON em.id = bi.expense_id WHERE te.task_id = pt.id), 0)";
+    return ['mat_min' => $matMin, 'mat_max' => $matMax, 'exp_min' => $expMin, 'exp_max' => $expMax];
+}
+
+switch ($task) {
 
         /* ------------------------------------------------------------------ master untuk combo */
         case 'list_project_options':
@@ -341,10 +352,27 @@ try {
             break;
 
         case 'list_project_tasks':
-            $st = $db->prepare("SELECT id, task_name, start_date, end_date FROM public.project_tasks WHERE project_id = :p ORDER BY start_date ASC, id ASC");
-            $st->execute([':p' => (int)($_REQUEST['project_id'] ?? 0)]);
+            $pid = (int)($_REQUEST['project_id'] ?? 0);
+            $cid = (int)($_REQUEST['contract_id'] ?? 0);
+            $eSql = sc_task_est_sql($db);
+            $st = $db->prepare("
+                SELECT pt.id, pt.task_name, pt.start_date, pt.end_date,
+                       {$eSql['exp_min']} AS exp_min, {$eSql['exp_max']} AS exp_max,
+                       ({$eSql['exp_min']} + {$eSql['mat_min']}) AS inc_min,
+                       ({$eSql['exp_max']} + {$eSql['mat_max']}) AS inc_max
+                FROM public.project_tasks pt
+                WHERE pt.project_id = :p
+                  AND NOT EXISTS (SELECT 1 FROM subcon_contract_tasks sct JOIN subcon_contracts sc ON sc.id = sct.contract_id WHERE sct.task_id = pt.id AND sc.status <> 'Dibatalkan' AND sc.id <> :c)
+                ORDER BY pt.start_date ASC, pt.id ASC
+            ");
+            $st->execute([':p' => $pid, ':c' => $cid]);
             $rows = $st->fetchAll(PDO::FETCH_ASSOC);
-            foreach ($rows as &$r) $r['id'] = (int)$r['id'];
+            foreach ($rows as &$r) {
+                $r['id'] = (int)$r['id'];
+                foreach (['exp_min', 'exp_max', 'inc_min', 'inc_max'] as $k) $r[$k] = sc_f($r[$k]);
+                $r['exp_avg'] = sc_f(($r['exp_min'] + $r['exp_max']) / 2);
+                $r['inc_avg'] = sc_f(($r['inc_min'] + $r['inc_max']) / 2);
+            }
             unset($r);
             sc_send(true, $rows);
             break;
@@ -430,7 +458,7 @@ try {
             $total = (int)$st->fetchColumn();
 
             $st = $db->prepare("
-                SELECT c.id, c.spk_no, c.project_id, p.name AS project_name, c.subcontractor_id, s.name AS subcontractor_name, c.title,
+                SELECT c.id, c.spk_no, c.project_id, p.name AS project_name, c.subcontractor_id, s.name AS subcontractor_name, c.title, COALESCE(c.material_supply, 'EXCLUDE') AS material_supply,
                        c.contract_value, c.ppn_rate, c.pph_rate, c.retention_pct, c.dp_pct, c.start_date, c.end_date, c.status,
                        {$lx}
                        COALESCE(pr.gross,0) AS billed_gross, COALESCE(pr.net,0) AS billed_net, COALESCE(pr.ret,0) AS retention_held,
@@ -592,7 +620,7 @@ try {
             $id   = (int)($_POST['id'] ?? 0);
             $prj  = (int)($_POST['project_id'] ?? 0);
             $sub  = (int)($_POST['subcontractor_id'] ?? 0);
-            $title = trim((string)($_POST['title'] ?? ''));
+            $matSupply = strtoupper(trim((string)($_POST['material_supply'] ?? 'EXCLUDE'))); if (!in_array($matSupply, ['INCLUDE', 'EXCLUDE'], true)) $matSupply = 'EXCLUDE';
             $val  = sc_f($_POST['contract_value'] ?? 0);
             $ppn  = sc_pct($_POST['ppn_rate'] ?? 0, 'Tarif PPN');
             $pph  = sc_pct($_POST['pph_rate'] ?? 0, 'Tarif PPh');
@@ -605,11 +633,11 @@ try {
             $spkId = (int)($_POST['spk_id'] ?? 0) ?: null;      // tautan ke SPK bertipe SUBCON (opsional)
             if ($prj <= 0) throw new ScError('Proyek wajib dipilih.');
             if ($sub <= 0) throw new ScError('Subkontraktor wajib dipilih.');
-            if ($title === '') throw new ScError('Judul / lingkup pekerjaan wajib diisi.');
+            
             if ($val <= 0) throw new ScError('Nilai kontrak harus lebih besar dari 0.');
             if ($sd !== '') sc_date($sd, 'Tanggal mulai'); if ($ed !== '') sc_date($ed, 'Tanggal selesai');
             if ($sd !== '' && $ed !== '' && $ed < $sd) throw new ScError('Tanggal selesai tidak boleh lebih awal dari tanggal mulai.');
-            if (!is_array($rowsIn)) $rowsIn = [];
+            if (!is_array($rowsIn) || !count($rowsIn)) throw new ScError('Minimal satu task proyek wajib dipilih.');
 
             $db->beginTransaction();
             try {
@@ -637,8 +665,9 @@ try {
 
                 // pembagian ke task proyek (kosong = seluruh pekerjaan satu baris)
                 $clean = []; $seen = []; $sum = 0.0;
-                if (!count($rowsIn)) $rowsIn = [['task_id' => 0, 'task_name' => $title, 'task_value' => $val]];
-                $stT = $db->prepare("SELECT task_name FROM public.project_tasks WHERE id = :t AND project_id = :p");
+                $taskTitles = []; $stTaskUsed = $db->prepare("SELECT sc.spk_no FROM subcon_contract_tasks sct JOIN subcon_contracts sc ON sc.id = sct.contract_id WHERE sct.task_id = :t AND sc.status <> 'Dibatalkan' AND sc.id <> :x LIMIT 1");
+                $eSql = sc_task_est_sql($db);
+                $stT = $db->prepare("SELECT pt.task_name, {$eSql['exp_max']} AS exp_max, ({$eSql['exp_max']} + {$eSql['mat_max']}) AS inc_max FROM public.project_tasks pt WHERE pt.id = :t AND pt.project_id = :p");
                 // pemetaan task -> item lingkup SPK (opsional): nilai task = jumlah item lingkup, klaim memakai qty + inspeksi
                 $wiMap = []; $seenWi = [];
                 $anyWi = false; foreach ($rowsIn as $r0) { if ((int)($r0['work_item_id'] ?? 0) > 0) $anyWi = true; }
@@ -669,12 +698,19 @@ try {
                             $seen[$tid] = true;
                         }
                         $stT->execute([':t' => $tid, ':p' => $prj]);
-                        $tn = $stT->fetchColumn();
-                        if ($tn === false) throw new ScError("{$no}: task bukan milik proyek ini.");
+                        $tRow = $stT->fetch(PDO::FETCH_ASSOC);
+                        if (!$tRow) throw new ScError("{$no}: task bukan milik proyek ini.");
+                        $tn = $tRow['task_name'];
+                        $maxAllowed = ($matSupply === 'INCLUDE') ? sc_f($tRow['inc_max']) : sc_f($tRow['exp_max']);
+                        if ($maxAllowed > 0 && $tv > $maxAllowed + SC_EPS) {
+                            throw new ScError("{$no}: nilai task '" . $tn . "' (" . number_format($tv, 2) . ") melebihi batas maksimum estimasi proyek (" . number_format($maxAllowed, 2) . ").");
+                        }
+                        $stTaskUsed->execute([':t' => $tid, ':x' => $id]); $usedSpk = $stTaskUsed->fetchColumn(); if ($usedSpk !== false) throw new ScError("{$no}: task '{$tn}' sudah dipakai di SPK {$usedSpk}.");
                     } else {
-                        $tn = trim((string)($r['task_name'] ?? '')) ?: $title;
+                        throw new ScError("{$no}: Task Proyek wajib dipilih.");
                     }
                     if ($wRow) { $tn = $wRow['description']; }
+                    if ($tn !== '' && !in_array($tn, $taskTitles, true)) $taskTitles[] = $tn;
                     $sum += $tv;
                     $clean[] = ['tid' => $tid, 'name' => $tn, 'val' => $tv, 'wid' => $wid, 'notes' => trim((string)($r['notes'] ?? '')) ?: null];
                 }
@@ -697,13 +733,14 @@ try {
                     }
                 }
 
-                $v = [':p' => $prj, ':s' => $sub, ':t' => $title, ':sc' => $scope, ':b' => $bid, ':val' => $val, ':ppn' => $ppn, ':pph' => $pph,
+                $title = trim((string)($_POST['title'] ?? '')); if ($title === '') { $title = implode(', ', $taskTitles); if (mb_strlen($title) > 250) $title = mb_substr($title, 0, 247) . '...'; }
+                $v = [':p' => $prj, ':s' => $sub, ':t' => $title, ':ms' => $matSupply, ':sc' => $scope, ':b' => $bid, ':val' => $val, ':ppn' => $ppn, ':pph' => $pph,
                       ':ret' => $ret, ':dp' => $dp, ':sd' => $sd !== '' ? $sd : null, ':ed' => $ed !== '' ? $ed : null, ':n' => $notes];
                 if ($id > 0) {
                     $c0 = sc_contract($db, $id, true);
                     if ($c0['status'] !== 'Draft') throw new ScError('Hanya SPK berstatus Draft yang dapat diubah.');
                     $v[':id'] = $id;
-                    $db->prepare("UPDATE subcon_contracts SET project_id=:p, subcontractor_id=:s, title=:t, scope=:sc, budget_item_id=:b, contract_value=:val,
+                    $db->prepare("UPDATE subcon_contracts SET project_id=:p, subcontractor_id=:s, title=:t, material_supply=:ms, scope=:sc, budget_item_id=:b, contract_value=:val,
                                          ppn_rate=:ppn, pph_rate=:pph, retention_pct=:ret, dp_pct=:dp, start_date=CAST(:sd AS date), end_date=CAST(:ed AS date),
                                          notes=:n, updated_at=NOW() WHERE id=:id")->execute($v);
                     $db->prepare("DELETE FROM subcon_contract_tasks WHERE contract_id = :id")->execute([':id' => $id]);
@@ -712,12 +749,13 @@ try {
                     if (!function_exists('CreateRefNo')) throw new Exception('CreateRefNo() tidak tersedia.');
                     $spk = CreateRefNo('subcon_contracts', 'spk_no', 'SPK');
                     $v[':no'] = $spk; $v[':cb'] = sc_uid();
-                    $st = $db->prepare("INSERT INTO subcon_contracts (spk_no, project_id, subcontractor_id, title, scope, budget_item_id, contract_value, ppn_rate, pph_rate,
+                    $st = $db->prepare("INSERT INTO subcon_contracts (spk_no, project_id, subcontractor_id, title, material_supply, scope, budget_item_id, contract_value, ppn_rate, pph_rate,
                                                retention_pct, dp_pct, start_date, end_date, notes, status, created_by)
-                                        VALUES (:no,:p,:s,:t,:sc,:b,:val,:ppn,:pph,:ret,:dp,CAST(:sd AS date),CAST(:ed AS date),:n,'Draft',:cb) RETURNING id");
+                                        VALUES (:no,:p,:s,:t,:ms,:sc,:b,:val,:ppn,:pph,:ret,:dp,CAST(:sd AS date),CAST(:ed AS date),:n,'Draft',:cb) RETURNING id");
                     $st->execute($v);
                     $id = (int)$st->fetchColumn();
                 }
+                if ($db->query("SELECT to_regclass('public.subcon_contract_materials') IS NOT NULL")->fetchColumn()) { $sm = ($matSupply === 'INCLUDE') ? 'SUBCON' : 'COMPANY'; $db->prepare("UPDATE public.subcon_contract_materials SET material_supply_by = :sm WHERE contract_id = :id")->execute([':sm' => $sm, ':id' => $id]); }
                 if (sc_has_spk_link($db)) {
                     $db->prepare("UPDATE subcon_contracts SET spk_id = CAST(:spk AS integer) WHERE id = :id")->execute([':spk' => $spkId, ':id' => $id]);
                 }
@@ -1237,8 +1275,11 @@ try {
                     $st->execute([':p' => $pid]);
                     $pr = $st->fetch(PDO::FETCH_ASSOC);
                     if (!$pr || (int)$pr['contract_id'] !== $cid || $pr['status'] !== 'Disetujui') throw new ScError('Pilih prestasi yang sudah disetujui pada SPK ini.');
-                    $st = $db->prepare("SELECT COALESCE(SUM(amount),0) FROM subcon_payments WHERE progress_id = :p AND status = 'Posted'");
-                    $st->execute([':p' => $pid]);
+                    // termasuk pembayaran lama yang dibuat lewat modul Invoice Subkon
+                    $st = $db->prepare("SELECT COALESCE((SELECT SUM(amount) FROM subcon_payments WHERE progress_id = :p AND status = 'Posted'), 0)
+                        + COALESCE((SELECT SUM(y.amount) FROM subcon_invoice_payments y JOIN subcon_invoices i ON i.id = y.invoice_id
+                                    WHERE i.progress_id = :p2 AND y.status = 'Posted'), 0)");
+                    $st->execute([':p' => $pid, ':p2' => $pid]);
                     $out = sc_f((float)$pr['net_payable'] - (float)$st->fetchColumn());
                     if ($amt > $out + SC_EPS) throw new ScError('Pembayaran melebihi sisa hutang prestasi ' . $pr['ref_no'] . ' (' . number_format($out, 2) . ').');
                     $rule = 'SUBCON_PAY';

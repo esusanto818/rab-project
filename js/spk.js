@@ -5,7 +5,7 @@
                   Aturan: SPK baru dapat DITERBITKAN setelah proyek menerima pembayaran termin; qty tiap material dibatasi kuota
                   = qty RAB x (% kontrak dibayar x 2), maks 100% (dihitung server). Warehouse Issuing proyek wajib memilih SPK.
                   Alur status: Draft -> Diterbitkan -> Selesai ; Dibatalkan dari Draft / Diterbitkan yang belum dipakai issue.
-                  Pola mengikuti po.js / warehouse.issuing.js (template many-template-icn.php).
+                  Pola mengikuti po.js / warehouse.issuing.js?v=20261222g
   Backend       : /proyek/php-crud/spkCRD.php  (kuota: php-func/function.spk.php)
 */
 
@@ -480,7 +480,11 @@ Ext.onReady(function () {
             var hdr = document.createElement('div'); hdr.id = 'spkHdrForm'; hdr.style.cssText = 'margin-bottom:2px;';
             g.parentNode.insertBefore(hdr, g);
             var taskBox = document.createElement('div'); taskBox.id = 'spkTaskBox'; taskBox.style.cssText = 'margin:8px 4px;padding:10px;background:#172936;border:1px solid #29495b;border-radius:4px;color:#dcebf0;';
-            taskBox.innerHTML = '<b>Task Proyek (wajib)</b><div><select id="spkTaskSelect"><option value="">Pilih proyek terlebih dahulu...</option></select><button type="button" id="spkAddTask">+ Tambah Task</button></div><div id="spkTaskList"></div>';
+            taskBox.innerHTML = '<div style="font-weight:700;margin-bottom:6px;">Task Proyek (wajib)</div>' +
+                '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                '<select id="spkTaskSelect" style="min-width:340px;max-width:520px;height:32px;padding:4px 8px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:12.5px;"><option value="">Pilih proyek terlebih dahulu...</option></select>' +
+                '<button type="button" id="spkAddTask" style="height:32px;padding:0 14px;background:#2563eb;color:#ffffff;border:none;border-radius:4px;font-size:12.5px;font-weight:600;cursor:pointer;">+ Tambah Task</button>' +
+                '</div><div id="spkTaskAllocInfo" style="margin:6px 0;font-size:12px;"></div><div id="spkTaskList"></div>';
             g.parentNode.insertBefore(taskBox, g);
             var q = document.createElement('div'); q.id = 'spkQuotaInfo'; q.style.cssText = 'margin:2px 4px 6px 4px;';
             g.parentNode.insertBefore(q, g);
@@ -498,37 +502,71 @@ Ext.onReady(function () {
                 if (!id) { showErr('Pilih task proyek terlebih dahulu.'); return; }
                 if (selectedTasks.some(function(t){ return parseInt(t.id,10) === id; })) { showErr('Task sudah ada di daftar SPK.'); return; }
                 var opt = taskSelect.options[taskSelect.selectedIndex];
-                selectedTasks.push({id:id, task_name:opt.getAttribute('data-name') || opt.text, description:opt.getAttribute('data-description') || '', status:opt.getAttribute('data-status') || '', start_date:opt.getAttribute('data-start') || '', end_date:opt.getAttribute('data-end') || ''});
+                var cid = parseInt(opt.getAttribute('data-contract-id'), 10) || 0;
+                var used = opt.getAttribute('data-used-spk') || '';
+                if (cid > 0 && used) { showErr('Task subkon ini sudah memiliki SPK aktif (' + used + ').'); return; }
+                if (selectedTasks.length > 0 && (parseInt(selectedTasks[0].subcon_contract_id, 10) || 0) !== cid) { showErr('Tidak dapat mencampur task Subkon dengan task Kerja Sendiri (atau beda kontrak) dalam satu SPK.'); return; }
+                selectedTasks.push({id:id, task_name:opt.getAttribute('data-name') || opt.text, description:opt.getAttribute('data-description') || '', status:opt.getAttribute('data-status') || '', start_date:opt.getAttribute('data-start') || '', end_date:opt.getAttribute('data-end') || '', subcon_contract_id:cid||null, subcontractor_id:parseInt(opt.getAttribute('data-subcon-id'),10)||null, subcontractor_name:opt.getAttribute('data-subcon-name')||'', contract_no:opt.getAttribute('data-contract-no')||'', contract_status:opt.getAttribute('data-contract-status')||'', material_supply:opt.getAttribute('data-material-supply')||'EXCLUDE'});
                 renderSelectedTasks();
             };
         }
     })();
 
+    function syncTaskExec() {
+        if (!fType) return;
+        var subs = selectedTasks.filter(function(t){ return parseInt(t.subcon_contract_id, 10) > 0; });
+        var el = document.getElementById('spkTaskAllocInfo');
+        if (subs.length > 0) {
+            var f = subs[0]; fType.setValue('SUBCON'); fType.disable(); onTypeChange();
+            if (f.subcontractor_id) subconDs.load({ callback: function () { fSubcon.setValue(parseInt(f.subcontractor_id, 10)); fSubcon.disable(); } });
+            if (f.start_date && !fStart.getValue()) fStart.setValue(Date.parseDate(f.start_date, 'Y-m-d'));
+            if (f.end_date && !fEnd.getValue()) fEnd.setValue(Date.parseDate(f.end_date, 'Y-m-d'));
+            if (el) el.innerHTML = '<span style="color:#2bc1e2;font-weight:bold">&#10003; Porsi Subkontraktor:</span> ' + enc(f.subcontractor_name || '-') + ' | Kontrak: <b>' + enc(f.contract_no || '-') + '</b> (' + enc(f.contract_status || '-') + ') | ' + (f.material_supply === 'INCLUDE' ? 'Material Include (By Subcon)' : 'Material Exclude (By Company)');
+        } else {
+            fType.setValue('INTERNAL'); fType.disable(); onTypeChange();
+            if (fSubcon) fSubcon.enable();
+            if (el) el.innerHTML = selectedTasks.length ? '<span style="color:#00ff4c;font-weight:bold">&#10003; Porsi Kerja Sendiri (Internal)</span>' : '<span style="color:#9ab6c4">Pilih task proyek: sistem otomatis mendeteksi porsi Subkon atau Kerja Sendiri.</span>';
+        }
+    }
     function renderSelectedTasks() {
         if (!taskListDiv) return;
-        if (!selectedTasks.length) { taskListDiv.innerHTML = '<div >Belum ada task dipilih.</div>'; return; }
-        var html = '<table style="width:100%;border-collapse:collapse"><thead><tr style="text-align:left;border-bottom:1px solid #365567"><th style="padding:5px">Task</th><th style="padding:5px">Jadwal</th><th style="padding:5px">Status</th><th></th></tr></thead><tbody>';
-        selectedTasks.forEach(function(t, idx) { html += '<tr><td>' + enc(t.task_name) + '</td><td>' + enc(t.start_date || '-') + ' - ' + enc(t.end_date || '-') + '</td><td>' + enc(t.status || 'Belum Mulai') + '</td><td><button type="button" data-spk-task-index="' + idx + '" >Hapus</button></td></tr>'; });
+        if (!selectedTasks.length) { taskListDiv.innerHTML = '<div style="margin-top:6px">Belum ada task dipilih.</div>'; syncTaskExec(); return; }
+        var html = '<table style="width:100%;border-collapse:collapse;margin-top:6px"><thead><tr style="text-align:left;border-bottom:1px solid #365567"><th style="padding:5px">Task</th><th style="padding:5px">Pelaksana (Otomatis)</th><th style="padding:5px">Jadwal</th><th style="padding:5px">Status</th><th></th></tr></thead><tbody>';
+        selectedTasks.forEach(function(t, idx) {
+            var b = parseInt(t.subcon_contract_id, 10) > 0 ? '<span style="color:#2bc1e2;font-weight:bold">Subkon: ' + enc(t.subcontractor_name || '-') + ' (' + enc(t.contract_no || '-') + ')</span>' : '<span style="color:#00ff4c;font-weight:bold">Kerja Sendiri</span>';
+            html += '<tr><td style="padding:4px 5px">' + enc(t.task_name) + '</td><td style="padding:4px 5px">' + b + '</td><td style="padding:4px 5px">' + enc(t.start_date || '-') + ' s/d ' + enc(t.end_date || '-') + '</td><td style="padding:4px 5px">' + enc(t.status || 'Belum Mulai') + '</td><td><button type="button" data-spk-task-index="' + idx + '" >Hapus</button></td></tr>';
+        });
         taskListDiv.innerHTML = html + '</tbody></table>';
         var buttons = taskListDiv.querySelectorAll('button[data-spk-task-index]');
         for (var i=0;i<buttons.length;i++) buttons[i].onclick = function(){
             var gone = selectedTasks.splice(parseInt(this.getAttribute('data-spk-task-index'),10),1)[0];
-            // baris material yang tertaut ke task yang dilepas kembali menjadi "umum"
             if (gone) { itemDs.each(function (r) { if ((parseInt(r.get('task_id'), 10) || 0) === parseInt(gone.id, 10)) { r.set('task_id', 0); r.set('task_name', ''); } }); }
             renderSelectedTasks();
         };
+        syncTaskExec();
     }
     function loadProjectTasks(projectId, existing) {
-        selectedTasks = (existing || []).map(function(t){ return {id:parseInt(t.id || t.task_id,10),task_name:t.task_name || '',description:t.description || '',start_date:t.start_date || '',end_date:t.end_date || '',status:t.status || ''}; });
+        selectedTasks = (existing || []).map(function(t){ return {id:parseInt(t.id || t.task_id,10),task_name:t.task_name || '',description:t.description || '',start_date:t.start_date || '',end_date:t.end_date || '',status:t.status || '',subcon_contract_id:t.subcon_contract_id||null,subcontractor_id:t.subcontractor_id||null,subcontractor_name:t.subcontractor_name||'',contract_no:t.contract_no||'',contract_status:t.contract_status||'',material_supply:t.material_supply||'EXCLUDE'}; });
         if (taskSelect) taskSelect.innerHTML = '<option value="">Memuat task proyek...</option>';
         if (!projectId) { if(taskSelect) taskSelect.innerHTML='<option value="">Pilih proyek terlebih dahulu...</option>'; renderSelectedTasks(); return; }
         ajax({action:'lookup_tasks',project_id:projectId,exclude_id:editingId},function(res){
             if(!res.success){showErr(res.message || 'Gagal memuat task proyek.');return;}
-            if(taskSelect){ var opts='<option value="">Pilih task proyek...</option>'; (res.data || []).forEach(function(t){opts+='<option value="'+enc(t.id)+'" data-name="'+enc(t.task_name)+'" data-description="'+enc(t.description || '')+'" data-status="'+enc(t.status || '')+'" data-start="'+enc(t.start_date || '')+'" data-end="'+enc(t.end_date || '')+'">'+enc(t.task_name)+' ('+enc(t.status || 'Belum Mulai')+')</option>';}); taskSelect.innerHTML=opts; }
+            var tMap = {};
+            if(taskSelect){
+                var opts='<option value="">Pilih task proyek...</option>';
+                (res.data || []).forEach(function(t){
+                    tMap[parseInt(t.id, 10)] = t;
+                    var isSub = parseInt(t.subcon_contract_id, 10) > 0;
+                    var tag = isSub ? ' [Subkon: ' + (t.subcontractor_name || '-') + ' - ' + (t.contract_no || '-') + ']' : ' [Kerja Sendiri]';
+                    if (t.used_spk_no) tag += ' (SPK: ' + t.used_spk_no + ')';
+                    opts += '<option value="'+enc(t.id)+'" data-name="'+enc(t.task_name)+'" data-description="'+enc(t.description || '')+'" data-status="'+enc(t.status || '')+'" data-start="'+enc(t.start_date || '')+'" data-end="'+enc(t.end_date || '')+'" data-contract-id="'+enc(t.subcon_contract_id || '')+'" data-contract-no="'+enc(t.contract_no || '')+'" data-contract-status="'+enc(t.contract_status || '')+'" data-subcon-id="'+enc(t.subcontractor_id || '')+'" data-subcon-name="'+enc(t.subcontractor_name || '')+'" data-material-supply="'+enc(t.material_supply || 'EXCLUDE')+'" data-used-spk="'+enc(t.used_spk_no || '')+'">'+enc(t.task_name)+enc(tag)+'</option>';
+                });
+                taskSelect.innerHTML=opts;
+            }
+            selectedTasks.forEach(function(st){ var m = tMap[parseInt(st.id, 10)]; if (m) { st.subcon_contract_id = m.subcon_contract_id; st.subcontractor_id = m.subcontractor_id; st.subcontractor_name = m.subcontractor_name; st.contract_no = m.contract_no; st.contract_status = m.contract_status; st.material_supply = m.material_supply; } });
             renderSelectedTasks();
         });
     }
-
     function ensureHdrForm() {
         if (hdrForm) { hdrForm.doLayout(); matBar.doLayout(); return; }
 
@@ -571,21 +609,31 @@ Ext.onReady(function () {
                     if (!fProject.getValue()) { showErr('Pilih proyek terlebih dahulu.'); return false; }
                     materialDs.baseParams.project_id = fProject.getValue();
                     materialDs.baseParams.exclude_id = editingId;
+                    materialDs.baseParams.task_ids = selectedTasks.map(function (t) { return t.id; }).join(',');
                 }
             }
         });
 
 
         matBar = new Ext.Panel({
-            renderTo: 'spkMatBar', border: false, layout: 'column', bodyStyle: 'padding:2px',
+            renderTo: 'spkMatBar', border: false, layout: 'column', bodyStyle: 'padding:4px 4px 2px 4px',
             items: [
-                { columnWidth: 0.45, layout: 'form', border: false, hideLabels: true, items: [fMat] },
-                { width: 150, border: false, bodyStyle: 'padding-left:6px', items: [new Ext.Button({ text: '<span style="font-size:13px; font-weight:400; padding: 10 10">+ Tambah Material</span>' , handler: addMaterial })] },
-                { width: 210, border: false, bodyStyle: 'padding-left:6px', items: [new Ext.Button({ text: '<span style="font-weight:400; font-size:13px; padding: 10 10">+ Semua Material (Qty Maks)</span>' , handler: addAllMaterials })] },     
-                { columnWidth: 0.4, border: false, bodyStyle: 'padding:6px 0 0 8px; font-size:11px',
+                { columnWidth: 0.36, layout: 'form', border: false, hideLabels: true, items: [fMat] },
+                { width: 390, border: false, bodyStyle: 'padding-left:8px;',
+                  html: '<div style="display:flex;align-items:center;gap:8px;height:26px;">' +
+                        '<button type="button" id="spkBtnAddMat" style="height:28px;padding:0 12px;background:#2563eb;color:#fff;border:none;border-radius:4px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;">+ Tambah Material</button>' +
+                        '<button type="button" id="spkBtnAddAllMat" style="height:28px;padding:0 12px;background:#0d9488;color:#fff;border:none;border-radius:4px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;">+ Semua Material (Qty Maks)</button>' +
+                        '</div>' },
+                { columnWidth: 0.64, border: false, bodyStyle: 'padding:2px 0 0 6px; font-size:11px; color:#94a3b8; line-height:1.3;',
                   html: 'Qty SPK otomatis = kuota tersedia (maksimum), bisa dikurangi. Kuota = qty RAB x (% kontrak dibayar x 2).' }
             ]
         });
+        setTimeout(function () {
+            var b1 = document.getElementById('spkBtnAddMat');
+            var b2 = document.getElementById('spkBtnAddAllMat');
+            if (b1) b1.onclick = addMaterial;
+            if (b2) b2.onclick = addAllMaterials;
+        }, 50);
         onTypeChange();
     }
 
@@ -648,22 +696,42 @@ Ext.onReady(function () {
 
     function addAllMaterials() {
         if (!fProject.getValue()) { showErr('Pilih proyek terlebih dahulu.'); return; }
-        ajax({ action: 'lookup_materials', project_id: fProject.getValue(), exclude_id: editingId }, function (res) {
+        if (!selectedTasks.length) { showErr('Tambahkan minimal satu Task Proyek terlebih dahulu sebelum memuat material per task.'); return; }
+        var tids = selectedTasks.map(function (t) { return t.id; }).join(',');
+        ajax({ action: 'lookup_materials', project_id: fProject.getValue(), exclude_id: editingId, task_ids: tids }, function (res) {
             if (!res.success) { showErr(res.message || 'Gagal memuat material.'); return; }
             var added = 0, skippedNoQuota = 0;
+            var remByMat = {};
             Ext.each(res.data || [], function (m) {
-                var avail = parseFloat(m.available) || 0;
-                if (itemDs.findBy(function (r) { return matKey(r) === String(m.material_id) + '|0|COMPANY'; }) >= 0) { return; }
-                if (avail <= 0) { skippedNoQuota++; return; }
-                itemDs.add(new itemDs.recordType({
-                    material_id: m.material_id, material_code: m.material_code, material_name: m.material_name, unit: m.unit,
-                    rab_qty: parseFloat(m.rab_qty) || 0, cap_qty: parseFloat(m.cap_qty) || 0, stock_available: parseFloat(m.stock_available) || 0, quota_available: parseFloat(m.quota_available) || 0, available: avail, qty: avail, notes: '',
-                    task_id: 0, task_name: '', supply_source: 'COMPANY'
-                }));
-                added++;
+                var mid = String(m.material_id);
+                var usedOther = 0;
+                itemDs.each(function (r) {
+                    if (String(r.get('material_id')) === mid && (r.get('supply_source') || 'COMPANY') !== 'SUBCON') {
+                        usedOther += parseFloat(r.get('qty')) || 0;
+                    }
+                });
+                remByMat[mid] = Math.max(0, (parseFloat(m.available) || 0) - usedOther);
+                var links = (m.task_links && m.task_links.length) ? m.task_links : [{ task_id: selectedTasks[0].id, task_name: selectedTasks[0].task_name, qty_task: 0 }];
+                Ext.each(links, function (lk) {
+                    var tid = parseInt(lk.task_id, 10) || 0;
+                    var key = mid + '|' + tid + '|COMPANY';
+                    if (itemDs.findBy(function (r) { return matKey(r) === key; }) >= 0) { return; }
+                    if (remByMat[mid] <= EPS) { skippedNoQuota++; return; }
+                    var qTask = parseFloat(lk.qty_task) || 0;
+                    var rawTake = (links.length > 1 && qTask > 0) ? Math.min(remByMat[mid], qTask) : remByMat[mid];
+                    var take = Math.min(remByMat[mid], Math.ceil(rawTake - EPS));
+                    if (take <= EPS) { return; }
+                    remByMat[mid] = Math.max(0, remByMat[mid] - take);
+                    itemDs.add(new itemDs.recordType({
+                        material_id: m.material_id, material_code: m.material_code, material_name: m.material_name, unit: m.unit,
+                        rab_qty: parseFloat(m.rab_qty) || 0, cap_qty: parseFloat(m.cap_qty) || 0, stock_available: parseFloat(m.stock_available) || 0, quota_available: parseFloat(m.quota_available) || 0, available: parseFloat(m.available) || 0,
+                        qty: take, notes: '', task_id: tid, task_name: lk.task_name || '', supply_source: 'COMPANY'
+                    }));
+                    added++;
+                });
             });
-            if (!added) { showErr('Tidak ada material yang bisa ditambahkan' + (skippedNoQuota ? ' (' + skippedNoQuota + ' material tanpa kuota tersedia).' : '.')); return; }
-            Ext.Msg.alert('Material ditambahkan', added + ' material ditambahkan dengan qty maksimum.' +
+            if (!added) { showErr('Tidak ada material untuk task terpilih yang bisa ditambahkan' + (skippedNoQuota ? ' (' + skippedNoQuota + ' material tanpa kuota tersedia).' : '.')); return; }
+            Ext.Msg.alert('Material ditambahkan', added + ' material sesuai task terpilih ditambahkan dengan qty maksimum.' +
                           (skippedNoQuota ? ' ' + skippedNoQuota + ' material dilewati karena tidak ada kuota tersedia.' : ''));
         });
     }

@@ -3,7 +3,7 @@ _(otomatis; jangan edit. Sumber: php-crud/project.progressCRD.php, 447 baris)_
 
 ## File terkait
 - backend: `php-crud/project.progressCRD.php`
-- js: `js/project.progress.js`
+- js: `js/project.progress.js?v=20261222c
 - view: `views/project.progress.php`
 
 ## Action/task yang tersedia

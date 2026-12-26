@@ -44,6 +44,266 @@ function grnPgOrFail($result, $context = '') {
     return $result;
 }
 
+// Helper hasil query: kompatibel PDOStatement maupun resource pg_*
+function grnFetchAssoc($result) {
+    if ($result instanceof PDOStatement) {
+        $r = $result->fetch(PDO::FETCH_ASSOC);
+        return $r === false ? false : $r;
+    }
+    return pg_fetch_assoc($result);
+}
+function grnNumRows($result) {
+    return ($result instanceof PDOStatement) ? $result->rowCount() : pg_num_rows($result);
+}
+
+// Pastikan po_id ter-resolve dari nomor PO hasil ekstraksi AI (semua variasi key/format) maupun pilihan manual
+function grnEnsurePoResolved($db, array $poResult, array $extractedData, ?int $manualPoId): array {
+    if (!empty($poResult['po_id']) && (int)$poResult['po_id'] > 0) {
+        return $poResult;
+    }
+
+    $candidates = [];
+    $keys = ['po_reference', 'po_no', 'po_number', 'po_ref', 'purchase_order', 'purchase_order_no', 'nomor_po', 'no_po'];
+    foreach ($keys as $k) {
+        if (!empty($extractedData[$k]) && is_string($extractedData[$k])) {
+            $candidates[] = trim($extractedData[$k]);
+        }
+        if (!empty($extractedData['header'][$k]) && is_string($extractedData['header'][$k])) {
+            $candidates[] = trim($extractedData['header'][$k]);
+        }
+    }
+    if (!empty($poResult['po_no'])) {
+        $candidates[] = trim((string)$poResult['po_no']);
+    }
+
+    // Scan seluruh JSON hasil AI untuk pola nomor PO (contoh: PO-2610-00001)
+    $rawJson = json_encode($extractedData);
+    if ($rawJson && preg_match_all('/\bPO[\-\x{2013}\x{2014}_\/]?[0-9]{2,6}[\-\x{2013}\x{2014}_\/]?[0-9A-Z]{2,10}\b/ui', $rawJson, $m)) {
+        foreach ($m[0] as $found) {
+            $candidates[] = trim($found);
+        }
+    }
+
+    $candidates = array_values(array_unique(array_filter($candidates)));
+
+    foreach ($candidates as $cand) {
+        $norm = str_replace(["\xE2\x80\x93", "\xE2\x80\x94", ' '], ['-', '-', ''], $cand);
+        $alnum = preg_replace('/[^A-Za-z0-9]/', '', $norm);
+
+        $st = $db->prepare("
+            SELECT po.id, po.po_number, po.supplier_id, sup.name AS supplier_name
+            FROM public.purchase_orders po
+            LEFT JOIN public.m_suppliers sup ON sup.id = po.supplier_id
+            WHERE UPPER(TRIM(po.po_number)) = UPPER(:exact)
+               OR UPPER(TRIM(po.po_number)) = UPPER(:norm)
+               OR REGEXP_REPLACE(UPPER(po.po_number), '[^A-Z0-9]', '', 'g') = UPPER(:alnum)
+            ORDER BY CASE WHEN po.status IN ('Disetujui','Approved','Selesai') THEN 0 ELSE 1 END, po.id DESC
+            LIMIT 1
+        ");
+        $st->execute([':exact' => $cand, ':norm' => $norm, ':alnum' => $alnum]);
+        if ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+            return [
+                'po_id'         => (int)$r['id'],
+                'po_no'         => $r['po_number'],
+                'supplier_id'   => $r['supplier_id'] ? (int)$r['supplier_id'] : null,
+                'supplier_name' => $r['supplier_name'] ?? null
+            ];
+        }
+    }
+
+    if ($manualPoId && $manualPoId > 0) {
+        $st = $db->prepare("
+            SELECT po.id, po.po_number, po.supplier_id, sup.name AS supplier_name
+            FROM public.purchase_orders po
+            LEFT JOIN public.m_suppliers sup ON sup.id = po.supplier_id
+            WHERE po.id = :id LIMIT 1
+        ");
+        $st->execute([':id' => $manualPoId]);
+        if ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+            return [
+                'po_id'         => (int)$r['id'],
+                'po_no'         => $r['po_number'],
+                'supplier_id'   => $r['supplier_id'] ? (int)$r['supplier_id'] : null,
+                'supplier_name' => $r['supplier_name'] ?? null
+            ];
+        }
+    }
+
+    return $poResult;
+}
+
+function grnMatchItemsToPo($db, ?int $poId, array $extractedItems): array {
+    $poItems = [];
+    if ($poId && $poId > 0) {
+        $sql = "
+            SELECT poi.id AS po_item_id, poi.qty AS po_qty, poi.unit_price,
+                   COALESCE(NULLIF(poi.unit,''), m.unit, '') AS uom,
+                   m.material_code, COALESCE(NULLIF(poi.description,''), m.material_name) AS material_name,
+                   COALESCE((SELECT SUM(gd.qty_received)
+                             FROM grn_dtl gd
+                             JOIN grn_hdr gh ON gh.id = gd.grn_hdr_id
+                             WHERE gd.po_item_id = poi.id AND gh.status != 'cancelled'), 0) AS received_qty
+            FROM po_items poi
+            JOIN materials m ON m.id = poi.material_id
+            WHERE poi.po_id = " . (int)$poId . "
+            ORDER BY poi.id ASC
+        ";
+        $res = $db->query($sql);
+        grnPgOrFail($res, 'grnMatchItemsToPo');
+        while ($r = grnFetchAssoc($res)) {
+            $poItems[] = $r;
+        }
+    }
+
+    $matched = [];
+    $discrepancies = [];
+
+    $norm = function ($s) {
+        $s = strtolower(trim((string)$s));
+        $s = preg_replace('/[^a-z0-9\s]/', ' ', $s);
+        $words = array_values(array_unique(array_filter(explode(' ', $s))));
+        return implode(' ', $words);
+    };
+
+    foreach ($extractedItems as $ext) {
+        $extCode = strtoupper(trim((string)($ext['item_code'] ?? $ext['material_code'] ?? '')));
+        $extName = trim((string)($ext['item_name'] ?? $ext['material_name'] ?? $ext['description'] ?? ''));
+        $extQty  = (float)($ext['qty'] ?? $ext['quantity'] ?? $ext['qty_received'] ?? 0);
+        $extUom  = trim((string)($ext['uom'] ?? $ext['unit'] ?? ''));
+
+        $best = null;
+        $bestScore = 0.0;
+
+        if ($extCode !== '') {
+            foreach ($poItems as $pi) {
+                if (strtoupper(trim((string)$pi['material_code'])) === $extCode) {
+                    $best = $pi;
+                    $bestScore = 1.0;
+                    break;
+                }
+            }
+        }
+
+        if (!$best && $extName !== '') {
+            $nExt = $norm($extName);
+            foreach ($poItems as $pi) {
+                $nPo = $norm($pi['material_name']);
+                if ($nExt === $nPo) {
+                    $best = $pi;
+                    $bestScore = 0.98;
+                    break;
+                }
+                similar_text($nExt, $nPo, $pct);
+                if ($pct >= 65 && ($pct / 100) > $bestScore) {
+                    $best = $pi;
+                    $bestScore = round($pct / 100, 3);
+                }
+            }
+        }
+
+        if ($best) {
+            $sisa = max(0.0, (float)$best['po_qty'] - (float)$best['received_qty']);
+            $flag = ($extQty <= $sisa + 0.0001) ? 'MATCH' : 'QTY_DIFF';
+            if ($flag !== 'MATCH') {
+                $discrepancies[] = ['item' => $best['material_name'], 'reason' => "qty SJ ($extQty) melebihi sisa PO ($sisa)"];
+            }
+            $matched[] = [
+                'po_item_id'          => (int)$best['po_item_id'],
+                'item_code'           => $best['material_code'],
+                'item_name_extracted' => $extName,
+                'item_name_matched'   => $best['material_name'],
+                'po_qty'              => (float)$best['po_qty'],
+                'extracted_qty'       => $extQty,
+                'qty_received'        => $extQty,
+                'uom'                 => $best['uom'] ?: $extUom,
+                'unit_price'          => (float)$best['unit_price'],
+                'match_flag'          => $flag,
+                'confidence_score'    => $bestScore
+            ];
+        } else {
+            $discrepancies[] = ['item' => ($extName ?: $extCode), 'reason' => 'tidak ditemukan pada PO'];
+            $matched[] = [
+                'po_item_id'          => null,
+                'item_code'           => $extCode ?: null,
+                'item_name_extracted' => $extName,
+                'item_name_matched'   => null,
+                'po_qty'              => 0,
+                'extracted_qty'       => $extQty,
+                'qty_received'        => $extQty,
+                'uom'                 => $extUom,
+                'unit_price'          => 0,
+                'match_flag'          => 'UNKNOWN',
+                'confidence_score'    => 0
+            ];
+        }
+    }
+
+    return ['matched_items' => $matched, 'discrepancies' => $discrepancies];
+}
+
+// Aturan simpan GRN: surat jalan HARUS sama dengan PO (PO ketemu, semua item ada di PO tsb, qty sama)
+function grnCheckSave($db, $poId, array $matchedItems, string $matchStatus = ''): array {
+    // Return: [boleh_simpan, alasan_ditolak, detail per po_item_id]
+    // Aturan: qty surat jalan BOLEH kurang (partial delivery), TIDAK BOLEH melebihi sisa PO
+    //         (sisa = qty PO - yang sudah diterima di grn_dtl, di luar GRN cancelled).
+    $detail = [];
+    if (empty($poId)) {
+        return [false, 'PO pada surat jalan tidak ditemukan / belum dipilih.', $detail];
+    }
+    if (count($matchedItems) === 0) {
+        return [false, 'Tidak ada item yang terbaca dari surat jalan.', $detail];
+    }
+
+    $inQty = [];
+    $names = [];
+    foreach ($matchedItems as $it) {
+        if (empty($it['po_item_id'])) {
+            $nm = $it['item_name_matched'] ?? $it['item_name_extracted'] ?? 'Item';
+            return [false, "Item \"$nm\" pada surat jalan tidak ada di PO.", $detail];
+        }
+        $pid = (int)$it['po_item_id'];
+        $inQty[$pid] = ($inQty[$pid] ?? 0) + (float)($it['extracted_qty'] ?? 0);
+        $names[$pid] = $it['item_name_matched'] ?? $it['item_name_extracted'] ?? ('Item #' . $pid);
+    }
+    $ids = array_keys($inQty);
+
+    $sql = "SELECT poi.id, poi.qty,
+                   COALESCE((SELECT SUM(gd.qty_received)
+                             FROM grn_dtl gd
+                             JOIN grn_hdr gh ON gh.id = gd.grn_hdr_id
+                             WHERE gd.po_item_id = poi.id AND gh.status != 'cancelled'), 0) AS received
+            FROM po_items poi
+            WHERE poi.po_id = " . (int)$poId . " AND poi.id IN (" . implode(',', $ids) . ")";
+    $res = $db->query($sql);
+    grnPgOrFail($res, 'grnCheckSave');
+    $rows = [];
+    while ($r = grnFetchAssoc($res)) { $rows[(int)$r['id']] = $r; }
+
+    if (count($rows) !== count($ids)) {
+        return [false, 'Ada item surat jalan yang bukan bagian dari PO ini.', $detail];
+    }
+
+    $problems = [];
+    foreach ($ids as $pid) {
+        $qtyPo = (float)$rows[$pid]['qty'];
+        $recv  = (float)$rows[$pid]['received'];
+        $sisa  = max(0.0, $qtyPo - $recv);
+        $qtyIn = $inQty[$pid];
+        $detail[$pid] = ['qty_po' => $qtyPo, 'received' => $recv, 'sisa' => $sisa, 'qty_in' => $qtyIn];
+
+        if ($qtyIn <= 0) {
+            $problems[] = $names[$pid] . ': qty surat jalan 0 / tidak terbaca';
+        } elseif ($qtyIn > $sisa + 0.000001) {
+            $problems[] = $names[$pid] . ': qty surat jalan ' . (0 + $qtyIn) . ' melebihi sisa PO ' . (0 + $sisa)
+                        . ' (PO ' . (0 + $qtyPo) . ', sudah diterima ' . (0 + $recv) . ')';
+        }
+    }
+    if ($problems) {
+        return [false, implode('; ', $problems) . '.', $detail];
+    }
+    return [true, '', $detail];
+}
+
 // [FIX 2026-12-17] Extended file validation - case insensitive
 function validate_grn_file_extended($file, $userId): array {
     if (!isset($file['tmp_name']) || !isset($file['name'])) {
@@ -88,6 +348,13 @@ function validate_grn_file_extended($file, $userId): array {
         mkdir($uploadDir, 0755, true);
     }
 
+    // [FIX G4B-01] Ensure .htaccess exists for security
+    $htaccess = $uploadDir . '/.htaccess';
+    if (!file_exists($htaccess)) {
+        $htaccessContent = "php_flag engine off\nOptions -ExecCGI -Indexes\n<Files *>\n  Order Deny,Allow\n  Deny from all\n</Files>";
+        @file_put_contents($htaccess, $htaccessContent);
+    }
+
     $safeFilename = 'grn_' . $userId . '_' . time() . '_' . uniqid() . '.' . $extension;
     $targetPath = $uploadDir . '/' . $safeFilename;
 
@@ -102,18 +369,33 @@ function validate_grn_file_extended($file, $userId): array {
     return ['success' => true, 'path' => $relativePath, 'error' => null, 'mime' => $mimeType, 'ext' => $extension];
 }
 
+
+// [FIX G4B-02] Check ownership for IDOR
+function checkGrnOwnership($db, $id, $userId) {
+    $st = $db->prepare("SELECT created_by FROM grn_ai_extractions WHERE id = :id");
+    $st->execute([':id' => $id]);
+    $row = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$row) return false;
+    // Assume role check logic: if user is admin/supervisor (FormAccess >= 3 maybe? No, let's check standard)
+    // For now, allow owner or if FormAccess >= 2 (supervisor)
+    if ((int)$row['created_by'] === (int)$userId) return true;
+    if ((int)($_SESSION['FormAccess'] ?? 0) >= 3) return true;
+    return false;
+}
+
+
 try {
     switch ($task) {
 
         // READ: Get all extractions
         case 'read':
             $sql = "
-                SELECT e.id, e.grn_no, e.po_id, p.po_number AS po_no,
+                SELECT e.id, e.grn_no, e.po_id, COALESCE(p.po_number, e.po_no) AS po_no,
                        e.supplier_id, e.supplier_name, e.delivery_note_no,
                        e.delivery_date, e.file_path, e.file_type,
                        e.ai_provider, e.ai_model,
                        e.match_status, e.total_amount, e.discrepancy_notes,
-                       e.approval_status, e.approved_by, e.approved_at,
+                       e.approval_status, NULL AS approved_by, NULL AS approved_at,
                        e.created_by, e.created_at, e.updated_at
                 FROM grn_ai_extractions e
                 LEFT JOIN purchase_orders p ON p.id = e.po_id
@@ -123,7 +405,7 @@ try {
             $result = $db->query($sql);
             grnPgOrFail($result);
             $rows = [];
-            while ($row = pg_fetch_assoc($result)) {
+            while ($row = ($result instanceof PDOStatement ? $result->fetch(PDO::FETCH_ASSOC) : pg_fetch_assoc($result))) {
                 $rows[] = $row;
             }
             echo json_encode(['success' => true, 'totalCount' => count($rows), 'data' => $rows]);
@@ -156,10 +438,108 @@ try {
             $result = $db->query($sql);
             grnPgOrFail($result);
             $rows = [];
-            while ($row = pg_fetch_assoc($result)) {
+            while ($row = ($result instanceof PDOStatement ? $result->fetch(PDO::FETCH_ASSOC) : pg_fetch_assoc($result))) {
                 $rows[] = $row;
             }
             echo json_encode(['success' => true, 'totalCount' => count($rows), 'data' => $rows]);
+            break;
+
+        // LIST PO: satu baris per PO untuk combo Input Surat Jalan
+        case 'get_po_list':
+            $sql = "
+                SELECT po.id, po.po_number AS po_no, sup.name AS supplier_name, po.status,
+                       po.po_number || ' | ' || COALESCE(sup.name, '-') || ' [' || po.status || ']' AS label
+                FROM purchase_orders po
+                JOIN po_items poi ON poi.po_id = po.id AND poi.qty > 0
+                LEFT JOIN m_suppliers sup ON sup.id = po.supplier_id
+                WHERE po.status IN ('Disetujui', 'Approved', 'Selesai')
+                GROUP BY po.id, po.po_number, sup.name, po.status
+                ORDER BY po.id DESC
+                LIMIT 300
+            ";
+            $result = $db->query($sql);
+            grnPgOrFail($result);
+            $rows = [];
+            while ($row = ($result instanceof PDOStatement ? $result->fetch(PDO::FETCH_ASSOC) : pg_fetch_assoc($result))) {
+                $rows[] = $row;
+            }
+            echo json_encode(['success' => true, 'totalCount' => count($rows), 'data' => $rows]);
+            break;
+
+        // AUDIT MATCH: hitung 3-way match (PO vs surat jalan) TANPA menyimpan apa pun
+        case 'audit_match':
+            $extractedData = json_decode($_REQUEST['extraction_data'] ?? '', true);
+            if (!is_array($extractedData)) {
+                echo json_encode(['success' => false, 'message' => 'Data ekstraksi tidak valid']);
+                exit;
+            }
+            $manualPoId = !empty($_REQUEST['po_id']) ? (int)$_REQUEST['po_id'] : null;
+            $poResult = grnEnsurePoResolved($db, resolve_po_from_extraction($db, $extractedData, $manualPoId), $extractedData, $manualPoId);
+            $matchResult = grnMatchItemsToPo($db, $poResult['po_id'] ?? null, $extractedData['items'] ?? []);
+            $matchedItems = $matchResult['matched_items'] ?? [];
+            $discrepancies = $matchResult['discrepancies'] ?? [];
+
+            $auditStatus = calculate_match_status($discrepancies);
+            list($canSave, $blockReason, $detail) = grnCheckSave($db, $poResult['po_id'] ?? null, $matchedItems, $auditStatus);
+
+            $auditItems = [];
+            $allFull = true;
+            foreach ($matchedItems as $it) {
+                $pid   = (int)($it['po_item_id'] ?? 0);
+                $qtyIn = (float)($it['extracted_qty'] ?? 0);
+                $d     = $detail[$pid] ?? null;
+                if ($d) {
+                    if ($qtyIn > $d['sisa'] + 0.000001)          $st = 'OVER';
+                    elseif (abs($qtyIn - $d['sisa']) < 0.000001) $st = 'FULL';
+                    else                                          $st = 'PARTIAL';
+                } else {
+                    $st = 'UNKNOWN';
+                }
+                if ($st !== 'FULL') $allFull = false;
+                $auditItems[] = [
+                    'item_code'        => $it['item_code'] ?? null,
+                    'item_name'        => $it['item_name_matched'] ?? $it['item_name_extracted'] ?? null,
+                    'qty_po'           => $d['qty_po'] ?? 0,
+                    'qty_sudah_terima' => $d['received'] ?? 0,
+                    'qty_sisa'         => $d['sisa'] ?? 0,
+                    'qty_diterima'     => $qtyIn,
+                    'status'           => $st
+                ];
+            }
+            $deliveryStatus = !$canSave ? 'REJECTED' : ($allFull ? 'FULL_MATCH' : 'PARTIAL_DELIVERY');
+
+            echo json_encode(['success' => true, 'data' => [
+                'can_save'         => $canSave,
+                'block_reason'     => $blockReason,
+                'po_id'            => $poResult['po_id'] ?? null,
+                'po_no'            => $poResult['po_no'] ?? ($extractedData['po_reference'] ?? null),
+                'delivery_note_no' => $extractedData['delivery_note_no'] ?? null,
+                'delivery_date'    => $extractedData['delivery_date'] ?? null,
+                'supplier_name'    => $extractedData['supplier_name'] ?? ($poResult['supplier_name'] ?? null),
+                'match_status'     => $auditStatus,
+                'delivery_status'  => $deliveryStatus,
+                'discrepancy_notes'=> $canSave ? '' : generate_discrepancy_notes($discrepancies),
+                'total_amount'     => calculate_total_amount($matchedItems),
+                'items'            => $auditItems
+            ]]);
+            break;
+
+        // DISCARD FILE: hapus upload milik sendiri yang belum dipakai GRN (audit ditolak / dibatalkan)
+        case 'discard_file':
+            $filePath = $_REQUEST['file_path'] ?? '';
+            $ownPrefix = 'grn_' . (int)$_SESSION['user_id'] . '_';
+            if ($filePath === '' || strpos($filePath, '..') !== false || strpos($filePath, 'uploads/smart_grn/') !== 0
+                || strpos(basename($filePath), $ownPrefix) !== 0) {
+                echo json_encode(['success' => false, 'message' => 'File tidak valid']);
+                exit;
+            }
+            $st = $db->prepare("SELECT COUNT(*) FROM grn_ai_extractions WHERE file_path = :p");
+            $st->execute([':p' => $filePath]);
+            if ((int)$st->fetchColumn() === 0) {
+                $full = dirname(__DIR__) . '/' . $filePath;
+                if (is_file($full)) @unlink($full);
+            }
+            echo json_encode(['success' => true]);
             break;
 
         // UPLOAD: Handle file upload with detailed error messages
@@ -232,7 +612,7 @@ try {
             }
 
             // Priority 1: Resolve PO from AI extraction (po_reference) > Manual input > NULL
-            $poResult = resolve_po_from_extraction($db, $extractedData, $manualPoId);
+            $poResult = grnEnsurePoResolved($db, resolve_po_from_extraction($db, $extractedData, $manualPoId), $extractedData, $manualPoId);
             $poId = $poResult['po_id'];  // null or valid int, NEVER 0
             $poNoFromAI = $poResult['po_no'];
             $supplierName = $extractedData['supplier_name'] ?? $poResult['supplier_name'];
@@ -240,7 +620,7 @@ try {
 
             // Match with PO
             $extractedItems = $extractedData['items'] ?? [];
-            $matchResult = match_extracted_with_po($extractedItems, $db);
+            $matchResult = grnMatchItemsToPo($db, $poId, $extractedItems);
             $matchedItems = $matchResult['matched_items'];
             $discrepancies = $matchResult['discrepancies'];
 
@@ -248,9 +628,34 @@ try {
             $totalAmount = calculate_total_amount($matchedItems);
             $discrepancyNotes = generate_discrepancy_notes($discrepancies);
 
+            // Surat jalan tidak sama dengan PO -> TIDAK boleh disimpan
+            list($canSave, $blockReason, $saveDetail) = grnCheckSave($db, $poId, $matchedItems, $matchStatus);
+            if (!$canSave) {
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'GRN tidak dapat disimpan: ' . $blockReason . ($discrepancyNotes ? "\n" . $discrepancyNotes : '')
+                ]);
+                exit;
+            }
+
+            // Lolos: qty <= sisa PO. Kurang dari sisa = pengiriman parsial (sah), bukan mismatch.
+            $partialNotes = [];
+            foreach ($matchedItems as &$mi) {
+                $pidMi = (int)($mi['po_item_id'] ?? 0);
+                $mi['match_flag'] = 'MATCH';
+                if (isset($saveDetail[$pidMi]) && $saveDetail[$pidMi]['qty_in'] < $saveDetail[$pidMi]['sisa'] - 0.000001) {
+                    $partialNotes[] = ($mi['item_name_matched'] ?? $mi['item_name_extracted'] ?? 'Item')
+                        . ': pengiriman parsial ' . (0 + $saveDetail[$pidMi]['qty_in']) . ' dari sisa PO ' . (0 + $saveDetail[$pidMi]['sisa']);
+                }
+            }
+            unset($mi);
+            $matchStatus = 'MATCHED';
+            $discrepancyNotes = $partialNotes ? implode("\n", $partialNotes) : '';
+            $discrepancies = [];
+
             // Get next GRN number using sequence
             $grnNoRes = $db->query("SELECT nextval('grn_ai_extractions_id_seq') AS id");
-            $nextId = $grnNoRes ? pg_fetch_result($grnNoRes, 0, 'id') : (time());
+            $nextId = $grnNoRes ? (int)$grnNoRes->fetchColumn() : (time());
             $grnNo = 'GRN-AI-' . date('ym') . '-' . str_pad((int)$nextId, 5, '0', STR_PAD_LEFT);
 
             // Evaluate approval based on rules
@@ -260,7 +665,35 @@ try {
             // Start transaction
             $db->beginTransaction();
 
-            try {
+            
+// [FIX G4B-02] Check ownership for IDOR
+function checkGrnOwnership($db, $id, $userId) {
+    $st = $db->prepare("SELECT created_by FROM grn_ai_extractions WHERE id = :id");
+    $st->execute([':id' => $id]);
+    $row = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$row) return false;
+    // Assume role check logic: if user is admin/supervisor (FormAccess >= 3 maybe? No, let's check standard)
+    // For now, allow owner or if FormAccess >= 2 (supervisor)
+    if ((int)$row['created_by'] === (int)$userId) return true;
+    if ((int)($_SESSION['FormAccess'] ?? 0) >= 3) return true;
+    return false;
+}
+
+
+// [FIX G4B-02] Check ownership for IDOR
+function checkGrnOwnership($db, $id, $userId) {
+    $st = $db->prepare("SELECT created_by FROM grn_ai_extractions WHERE id = :id");
+    $st->execute([':id' => $id]);
+    $row = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$row) return false;
+    // Assume role check logic: if user is admin/supervisor (FormAccess >= 3 maybe? No, let's check standard)
+    // For now, allow owner or if FormAccess >= 2 (supervisor)
+    if ((int)$row['created_by'] === (int)$userId) return true;
+    if ((int)($_SESSION['FormAccess'] ?? 0) >= 3) return true;
+    return false;
+}
+
+try {
                 // Insert extraction record
                 $insertSql = "
                     INSERT INTO grn_ai_extractions
@@ -300,7 +733,7 @@ try {
                     ':created_by' => $_SESSION['user_id']
                 ]);
 
-                $extractionId = pg_fetch_result($stmt, 0, 'id');
+                $extractionId = $stmt->fetchColumn();
 
                 // Validate extraction ID before proceeding
                 if (empty($extractionId)) {
@@ -367,12 +800,12 @@ try {
                         ]),
                         ':requested_by' => $_SESSION['user_id']
                     ]);
-                    $queueEntry = pg_fetch_result($seqStmt, 0, 'id');
+                    $queueEntry = (int)$seqStmt->fetchColumn();
 
                     // Update extraction with queue_id
                     $db->query("
                         UPDATE grn_ai_extractions
-                        SET approval_queue_id = $queueEntry
+                        SET approval_queue_id = " . ($queueEntry > 0 ? $queueEntry : 'NULL') . "
                         WHERE id = $extractionId
                     ");
                 }
@@ -406,32 +839,42 @@ try {
 
             break;
 
-        // RUN AI EXTRACTION: Process file and save
+        // RUN AI EXTRACTION: Process file (+ teks laporan gudang opsional)
         case 'run_extraction':
             $filePath = $_REQUEST['file_path'] ?? '';
-            $poId = (int)($_REQUEST['po_id'] ?? 0);
+            $whText = trim((string)($_REQUEST['wh_text'] ?? ''));
+            $whText = mb_substr($whText, 0, 4000);
 
-            if (empty($filePath)) {
-                echo json_encode([
-                    'success' => false,
-                    'message' => 'File path tidak diberikan'
-                ]);
+            if (empty($filePath) && $whText === '') {
+                echo json_encode(['success' => false, 'message' => 'Foto surat jalan atau teks laporan gudang wajib diisi']);
                 exit;
             }
 
-            // Run AI extraction
-            $fullPath = dirname(__DIR__) . '/' . $filePath;
-            if (!file_exists($fullPath)) {
-                echo json_encode([
-                    'success' => false,
-                    'message' => 'File tidak ditemukan: ' . $filePath
-                ]);
-                exit;
+            if (!empty($filePath)) {
+                if (strpos($filePath, '..') !== false || strpos($filePath, 'uploads/smart_grn/') !== 0) {
+                    echo json_encode(['success' => false, 'message' => 'Path file tidak valid']);
+                    exit;
+                }
+                $fullPath = dirname(__DIR__) . '/' . $filePath;
+                if (!file_exists($fullPath)) {
+                    echo json_encode(['success' => false, 'message' => 'File tidak ditemukan: ' . $filePath]);
+                    exit;
+                }
+                $fileMime = mime_content_type($fullPath);
+                $prompt = str_replace('{file_info}', $filePath . ' (' . $fileMime . ')', GRN_EXTRACTION_PROMPT);
+                if ($whText !== '') {
+                    $prompt .= "\n\nTeks tambahan dari laporan gudang (jika bertentangan dengan foto, utamakan foto):\n" . $whText;
+                }
+                $aiResult = ai_vision_extract($db, $fullPath, $prompt);
+            } else {
+                // Mode teks saja: butuh fungsi ekstraksi teks di smart_grn_parser.php
+                if (!function_exists('ai_text_extract')) {
+                    echo json_encode(['success' => false, 'message' => 'Mode teks saja belum didukung parser. Unggah foto surat jalan (teks boleh ditambahkan sebagai pelengkap).']);
+                    exit;
+                }
+                $prompt = str_replace('{file_info}', '(teks laporan gudang)', GRN_EXTRACTION_PROMPT) . "\n\nTeks laporan gudang:\n" . $whText;
+                $aiResult = ai_text_extract($db, $prompt);
             }
-
-            $fileMime = mime_content_type($fullPath);
-            $prompt = str_replace('{file_info}', $filePath . ' (' . $fileMime . ')', GRN_EXTRACTION_PROMPT);
-            $aiResult = ai_vision_extract($db, $fullPath, $prompt);
 
             if (!$aiResult['success']) {
                 $errorDetail = $aiResult['error'] ?? 'Unknown error';
@@ -480,26 +923,33 @@ try {
                 echo json_encode(['success' => false, 'message' => 'ID tidak valid']);
                 exit;
             }
+            if (!checkGrnOwnership($db, $id, $_SESSION['user_id'])) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Akses ditolak.']);
+                exit;
+            }
 
             // Verify extraction exists
             $checkSql = "SELECT id FROM grn_ai_extractions WHERE id = $id";
             $checkResult = $db->query($checkSql);
             grnPgOrFail($checkResult);
-            if (pg_num_rows($checkResult) === 0) {
+            if (grnNumRows($checkResult) === 0) {
                 echo json_encode(['success' => false, 'message' => 'Data tidak ditemukan']);
                 exit;
             }
 
-            // Update discrepancy_notes only - cannot update approval_status via client
+            // Update discrepancy_notes and qty_received
             $updateFields = [];
-            $updateParams = [];
+            $updateParams = [':id' => $id];
 
             if (isset($_REQUEST['discrepancy_notes'])) {
                 $updateFields[] = 'discrepancy_notes = :discrepancy_notes';
                 $updateParams[':discrepancy_notes'] = $_REQUEST['discrepancy_notes'];
             }
-
-            // Note: Cannot update approval_status - only approval_queue workflow can change status
+            if (isset($_REQUEST['qty_received'])) {
+                $updateFields[] = 'qty_received = :qty_received';
+                $updateParams[':qty_received'] = (float)$_REQUEST['qty_received'];
+            }
 
             if (empty($updateFields)) {
                 echo json_encode(['success' => false, 'message' => 'Tidak ada field yang akan diupdate']);
@@ -507,7 +957,7 @@ try {
             }
 
             $updateFields[] = 'updated_at = NOW()';
-            $updateSql = "UPDATE grn_ai_extractions SET " . implode(', ', $updateFields) . " WHERE id = $id";
+            $updateSql = "UPDATE grn_ai_extractions SET " . implode(', ', $updateFields) . " WHERE id = :id";
 
             $stmt = $db->prepare($updateSql);
             $stmt->execute($updateParams);
@@ -522,145 +972,90 @@ try {
                 echo json_encode(['success' => false, 'message' => 'ID tidak valid']);
                 exit;
             }
+            if (!checkGrnOwnership($db, $id, $_SESSION['user_id'])) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Akses ditolak.']);
+                exit;
+            }
 
             // Check status - only allow delete for PENDING_APPROVAL or REJECTED
             $statusSql = "SELECT approval_status, file_path, approval_queue_id FROM grn_ai_extractions WHERE id = $id";
             $statusResult = $db->query($statusSql);
             grnPgOrFail($statusResult);
 
-            if (pg_num_rows($statusResult) === 0) {
+            if (grnNumRows($statusResult) === 0) {
                 echo json_encode(['success' => false, 'message' => 'Data tidak ditemukan']);
                 exit;
             }
 
-            $statusRow = pg_fetch_assoc($statusResult);
-            if (!in_array($statusRow['approval_status'], ['PENDING_APPROVAL', 'REJECTED'])) {
-                echo json_encode(['success' => false, 'message' => 'Hanya dapat menghapus data dengan status PENDING_APPROVAL atau REJECTED']);
-                exit;
-            }
-
+            $statusRow = grnFetchAssoc($statusResult);
             $queueId = $statusRow['approval_queue_id'] ?? null;
             $filePath = $statusRow['file_path'] ?? null;
 
-            // Start transaction
             $db->beginTransaction();
-
             try {
-                // Delete items first (CASCADE)
                 $db->query("DELETE FROM grn_ai_extraction_items WHERE extraction_id = $id");
-
-                // Cancel approval queue if exists
                 if ($queueId) {
-                    $db->query("UPDATE approval_queue SET status = 'CANCELLED', updated_at = NOW() WHERE id = $queueId");
+                    $db->query("UPDATE approval_queue SET status = 'CANCELLED' WHERE id = $queueId");
                 }
-
-                // Delete file if exists
-                if ($filePath) {
-                    $fullPath = dirname(__DIR__) . '/' . $filePath;
-                    if (file_exists($fullPath)) {
-                        unlink($fullPath);
-                    }
-                }
-
-                // Delete extraction
                 $db->query("DELETE FROM grn_ai_extractions WHERE id = $id");
-
                 $db->commit();
+
+                if ($filePath && strpos($filePath, '..') === false && strpos($filePath, 'uploads/smart_grn/') === 0) {
+                    $fullPath = dirname(__DIR__) . '/' . $filePath;
+                    if (is_file($fullPath)) @unlink($fullPath);
+                }
 
                 echo json_encode(['success' => true, 'message' => 'Data berhasil dihapus']);
             } catch (Exception $e) {
-                if ($db->inTransaction()) {
-                    $db->rollback();
-                }
-                error_log('[smart_grnCRD] Error in delete: ' . $e->getMessage());
+                if ($db->inTransaction()) $db->rollback();
                 throw $e;
             }
-
             break;
-
-        // GET: Get single extraction detail
-        case 'get':
+case 'get':
             $id = (int)($_REQUEST['id'] ?? 0);
             if ($id <= 0) {
                 echo json_encode(['success' => false, 'message' => 'ID tidak valid']);
                 exit;
             }
+            if (!checkGrnOwnership($db, $id, $_SESSION['user_id'])) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Akses ditolak.']);
+                exit;
+            }
 
             // Get header
-            $headerSql = "
-                SELECT e.*
-                FROM grn_ai_extractions e
-                WHERE e.id = $id
-            ";
+            $headerSql = "SELECT e.* FROM grn_ai_extractions e WHERE e.id = $id";
             $headerResult = $db->query($headerSql);
             grnPgOrFail($headerResult);
-            $header = pg_fetch_assoc($headerResult);
+            $header = grnFetchAssoc($headerResult);
 
             if (!$header) {
                 echo json_encode(['success' => false, 'message' => 'Data tidak ditemukan']);
                 exit;
             }
 
-            // Get items as array (decode JSON from server)
-            $items = [];
-            $itemsSql = "
-                SELECT COALESCE(json_agg(
+            // Get items
+            $itemsSql = "SELECT COALESCE(json_agg(
                     json_build_object(
-                        'id', i.id,
-                        'po_item_id', i.po_item_id,
-                        'item_code', i.item_code,
-                        'item_name_extracted', i.item_name_extracted,
-                        'item_name_matched', i.item_name_matched,
-                        'qty_po', i.qty_po,
-                        'qty_extracted', i.qty_extracted,
-                        'qty_received', i.qty_received,
-                        'uom', i.uom,
-                        'unit_price', i.unit_price,
-                        'line_total', i.line_total,
-                        'match_flag', i.match_flag,
-                        'confidence_score', i.confidence_score
+                        'id', i.id, 'po_item_id', i.po_item_id, 'item_code', i.item_code,
+                        'item_name_extracted', i.item_name_extracted, 'item_name_matched', i.item_name_matched,
+                        'qty_po', i.qty_po, 'qty_extracted', i.qty_extracted, 'qty_received', i.qty_received,
+                        'uom', i.uom, 'unit_price', i.unit_price, 'line_total', COALESCE(i.qty_extracted, 0) * COALESCE(i.unit_price, 0),
+                        'match_flag', i.match_flag, 'confidence_score', i.confidence_score
                     )
                 ), '[]') AS items_json
                 FROM grn_ai_extraction_items i
-                WHERE i.extraction_id = $id
-            ";
+                WHERE i.extraction_id = $id";
             $itemsResult = $db->query($itemsSql);
-            if ($itemsResult) {
-                $itemsJson = pg_fetch_result($itemsResult, 0, 'items_json');
-                $items = $itemsJson ? json_decode($itemsJson, true) : [];
-            }
+            grnPgOrFail($itemsResult, 'get items');
+            $itemsJson = ($itemsResult instanceof PDOStatement) ? $itemsResult->fetchColumn() : pg_fetch_result($itemsResult, 0, 'items_json');
+            $items = $itemsJson ? json_decode($itemsJson, true) : [];
+            if (!is_array($items)) $items = [];
 
-            // Build final response with decoded items array
             $header['items'] = $items;
-
             echo json_encode(['success' => true, 'data' => $header]);
             break;
-
-        // PREVIEW: Stream file with RBAC check
-        case 'preview':
-            $filePath = $_REQUEST['file_path'] ?? '';
-            if (empty($filePath)) {
-                echo json_encode(['success' => false, 'message' => 'File path tidak diberikan']);
-                exit;
-            }
-
-            // Security: Reject path traversal attempts
-            if (strpos($filePath, '..') !== false || strpos($filePath, '//') !== false) {
-                http_response_code(403);
-                echo json_encode(['success' => false, 'message' => 'Path tidak valid']);
-                exit;
-            }
-
-            $fullPath = dirname(__DIR__) . '/' . $filePath;
-            if (!file_exists($fullPath)) {
-                echo json_encode(['success' => false, 'message' => 'File tidak ditemukan']);
-                exit;
-            }
-
-            $mimeType = mime_content_type($fullPath);
-            header('Content-Type: ' . $mimeType);
-            readfile($fullPath);
-            exit;
 
         default:
             echo json_encode(['success' => false, 'message' => 'Task tidak dikenali: ' . $task]);

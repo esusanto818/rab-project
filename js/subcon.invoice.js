@@ -1,13 +1,13 @@
 /*
 Document      : subcon.invoice.js
-Description   : Modul Invoice & Pembayaran Subkontraktor (2-Step Payment)
+Description   : Pencatatan invoice masuk subkontraktor (info persiapan pembayaran; tanpa jurnal / bayar)
                 - Style button disamakan dengan modul Subkon (uiBtn + TEAL/GREY/BURG)
                 - Judul window "Invoice Baru" diperbesar 14px
 Backend       : ../php-crud/subcon.invoiceCRD.php
 */
 Ext.onReady(function () {
     Ext.QuickTips.init();
-    document.getElementById("mainHeaderText").innerHTML = "Invoice & Pembayaran <em>Subkontraktor</em>";
+    document.getElementById("mainHeaderText").innerHTML = "Invoice <em>Subkontraktor</em>";
     
     var CRD = main_url + '/php-crud/subcon.invoiceCRD.php';
     var ACCESS_ADD = 2;
@@ -84,12 +84,6 @@ Ext.onReady(function () {
         listeners: { exception: function() {} }
     });
     
-    var accountDs = new Ext.data.Store({
-        url: CRD, baseParams: { task: 'list_accounts' },
-        reader: rdr([{ name: 'id' }, { name: 'label' }]),
-        listeners: { exception: function() {} }
-    });
-    
     var invoiceDs = new Ext.data.Store({
         url: CRD, baseParams: { task: 'list_invoices' },
         reader: new Ext.data.JsonReader({ root: 'data', totalProperty: 'totalCount' }, [
@@ -114,13 +108,14 @@ Ext.onReady(function () {
         store: invoiceDs, renderTo: 'divMainGrid', height: mainHeight,
         columns: [
             { header: 'No. Invoice', dataIndex: 'invoice_no', width: 120 },
+            { header: 'Jatuh Tempo', dataIndex: 'due_date', width: 90, align: 'center', sortable: true },
             { header: 'Tanggal', dataIndex: 'invoice_date', width: 90, align: 'center' },
             { header: 'No. SPK', dataIndex: 'spk_no', width: 110 },
             { header: 'Subkontraktor', dataIndex: 'subcontractor_name', width: 180, renderer: CellWrap },
             { header: 'No. Prestasi', dataIndex: 'progress_ref_no', width: 110 },
             { header: 'Total Invoice', dataIndex: 'total_amount', width: 120, align: 'right', renderer: function(v) { return '<b>' + fmtAmt(v) + '</b>'; } },
             { header: 'Sudah Dibayar', dataIndex: 'paid_amount', width: 120, align: 'right', renderer: fmtAmt },
-            { header: 'Sisa Hutang', dataIndex: 'unpaid_amount', width: 120, align: 'right', renderer: function(v) { return '<span >' + fmtAmt(v) + '</span>'; } },
+            { header: 'Belum Dibayar', dataIndex: 'unpaid_amount', width: 120, align: 'right', renderer: function(v) { return '<span >' + fmtAmt(v) + '</span>'; } },
             { header: 'Status', dataIndex: 'status', width: 90, align: 'center', renderer: function(v) { return '<span style="font-weight:bold">' + enc(v || '-') + '</span>'; } },
             { header: 'Dibuat Oleh', dataIndex: 'created_by_name', width: 120 }
         ],
@@ -168,7 +163,20 @@ Ext.onReady(function () {
     }
     
     function renderDetail(inv, payments) {
-        var html = '<h3 class="detail-title">Invoice: ' + enc(inv.invoice_no) + ' <span >(' + enc(inv.status) + ')</span></h3>' +
+        var btns = '';
+        if (inv.status === 'Draft') {
+            btns += uiBtn('scInvActBtn', 'Ajukan', TEAL, 'data-act="submit_invoice" data-id="' + inv.id + '"');
+            btns += uiBtn('scInvActBtn', 'Edit', GREY, 'data-act="edit_invoice" data-id="' + inv.id + '"');
+            btns += uiBtn('scInvActBtn', 'Batalkan', BURG, 'data-act="cancel_invoice" data-id="' + inv.id + '"');
+        } else if (inv.status === 'Diajukan') {
+            btns += uiBtn('scInvActBtn', 'Setujui', TEAL, 'data-act="approve_invoice" data-id="' + inv.id + '"');
+        } else if (inv.status === 'Disetujui') {
+            btns += uiBtn('scInvActBtn', 'Batalkan', BURG, 'data-act="cancel_invoice" data-id="' + inv.id + '"');
+        }
+
+        var html = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:4px">' +
+            '<h3 class="detail-title" style="margin:0">Invoice: ' + enc(inv.invoice_no) + ' <span >(' + enc(inv.status) + ')</span></h3>' +
+            (btns ? '<div>' + btns + '</div>' : '') + '</div>' +
             '<hr class="detail-hr" />' +
             '<div style="padding:4px 2px 10px 2px">SPK: <b>' + enc(inv.spk_no) + '</b> | Subkon: <b>' + enc(inv.subcontractor_name) + '</b>' +
             (inv.npwp_no ? ' (NPWP ' + enc(inv.npwp_no) + ')' : '') + ' | Tanggal: <b>' + enc(inv.invoice_date) + '</b>' +
@@ -191,7 +199,7 @@ Ext.onReady(function () {
         // Pembayaran
         html += '<h4 style="margin:14px 0 4px 0">Pembayaran</h4>' +
             '<table class="detail-table" width="100%" cellSpacing="0" cellPadding="0"><thead><tr class="header-row">' +
-            '<th>No. Bayar</th><th>Tanggal</th><th>Akun</th><th>Metode</th><th>Jumlah</th><th>Status</th><th></th>' +
+            '<th>No. Bayar</th><th>Tanggal</th><th>Akun</th><th>Sumber</th><th>Jumlah</th><th>Status</th><th></th>' +
             '</tr></thead><tbody>';
         
         if (!payments.length) {
@@ -199,11 +207,11 @@ Ext.onReady(function () {
         } else {
             Ext.each(payments, function (p) {
                 // [FIX] Tombol Batal pembayaran pakai uiBtn (sama dengan subcon.js)
-                var cancelBtn = p.status === 'Posted' 
+                var cancelBtn = p.source === 'invoice' 
                     ? uiBtn('scInvActBtn', 'Batal', BURG, 'data-act="cancel_payment" data-id="' + p.id + '"') 
                     : '';
                 html += '<tr class="data-row"><td>' + enc(p.payment_no) + '</td><td>' + enc(p.payment_date) + '</td>' +
-                    '<td>' + enc(p.account_code + ' ' + p.account_name) + '</td><td>' + enc(p.payment_method) + '</td>' +
+                    '<td>' + enc(p.account_code + ' ' + p.account_name) + '</td><td>' + (p.source === 'invoice' ? 'Invoice (lama)' : 'Subkontraktor') + '</td>' +
                     '<td align="right">' + fmtAmt(p.amount) + '</td>' +
                     '<td><span style="font-weight:bold">' + enc(p.status) + '</span></td>' +
                     '<td>' + cancelBtn + '</td></tr>';
@@ -211,19 +219,7 @@ Ext.onReady(function () {
         }
         html += '</tbody></table>';
         
-        // [FIX] Tombol aksi invoice pakai uiBtn (sama dengan subcon.js)
-        var btns = '';
-        if (inv.status === 'Draft') {
-            btns += uiBtn('scInvActBtn', 'Ajukan', TEAL, 'data-act="submit_invoice" data-id="' + inv.id + '"');
-            btns += uiBtn('scInvActBtn', 'Edit', GREY, 'data-act="edit_invoice" data-id="' + inv.id + '"');
-            btns += uiBtn('scInvActBtn', 'Batalkan', BURG, 'data-act="cancel_invoice" data-id="' + inv.id + '"');
-        } else if (inv.status === 'Diajukan') {
-            btns += uiBtn('scInvActBtn', 'Setujui', TEAL, 'data-act="approve_invoice" data-id="' + inv.id + '"');
-        } else if (inv.status === 'Disetujui' && inv.unpaid_amount > VEPS) {
-            btns += uiBtn('scInvActBtn', 'Bayar', GREY, 'data-act="pay_invoice" data-id="' + inv.id + '"');
-        }
-        
-        if (btns) html += '<div style="margin-top:15px;text-align:right">' + btns + '</div>';
+
         
         dtlDiv.innerHTML = html;
         dtlDiv.style.display = 'block';
@@ -247,7 +243,7 @@ Ext.onReady(function () {
             });
         } else if (act === 'approve_invoice') {
             if (!needAccess(ACCESS_EDIT, 'Anda tidak memiliki hak akses.')) return;
-            Ext.Msg.confirm('Setujui Invoice', 'Setujui invoice ini? Jurnal akan diposting.', function (btn) {
+            Ext.Msg.confirm('Setujui Invoice', 'Setujui tagihan subkon ini? Invoice ditandai siap dibayar. Tidak ada jurnal; pembayaran dilakukan di modul Subkontraktor.', function (btn) {
                 if (btn !== 'yes') return;
                 ajax({ task: 'approve_invoice', id: id }, function (res) {
                     Ext.Msg.alert(res.success ? 'Sukses' : 'Gagal', res.message || '');
@@ -267,9 +263,6 @@ Ext.onReady(function () {
         } else if (act === 'edit_invoice') {
             if (!needAccess(ACCESS_EDIT, 'Anda tidak memiliki hak akses.')) return;
             openInvoiceEditor(id);
-        } else if (act === 'pay_invoice') {
-            if (!needAccess(ACCESS_ADD, 'Anda tidak memiliki hak akses.')) return;
-            openPaymentEditor(id);
         } else if (act === 'cancel_payment') {
             if (!needAccess(ACCESS_EDIT, 'Anda tidak memiliki hak akses.')) return;
             Ext.Msg.prompt('Batalkan Pembayaran', 'Alasan (min. 5 karakter):', function (btn, txt) {
@@ -294,14 +287,20 @@ Ext.onReady(function () {
         });
         var fProgress = new myComboField({
             fieldLabel: 'Prestasi', store: progressDs, displayField: 'ref_no', valueField: 'id',
-            mode: 'local', triggerAction: 'all', forceSelection: false, anchor: '95%', value: 0,
+            mode: 'local', triggerAction: 'all', forceSelection: false, anchor: '95%',
             listeners: { select: function (c, rec) { if (rec) fAmount.setValue(rec.get('unpaid_amount')); } }
         });
+        function onContractChange(cb) {
+            var cid = fContract.getValue() || 0;
+            fProgress.clearValue();
+            delete fProgress.lastQuery;
+            progressDs.load({ params: { contract_id: cid }, callback: function () { delete fProgress.lastQuery; if (cb) cb(); } });
+        }
         var fInvDate = new Ext.form.DateField({ fieldLabel: 'Tanggal Invoice', format: 'd/m/Y', value: new Date(), allowBlank: false, width: 130 });
         var fDueDate = new Ext.form.DateField({ fieldLabel: 'Jatuh Tempo', format: 'd/m/Y', width: 130 });
         var fAmount = new myNumberField({ fieldLabel: 'Total Invoice', decimalPrecision: 2, allowNegative: false, width: 150 });
         var fRef = new myTextField({ fieldLabel: 'No. Referensi', anchor: '95%' });
-        var fNotes = new myTextField({ fieldLabel: 'Catatan', anchor: '95%' });
+        var fNotes = new Ext.form.TextArea({ fieldLabel: 'Catatan', height: 60, anchor: '95%' });
         
         var winTitle = (invoiceId ? 'Edit Invoice' : 'Invoice Baru') + ' - Subkontraktor';
         
@@ -321,6 +320,7 @@ Ext.onReady(function () {
         contractDs.load({ callback: function () {
             progressDs.load({ params: { contract_id: 0 } });
             win.show();
+            bindPayWinBtns();
             
             if (invoiceId) {
                 ajax({ task: 'load_invoice', id: invoiceId }, function (res) {
@@ -339,7 +339,7 @@ Ext.onReady(function () {
                 });
             }
             
-            setTimeout(function () {
+            function bindPayWinBtns() {
                 var btnSave = document.querySelector('.scInvSave');
                 var btnCancel = document.querySelector('.scInvCancel');
                 if (btnSave) {
@@ -366,79 +366,11 @@ Ext.onReady(function () {
                 if (btnCancel) {
                     btnCancel.onclick = function () { win.close(); };
                 }
-            }, 100);
+            }
         }});
     }
     
-    function onContractChange(cb) {
-        var cid = fContract ? fContract.getValue() : 0;
-        progressDs.load({ params: { contract_id: cid }, callback: function () { if (cb) cb(); } });
-    }
-    
-    // ============================================================
-    // PAYMENT EDITOR (Step 2) - [FIX] Judul 14px + tombol uiBtn
-    // ============================================================
-    function openPaymentEditor(invoiceId) {
-        ajax({ task: 'load_invoice', id: invoiceId }, function (res) {
-            if (!res.success) { showErr(res.message || 'Gagal memuat invoice.'); return; }
-            var inv = res.data.invoice;
-            if (inv.status !== 'Disetujui') { showErr('Hanya invoice Disetujui yang bisa dibayar.'); return; }
-            if (inv.unpaid_amount <= 0) { showErr('Invoice sudah lunas.'); return; }
-            
-            var fPayDate = new Ext.form.DateField({ fieldLabel: 'Tanggal Bayar', format: 'd/m/Y', value: new Date(), allowBlank: false, width: 130 });
-            var fAccount = new myComboField({ fieldLabel: 'Akun Kas/Bank', store: accountDs, displayField: 'label', valueField: 'id', mode: 'local', triggerAction: 'all', forceSelection: true, allowBlank: false, anchor: '95%' });
-            var fMethod = new myComboField({ fieldLabel: 'Metode', store: new Ext.data.ArrayStore({ fields: ['v', 't'], data: [['BANK_TRANSFER', 'Transfer Bank'], ['CASH', 'Tunai'], ['CHEQUE', 'Cek']] }), displayField: 't', valueField: 'v', mode: 'local', triggerAction: 'all', forceSelection: true, value: 'BANK_TRANSFER', anchor: '95%' });
-            var fAmount = new myNumberField({ fieldLabel: 'Jumlah Bayar', decimalPrecision: 2, allowNegative: false, value: inv.unpaid_amount, width: 150 });
-            var fRef = new myTextField({ fieldLabel: 'No. Referensi', anchor: '95%' });
-            var fNotes = new myTextField({ fieldLabel: 'Catatan', anchor: '95%' });
-            
-            var winTitle = 'Pembayaran Invoice ' + inv.invoice_no;
-            
-            var win = new Ext.Window({
-                title: winTitle,
-                width: 500, height: 380, modal: true, layout: 'fit',
-                // [FIX] headerCfg untuk paksa font-size 14px
-                headerCfg: { tag: 'div', cls: 'x-window-header', style: 'font-size:14px;font-weight:bold' },
-                items: new Ext.form.FormPanel({
-                    border: false, labelWidth: 130, bodyStyle: 'padding:12px',
-                    items: [{ xtype: 'displayfield', hideLabel: true, value: 'Sisa hutang: <b>' + fmtAmt(inv.unpaid_amount) + '</b>' },
-                        fPayDate, fAccount, fMethod, fAmount, fRef, fNotes]
-                }),
-                // [FIX] bbar pakai uiBtn
-                bbar: ['->', { xtype: 'tbtext', text: uiBtn('scPaySave', 'Simpan & Posting', TEAL) + uiBtn('scPayCancel', 'Batal', BURG) }]
-            });
-            
-            accountDs.load({ callback: function () { win.show(); } });
-            
-            setTimeout(function () {
-                var btnSave = document.querySelector('.scPaySave');
-                var btnCancel = document.querySelector('.scPayCancel');
-                if (btnSave) {
-                    btnSave.onclick = function () {
-                        if (!fPayDate.getValue() || !fAccount.getValue()) { showErr('Tanggal dan akun wajib diisi.'); return; }
-                        if (!(parseFloat(fAmount.getValue()) > 0)) { showErr('Jumlah harus > 0.'); return; }
-                        
-                        ajax({
-                            task: 'save_payment', invoice_id: invoiceId, contract_id: inv.contract_id,
-                            payment_date: ymd(fPayDate.getValue()), account_id: fAccount.getValue(),
-                            payment_method: fMethod.getValue(), amount: fAmount.getValue(),
-                            reference_no: fRef.getValue(), notes: fNotes.getValue()
-                        }, function (res) {
-                            if (res.success) {
-                                win.close();
-                                Ext.Msg.alert('Sukses', res.message);
-                                invoiceDs.load();
-                                loadDetailPanel(invoiceId);
-                            } else showErr(res.message || 'Gagal.');
-                        });
-                    };
-                }
-                if (btnCancel) {
-                    btnCancel.onclick = function () { win.close(); };
-                }
-            }, 100);
-        });
-    }
+
     
     // ============================================================
     // ACTION HANDLERS

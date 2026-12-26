@@ -1,6 +1,6 @@
 /*
 Document     : js/subcon.progress.js
-Description  : Modul Prestasi & Inspeksi Subkontraktor (Production-Ready, selaras project.progress.js).
+Description  : Modul Prestasi & Inspeksi Subkontraktor (Production-Ready, selaras project.progress.js?v=20261222c
 Backend      : php-crud/subcon.progressCRD.php
 */
 (function () {

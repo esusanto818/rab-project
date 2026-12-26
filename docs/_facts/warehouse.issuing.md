@@ -3,7 +3,7 @@ _(otomatis; jangan edit. Sumber: php-crud/warehouse.issuingCRD.php, 533 baris)_
 
 ## File terkait
 - backend: `php-crud/warehouse.issuingCRD.php`
-- js: `js/warehouse.issuing.js`
+- js: `js/warehouse.issuing.js?v=20261222g
 - view: `views/warehouse.issuing.php`
 
 ## Action/task yang tersedia

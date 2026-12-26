@@ -14,7 +14,7 @@
 - **Status:** Audit Selesai (E2E Test PASS)
 - **Temuan:**
     - **GAP-03 (Severity: MEDIUM):** Belum ditemukan validasi ketat antara `po_items` terhadap kuota RAB pada `poCRD.php`. (Status: Verified. Validasi ketat sudah diimplementasikan di `save_po` dan `po_release_validate`.)
-    - **GAP-04 (Severity: MEDIUM):** Alur GRN (`warehouse.issuing.js`) perlu dipastikan sinkron dengan `spk_id`. (Status: Verified. `spk_id` telah disinkronkan ke tabel `material_out_header`.)
+    - **GAP-04 (Severity: MEDIUM):** Alur GRN (`warehouse.issuing.js?v=20261222g
 
 ## Audit Sub-Alur 3: SPK -> Subkon -> Progress -> Inspeksi
 - **Status:** Audit Selesai (E2E Test PASS)

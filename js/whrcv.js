@@ -30,6 +30,7 @@ Ext.onReady(function () {
     var task = '';
     var dataRecord = null;
     var whCur = { code: 'IDR', base: 'IDR', rate: 1 };      // mata uang GRN yang sedang diterima
+    var ownerType = 'OWNED';
 
     function getFormAccess() {
         return (typeof formAccess !== 'undefined') ? formAccess : (window.formAccess || 0);
@@ -76,7 +77,7 @@ Ext.onReady(function () {
         { name: 'qty_wh_received', type: 'float' },
         { name: 'qty_remaining', type: 'float' },
         { name: 'qty_input', type: 'float' },
-        { name: 'bin_location_id' }, { name: 'lot_no' },
+        { name: 'bin_location_id' }, { name: 'lot_no' }, { name: 'expiry_date' },
         { name: 'is_split', type: 'boolean', defaultValue: false }      // true = baris hasil pecahan bin
     ];
 
@@ -284,8 +285,8 @@ Ext.onReady(function () {
         store: itemGridDs,
         renderTo: 'editorFormGrid',
         // [GRID-WRAP 2026-11-17] forceFit:true -> false agar Item/nama panjang wrap, bukan terpotong "...".
-        viewConfig: { forceFit: false, scrollOffset: 0 },
-        height: 220,
+        viewConfig: { forceFit: true, scrollOffset: 0 },
+        height: 360,
         columns: [
             {
                 header: 'Item', dataIndex: 'item_name', width: 180,
@@ -316,8 +317,8 @@ Ext.onReady(function () {
                 renderer: function (v) { return '<b >' + Ext.util.Format.number(v || 0, '0,000.0000') + '</b>'; }
             },
             {
-                header: 'Lot No', dataIndex: 'lot_no', width: 100,
-                editor: new myTextField({})
+                header: 'Lot No (dari GRN)', dataIndex: 'lot_no', width: 130, renderer: function(v){ return v ? ('<b style="color:#38bdf8">'+Ext.util.Format.htmlEncode(v)+'</b>') : '-'; } },
+            { header: 'Exp. Date', dataIndex: 'expiry_date', width: 95, align: 'center', renderer: function(v){ return v ? Ext.util.Format.htmlEncode(String(v).substring(0,10)) : '-'; }
             },
             {
                 header: 'Bin Location', dataIndex: 'bin_location_id', width: 130,
@@ -433,7 +434,7 @@ Ext.onReady(function () {
                     grade_id: rec.get('grade_id'), qty_grn: rec.get('qty_grn'), unit_cost: rec.get('unit_cost'),
                     unit_cost_base: rec.get('unit_cost_base'), qty_wh_received: rec.get('qty_wh_received'),
                     qty_remaining: rec.get('qty_remaining'), qty_input: q,
-                    lot_no: rec.get('lot_no') || '', bin_location_id: null, is_split: true
+                    lot_no: rec.get('lot_no') || '', expiry_date: rec.get('expiry_date') || '', bin_location_id: null, is_split: true
                 });
                 rec.set('qty_input', round4(cur - q));
                 var rows = splitGroupRows(rec);
@@ -458,10 +459,10 @@ Ext.onReady(function () {
     function applyCurrencyHeaders() {
         var cm = itemGrid.getColumnModel();
         var diff = whCur.code !== whCur.base;
-        cm.setColumnHeader(6, 'Harga Asal (' + whCur.code + ')');
-        cm.setColumnHeader(7, 'Harga Dasar (' + whCur.base + ')');
-        cm.setColumnHeader(8, 'Subtotal Dasar (' + whCur.base + ')');
-        cm.setHidden(6, !diff);
+        cm.setColumnHeader(9, 'Harga Asal (' + whCur.code + ')');
+        cm.setColumnHeader(9, 'Harga Dasar (' + whCur.base + ')');
+        cm.setColumnHeader(9, 'Subtotal Dasar (' + whCur.base + ')');
+        cm.setHidden(7, !diff);
         itemGrid.getView().refresh();
     }
 
@@ -491,11 +492,38 @@ Ext.onReady(function () {
         store: grnDs, displayField: 'ref_no', valueField: 'id', allowBlank: false,
         listeners: {
             select: function (combo, record) {
+                fldDefaultBin.clearValue();
                 if (record.get('warehouse_id')) {
                     fldWarehouse.setValue(record.get('warehouse_id'));
                     binLocationDs.load({ params: { warehouse_id: record.get('warehouse_id') } });
                 }
-                itemGridDs.load({ params: { grn_hdr_id: record.get('id') } });
+                itemGridDs.load({
+                    params: { grn_hdr_id: record.get('id') },
+                    callback: function () {
+                        var defBin = fldDefaultBin.getValue();
+                        if (defBin) {
+                            itemGridDs.each(function (r) {
+                                if (!r.get('bin_location_id')) r.set('bin_location_id', defBin);
+                            });
+                        }
+                    }
+                });
+            }
+        }
+    });
+    var fldDefaultBin = new myComboField({
+        fieldLabel: 'Default Bin Location', id: 'default_bin_location_id', name: 'default_bin_location_id', hiddenName: 'default_bin_location_id',
+        store: binLocationDs, displayField: 'code', valueField: 'id', mode: 'local', triggerAction: 'all', forceSelection: true,
+        emptyText: 'Opsional: isi semua bin kosong',
+        listeners: {
+            select: function (combo, record) {
+                var defBinId = record ? record.get('id') : null;
+                if (!defBinId) return;
+                itemGridDs.each(function (r) {
+                    if (!r.get('bin_location_id')) {
+                        r.set('bin_location_id', defBinId);
+                    }
+                });
             }
         }
     });
@@ -504,6 +532,7 @@ Ext.onReady(function () {
         store: warehouseDs, displayField: 'name', valueField: 'id', allowBlank: false,
         listeners: {
             select: function (combo, record) {
+                fldDefaultBin.clearValue();
                 binLocationDs.load({ params: { warehouse_id: record.get('id') } });
             }
         }
@@ -514,14 +543,15 @@ Ext.onReady(function () {
     var frmEditor = new stdForm({
         id: 'frmEditor',
         renderTo: 'editorFormMain',
-        labelWidth: 130,
+        labelWidth: 135,
         defaults: { xtype: 'container', layout: 'form', columnWidth: 0.5, baseCls: 'x-plain' },
         items: [
             { items: fldRefNo },
             { items: fldReceivedDate },
             { items: fldGrnHdr },
             { items: fldWarehouse },
-            { columnWidth: 1, items: fldRemark }
+            { items: fldDefaultBin },
+            { items: fldRemark }
         ]
     });
 
@@ -640,7 +670,7 @@ Ext.onReady(function () {
                     qty_received: qty,
                     unit_cost: parseFloat(r.get('unit_cost')) || 0,
                     lot_no: r.get('lot_no') || null,
-                    bin_location_id: r.get('bin_location_id') || null
+                    bin_location_id: r.get('bin_location_id') || fldDefaultBin.getValue() || null
                 });
             }
         });
@@ -657,6 +687,7 @@ Ext.onReady(function () {
                 task: 'create',
                 grn_hdr_id: grnHdrId,
                 warehouse_id: fldWarehouse.getValue(),
+                default_bin_location_id: fldDefaultBin.getValue() || 0,
                 received_date: ymd(fldReceivedDate.getValue()),      // [FIX-DATE]
                 items: JSON.stringify(arrItems)
             },
@@ -679,5 +710,30 @@ Ext.onReady(function () {
 
     document.getElementById('editorWdw').style.display = 'none';
     document.getElementById('whrcvDtlContainer').style.display = 'none';
+
+
+    // Sinkronkan lebar grid item dengan lebar form editor
+    (function syncWhRcvGridWidth() {
+        var fixW = function () {
+            var fm = document.getElementById('editorFormMain');
+            var fg = document.getElementById('editorFormGrid');
+            if (fm && fg && fm.offsetWidth > 0) {
+                fg.style.width = fm.offsetWidth + 'px';
+                Ext.ComponentMgr.each(function (id, cmp) {
+                    if (cmp && cmp.getEl && cmp.getEl() && fg.contains(cmp.getEl().dom) && cmp.setWidth) {
+                        cmp.setWidth(fm.offsetWidth);
+                        if (cmp.getView) cmp.getView().refresh();
+                    }
+                });
+            }
+        };
+        var edWdw = document.getElementById('editorWdw');
+        if (edWdw && window.MutationObserver) {
+            new MutationObserver(function () {
+                if (edWdw.style.display !== 'none') setTimeout(fixW, 50);
+            }).observe(edWdw, { attributes: true, attributeFilter: ['style'] });
+        }
+        window.addEventListener('resize', fixW);
+    })();
 
 });

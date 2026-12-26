@@ -1,5 +1,5 @@
 /*
-  Document      : warehouse.issuing.js
+  Document      : warehouse.issuing.js?v=20261222g
   Description   : Warehouse Issuing (material out ke proyek). ExtJS 3.4.1
                   Pola template (sama dengan po.js / purchase.return.js):
                   grid utama = daftar issue (#divMainGrid); klik baris -> panel detail di bawah grid;
@@ -22,8 +22,68 @@
                   Tidak ada lagi tombol cetak saat status prepared (surat jalan dicetak setelah barang dikonfirmasi dikirim).
 */
 
+    // [NEW] Tombol Lihat Alokasi Proyek
+    function addAllocationToolbar() {
+        var tb = document.createElement('div');
+        tb.style.cssText = 'padding: 5px; margin-bottom: 5px; border-bottom: 1px solid #ccc;';
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.innerHTML = 'Lihat Alokasi Proyek';
+        btn.onclick = function() {
+            if (dataRecord && dataRecord.issue_type === 'PROJECT' && dataRecord.project_id) {
+                window.open('router?id=176&project_id=' + dataRecord.project_id, '_blank');
+            } else {
+                showErr('Pilih issue jenis "Proyek" yang memiliki data proyek.');
+            }
+        };
+        tb.appendChild(btn);
+
+        var gridContainer = document.getElementById('divMainGrid');
+        if (gridContainer && gridContainer.parentNode) {
+            gridContainer.parentNode.insertBefore(tb, gridContainer);
+        }
+    }
+
+    // [NEW] Cek URL params untuk auto-load
+    function checkAutoLoad() {
+        var params = new URLSearchParams(window.location.search);
+        var allocId = params.get('allocation_id');
+        var projId = params.get('project_id');
+
+        if (allocId && projId) {
+            document.getElementById('addData').click();
+
+            var interval = setInterval(function() {
+                if (fProject && fWh && fSpk) {
+                    clearInterval(interval);
+                    fProject.setValue(projId);
+                    onProjectChange();
+                    var waitForStore = setInterval(function() {
+                        if (spkDs.getCount() > 0) {
+                            clearInterval(waitForStore);
+                            ajax({
+                                action: 'get_allocation_detail',
+                                allocation_id: allocId
+                            }, function(res) {
+                                if (res.success) {
+                                    itemDs.removeAll();
+                                    Ext.each(res.data, function(d) {
+                                        itemDs.add(new itemDs.recordType(d));
+                                    });
+                                }
+                            });
+                        }
+                    }, 500);
+                }
+            }, 500);
+        }
+    }
+
 Ext.onReady(function () {
     Ext.QuickTips.init();
+    addAllocationToolbar();
+    checkAutoLoad();
     // [NEW] gaya dialog konfirmasi pengiriman agar terbaca di tema gelap
     /* [CSS-UNIFIED] Style dipindahkan ke css/app-theme.css */
     if (document.getElementById("mainHeaderText")) {
@@ -634,9 +694,12 @@ Ext.onReady(function () {
             { sortable: false, menuDisabled: true, header: 'Qty Issue', dataIndex: 'qty_out', width: 90, align: 'right',
               editor: new myNumberField({ decimalPrecision: 4 }),
               renderer: function (v) { return '<b>' + fmtQty(v) + '</b>'; } },
-            { id: 'whDeleteCol', sortable: false, menuDisabled: true, header: '', dataIndex: 'material_id', width: 30, align: 'center', fixed: true,
-              renderer: function () { return '<span style="cursor:pointer;font-weight:bold;font-size:14px" title="Hapus baris">&#10005;</span>'; } }
+            { id: 'whDeleteCol', sortable: false, menuDisabled: true, header: 'Hapus', dataIndex: 'material_id', width: 68, align: 'center', fixed: true,
+              renderer: function () { return '<span style="display:inline-block;padding:1px 7px;background:#dc2626;color:#fff;border-radius:4px;cursor:pointer;font-weight:bold;font-size:12px" title="Hapus baris">X</span>'; } }
         ],
+        width: '100%',
+        autoWidth: true,
+        viewConfig: { forceFit: true, scrollOffset: 0 },
         listeners: {
             validateedit: function (e) {
                 if (e.field === 'qty_out' && parseFloat(e.value) > parseFloat(e.record.get('max_issue')) + EPS) {
@@ -726,15 +789,97 @@ Ext.onReady(function () {
         matBar = new Ext.Panel({
             renderTo: 'whMatBar',
             border: false,
+            autoHeight: true,
             layout: 'column',
             bodyStyle: 'padding:2px',
             items: [
-                { columnWidth: 0.4, layout: 'form', border: false, hideLabels: true, items: [fMat] },
-                { width: 150, border: false, bodyStyle: 'padding-left:6px',
-                  items: [new Ext.Button({ text: '+ Tambah Material', handler: addMaterial })] },
-                { columnWidth: 0.6, border: false, bodyStyle: 'padding:6px 0 0 8px; font-size:11px',
+                { columnWidth: 0.35, layout: 'form', border: false, hideLabels: true, items: [fMat] },
+                { width: 142, border: false, bodyStyle: 'padding-left:6px',
+                  items: [new Ext.Button({ text: '+ Tambah Material', autoWidth: true, handler: addMaterial })] },
+                { width: 142, border: false, bodyStyle: 'padding-left:6px',
+                  items: [new Ext.Button({ text: '+ Semua Material', autoWidth: true, handler: addAllMaterials })] },
+                { width: 138, border: false, bodyStyle: 'padding-left:6px',
+                  items: [new Ext.Button({ text: 'History SPK', autoWidth: true, handler: showSpkHistory })] },
+                { columnWidth: 0.30, border: false, bodyStyle: 'padding:2px 0 0 8px; font-size:11px',
                   html: 'Batas issue = min(stok gudang, RAB +5% - sudah di-issue). Qty melewati RAB (tapi masih +5%) ditandai allowance.' }
             ]
+        });
+    }
+
+    function showSpkHistory() {
+        var spkId = (typeof fSpk !== 'undefined' && fSpk) ? (fSpk.getValue() || 0) : 0;
+        if (!spkId) { showErr('Pilih No. SPK terlebih dahulu.'); return; }
+        var spkRec = fSpk.findRecord('id', spkId);
+        var title = 'History Pengeluaran SPK: ' + (spkRec ? spkRec.get('spk_no') : spkId);
+        ajax({ action: 'spk_history', spk_id: spkId }, function (res) {
+            if (!res.success) { showErr(res.message || 'Gagal memuat history SPK.'); return; }
+            var rows = '';
+            Ext.each(res.data || [], function (r, idx) {
+                rows += '<tr class="data-row"><td>' + (idx + 1) + '</td><td>' + enc(r.material_code) + '</td>' +
+                        '<td>' + enc(r.material_name) + '</td><td align="right">' + fmtQty(r.spk_qty) + ' ' + enc(r.unit) + '</td>' +
+                        '<td align="right"><b>' + fmtQty(r.used_qty) + '</b></td>' +
+                        '<td align="right" style="color:' + (parseFloat(r.rem_qty) > 0 ? '#34d399' : '#94a3b8') + '"><b>' + fmtQty(r.rem_qty) + '</b></td>' +
+                        '<td>' + enc(r.gi_info) + '</td></tr>';
+            });
+            var html = '<div style="padding:10px;max-height:360px;overflow:auto"><table class="detail-table" width="100%" cellspacing="0" cellpadding="4">' +
+                       '<thead><tr class="header-row"><th>No</th><th>Kode</th><th>Material</th><th align="right">Qty SPK</th>' +
+                       '<th align="right">Sudah Issue</th><th align="right">Sisa SPK</th><th>Dokumen GI & Gudang</th></tr></thead>' +
+                       '<tbody>' + (rows || '<tr><td colspan="7" align="center">Tidak ada item di SPK ini.</td></tr>') + '</tbody></table></div>';
+            new Ext.Window({ title: enc(title), width: 860, height: 440, modal: true, layout: 'fit', cls: 'whDarkWin', html: html,
+                buttons: [{ text: 'Tutup', handler: function () { this.ownerCt.ownerCt.close(); } }] }).show();
+        });
+    }
+
+    function addAllMaterials() {
+        var pid = fProject.getValue();
+        var wid = fWh.getValue();
+        if (!pid || !wid) {
+            Ext.Msg.alert('Peringatan', 'Pilih Proyek dan Gudang terlebih dahulu.');
+            return;
+        }
+        var spkId = (typeof fSpk !== 'undefined' && fSpk) ? (fSpk.getValue() || 0) : 0;
+        Ext.Ajax.request({
+            url: CRD,
+            method: 'POST',
+            params: { action: 'lookup_materials', project_id: pid, warehouse_id: wid, spk_id: spkId, query: '' },
+            success: function (resp) {
+                var res;
+                try {
+                    res = Ext.util.JSON.decode(resp.responseText);
+                } catch (e) {
+                    Ext.Msg.alert('Error', 'Respons server tidak valid: ' + String(resp.responseText || '').substring(0, 150));
+                    return;
+                }
+                if (!res.success) { Ext.Msg.alert('Peringatan', res.message || 'Gagal memuat material.'); return; }
+                var added = 0;
+                Ext.each(res.data || [], function (m) {
+                    var mid = parseInt(m.material_id, 10);
+                    var maxIss = parseFloat(m.max_issue) || 0;
+                    if (maxIss <= 0) return;
+                    if (itemDs.find('material_id', mid) >= 0) return;
+                    itemDs.add(new itemDs.recordType({
+                        material_id: mid,
+                        material_code: m.material_code,
+                        material_name: m.material_name,
+                        unit: m.unit,
+                        onhand: parseFloat(m.onhand) || 0,
+                        rab_qty: parseFloat(m.rab_qty) || 0,
+                        issued: parseFloat(m.issued) || 0,
+                        max_issue: maxIss,
+                        qty_out: maxIss
+                    }));
+                    added++;
+                });
+                if (!added) {
+                    var totalFound = (res.data || []).length;
+                    Ext.Msg.alert('Info', totalFound === 0
+                        ? 'Tidak ada material SPK/Proyek yang memiliki stok di gudang terpilih.'
+                        : 'Kuota SPK sudah terpenuhi 100% (sisa kuota SPK = 0 karena sudah habis di-issue pada GI sebelumnya). Buat SPK baru jika ingin mengeluarkan sisa alokasi proyek.');
+                }
+            },
+            failure: function (resp) {
+                Ext.Msg.alert('Error', 'Gagal menghubungi server (HTTP ' + resp.status + ').');
+            }
         });
     }
 

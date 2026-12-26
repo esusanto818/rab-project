@@ -120,7 +120,7 @@ try {
         case 'load_grn_dtl':
             $grn_hdr_id = (int)($_REQUEST['grn_hdr_id'] ?? 0);
             $sql = "SELECT gd.id AS grn_dtl_id, gd.item_id, gd.item_name,
-                           gd.qty_received AS qty_grn, gd.grade_id, gd.unit_cost,
+                           gd.lot_no, gd.expiry_date, gd.qty_received AS qty_grn, gd.grade_id, gd.unit_cost,
                            COALESCE(NULLIF(gd.unit_cost_base, 0), gd.unit_cost * COALESCE(NULLIF(g.exch_rate,0), 1)) AS unit_cost_base,
                            COALESCE(wd.qty_wh_sum, 0) AS qty_wh_received,
                            (gd.qty_received - COALESCE(wd.qty_wh_sum, 0)) AS qty_remaining
@@ -213,6 +213,7 @@ try {
         case 'create':
             $grn_hdr_id    = (int)($_REQUEST['grn_hdr_id'] ?? 0);
             $warehouse_id  = (int)($_REQUEST['warehouse_id'] ?? 0);
+            $default_bin_id = !empty($_REQUEST['default_bin_location_id']) ? (int)$_REQUEST['default_bin_location_id'] : null;
             $received_date = $_REQUEST['received_date'] ?? date('Y-m-d');
             $remark        = $_REQUEST['remark'] ?? null;
             $received_by   = $_SESSION['user_id'] ?? null;
@@ -223,7 +224,13 @@ try {
             if (empty($items)) throw new Exception('Minimal 1 item harus diisi qty diterima');
 
             $totalQtyCheck = 0.0;
-            foreach ($items as $it) { $totalQtyCheck += (float)($it['qty_received'] ?? 0); }
+            foreach ($items as &$itRef) {
+                $totalQtyCheck += (float)($itRef['qty_received'] ?? 0);
+                if (empty($itRef['bin_location_id']) && $default_bin_id) {
+                    $itRef['bin_location_id'] = $default_bin_id;
+                }
+            }
+            unset($itRef);
             if ($totalQtyCheck <= 0) {
                 throw new Exception('Total qty diterima harus lebih dari 0');
             }
@@ -265,7 +272,12 @@ try {
                 if (count($okBins) !== count($usedBins)) throw new Exception('Ada Bin Location yang bukan milik gudang penerima.');
             }
 
-            $db->beginTransaction();
+            
+            // [G2-02] Validasi Periode Akuntansi
+            if (function_exists('po_period_open') && !po_period_open($db, $received_date)) {
+                throw new Exception('Periode akuntansi untuk tanggal ' . $received_date . ' sudah ditutup.');
+            }
+$db->beginTransaction();
             try {
                 $ref_no = function_exists('CreateRefNoDb')
                     ? CreateRefNoDb($db, 'wh_receiving_hdr', 'ref_no', 'WHR')
@@ -282,6 +294,7 @@ try {
                         'received_date' => $received_date, 'remark' => $remark, 'received_by' => $received_by
                     ],
                     'insert wh_receiving_hdr')['id'];
+                execSql($db, "UPDATE wh_receiving_hdr SET owner_type = :ot WHERE id = :id", [":ot" => $ownerType, ":id" => $wh_receiving_hdr_id]);
 
                 $total_amount = 0.0;
 
@@ -291,7 +304,7 @@ try {
 
                     $chk = fetchOne($db,
                         "SELECT (gd.qty_received - COALESCE(wd.qty_wh_sum,0)) AS qty_remaining, gd.grade_id,
-                                gd.unit_cost AS unit_cost_txn,
+                                gd.lot_no AS grn_lot_no, gd.expiry_date AS grn_expiry_date, gd.unit_cost AS unit_cost_txn,
                                 COALESCE(NULLIF(gd.unit_cost_base, 0), gd.unit_cost * COALESCE(NULLIF(g.exch_rate,0), 1)) AS unit_cost_base,
                                 g.currency_id, COALESCE(NULLIF(g.exch_rate,0), 1) AS exch_rate,
                                 COALESCE(bi.material_source, 'COMPANY') AS material_source
@@ -319,24 +332,25 @@ try {
                     // sudah 0 karena InsertGrnItems memaksa unit_cost=0); stok fisik tetap masuk (IN).
                     $isClientSupplied = strtoupper(trim((string)($chk['material_source'] ?? 'COMPANY'))) === 'CLIENT_SUPPLIED';
                     $cost    = $isClientSupplied ? 0.0 : round((float)$chk['unit_cost_base'], 4);
-                    $costTxn = (float)$chk['unit_cost_txn'];
+                    $ownerType = $isClientSupplied ? 'CLIENT_SUPPLIED' : 'OWNED';
                     $total_amount += round($qty * $cost, 2);
+                    $costTxn = (float)$chk['unit_cost_txn'];
                     $grade_id = !empty($it['grade_id']) ? $it['grade_id'] : $chk['grade_id'];
 
                     execSql($db,
                         "INSERT INTO wh_receiving_dtl
                             (wh_receiving_hdr_id, grn_dtl_id, item_id, item_name, qty_received, unit_cost,
                              unit_cost_txn, currency_id, exch_rate,
-                             bin_location_id, lot_no, grade_id, remark)
+                             bin_location_id, lot_no, expiry_date, grade_id, remark)
                          VALUES (:hdr_id, :grn_dtl_id, :item_id, :item_name, :qty, :cost,
                                  :cost_txn, :currency_id, :exch_rate,
-                                 :bin_location_id, :lot_no, :grade_id, :remark)",
+                                 :bin_location_id, :lot_no, :expiry_date, :grade_id, :remark)",
                         [
                             'hdr_id' => $wh_receiving_hdr_id, 'grn_dtl_id' => $it['grn_dtl_id'],
                             'item_id' => $it['item_id'], 'item_name' => $it['item_name'],
                             'qty' => $qty, 'cost' => $cost,
                             'cost_txn' => $costTxn, 'currency_id' => $chk['currency_id'], 'exch_rate' => (float)$chk['exch_rate'],
-                            'bin_location_id' => $it['bin_location_id'] ?? null, 'lot_no' => $it['lot_no'] ?? null,
+                            'bin_location_id' => $it['bin_location_id'] ?? null, 'lot_no' => !empty($chk['grn_lot_no']) ? $chk['grn_lot_no'] : ($it['lot_no'] ?? null), 'expiry_date' => !empty($chk['grn_expiry_date']) ? $chk['grn_expiry_date'] : ($it['expiry_date'] ?? null),
                             'grade_id' => $grade_id, 'remark' => $it['remark'] ?? null
                         ],
                         'insert wh_receiving_dtl');
@@ -373,6 +387,18 @@ try {
                     }
                 }
 
+                $stActBooked = $db->prepare("UPDATE project_material_allocations a SET status = 'ACTIVE', warehouse_id = :wid, notes = COALESCE(a.notes, '') || ' | RCV: ' || :rno FROM public.wh_receiving_dtl wd JOIN public.grn_dtl gd ON gd.id = wd.grn_dtl_id JOIN public.po_items poi ON poi.id = gd.po_item_id JOIN public.purchase_orders po ON po.id = poi.po_id WHERE wd.wh_receiving_hdr_id = :wh_id AND a.project_id = po.project_id AND a.budget_item_id = poi.budget_item_id AND a.status IN ('PO', 'PENDING_PO')");
+                $stActBooked->execute([':wid' => $warehouse_id, ':rno' => $ref_no, ':wh_id' => $wh_receiving_hdr_id]);
+
+                $stAuto = $db->prepare("SELECT wd.item_id, wd.qty_received, po.project_id, poi.budget_item_id, bi.qty_plan, COALESCE(NULLIF(bi.unit, ''), m.unit, '') AS unit, COALESCE((SELECT SUM(a.qty_allocated) FROM project_material_allocations a WHERE a.budget_item_id = bi.id AND a.status IN ('ACTIVE', 'PENDING_APPROVAL')), 0) AS already_alloc FROM public.wh_receiving_dtl wd JOIN public.grn_dtl gd ON gd.id = wd.grn_dtl_id JOIN public.po_items poi ON poi.id = gd.po_item_id JOIN public.purchase_orders po ON po.id = poi.po_id JOIN public.budget_items bi ON bi.id = poi.budget_item_id JOIN public.materials m ON m.id = wd.item_id WHERE wd.wh_receiving_hdr_id = :wh_id AND po.project_id IS NOT NULL AND poi.budget_item_id IS NOT NULL");
+                $stAuto->execute([':wh_id' => $wh_receiving_hdr_id]);
+                foreach ($stAuto->fetchAll(PDO::FETCH_ASSOC) as $ar) {
+                    $qtyAuto = round(min((float)$ar['qty_received'], max(0.0, (float)$ar['qty_plan'] - (float)$ar['already_alloc'])), 3);
+                    if ($qtyAuto > 0.0001) {
+                        $alcNo = function_exists('CreateRefNoDb') ? CreateRefNoDb($db, 'project_material_allocations', 'allocation_no', 'ALC') : ('ALC-' . date('ym') . '-' . str_pad((string)rand(1, 99999), 5, '0', STR_PAD_LEFT));
+                        $db->prepare("INSERT INTO project_material_allocations (allocation_no, project_id, budget_item_id, material_id, warehouse_id, qty_rab, qty_allocated, qty_issued, unit, allocation_date, notes, status, created_by) VALUES (:no, :pid, :bid, :mid, :wid, :qr, :qa, 0, :u, CAST(:ad AS date), :notes, 'ACTIVE', :uid)")->execute([':no' => $alcNo, ':pid' => (int)$ar['project_id'], ':bid' => (int)$ar['budget_item_id'], ':mid' => (int)$ar['item_id'], ':wid' => $warehouse_id, ':qr' => (float)$ar['qty_plan'], ':qa' => $qtyAuto, ':u' => $ar['unit'], ':ad' => $received_date, ':notes' => "[Auto-Alloc WH Rcv: {$ref_no}] Otomatis teralokasi saat barang masuk gudang", ':uid' => (int)($_SESSION['user_id'] ?? 0)]);
+                    }
+                }
                 RecalcGrnStatus($grn_hdr_id, $db);
 
                 $db->commit();

@@ -172,6 +172,14 @@ WITH usage AS (
     FROM material_out_items moi
     JOIN material_out_header moh ON moh.id = moi.material_out_id AND moh.status = 'posted'
     GROUP BY moh.project_id, moi.material_id
+),
+exp_usage AS (
+    SELECT ppc.project_id, ppci.budget_item_id,
+    SUM(ppci.qty) AS qty_used,
+    SUM(ppci.subtotal) AS actual_cost
+    FROM public.project_petty_cash_items ppci
+    JOIN public.project_petty_cash ppc ON ppc.id = ppci.petty_cash_id AND ppc.status = 'Approved'
+    GROUP BY ppc.project_id, ppci.budget_item_id
 )
 ";
 
@@ -244,6 +252,7 @@ try {
             COALESCE(agg.total_budget_cost, 0) * COALESCE(NULLIF(p.budget_exch_rate, 0), 1) AS total_budget_base,
             COALESCE(agg.total_actual_cost, 0) / COALESCE(NULLIF(p.budget_exch_rate, 0), 1) AS total_actual_cost,
             COALESCE(exp_agg.expense_budget, 0) AS expense_budget,
+            COALESCE(exp_agg.expense_actual, 0) / COALESCE(NULLIF(p.budget_exch_rate, 0), 1) AS expense_actual,
             CASE COALESCE(agg.status_rank, 0)
                 WHEN 3 THEN 'OVERBUDGET'
                 WHEN 2 THEN 'WARNING'
@@ -267,13 +276,16 @@ try {
                 ELSE 1 END) AS status_rank
                 FROM public.budget_items bi
                 LEFT JOIN usage u ON u.project_id = bi.project_id AND u.material_id = bi.material_id
+            LEFT JOIN exp_usage eu ON eu.project_id = bi.project_id AND eu.budget_item_id = bi.id
                 WHERE bi.category = 'Material'
                 GROUP BY bi.project_id
             ) agg ON agg.project_id = p.id
             LEFT JOIN (
                 SELECT bi2.project_id,
-                SUM(bi2.qty_plan * bi2.unit_price_plan) AS expense_budget
+                SUM(bi2.qty_plan * bi2.unit_price_plan) AS expense_budget,
+                SUM(COALESCE(eu.actual_cost, 0)) AS expense_actual
                 FROM public.budget_items bi2
+                LEFT JOIN exp_usage eu ON eu.project_id = bi2.project_id AND eu.budget_item_id = bi2.id
                 WHERE bi2.category <> 'Material'
                 GROUP BY bi2.project_id
             ) exp_agg ON exp_agg.project_id = p.id
@@ -298,6 +310,7 @@ try {
                 $p['contract_value'] = (float)$p['contract_value'];
                 $p['budget_base'] = (float)$p['budget_base'];
                 $p['expense_budget'] = (float)$p['expense_budget'];
+                $p['expense_actual'] = (float)$p['expense_actual'];
             }
             sendJsonResponse(true, ['data' => $projects, 'totalCount' => $totalCount]);
             break;
@@ -399,16 +412,16 @@ try {
             $sql = RAB_USAGE_CTE . "
             SELECT bi.id, bi.project_id, bi.material_id, bi.expense_id, bi.category, bi.item_name,
             bi.material_source,
-            m.material_code, m.material_name,
+            m.material_code, m.material_name, COALESCE(NULLIF(bi.item_name,''), em.expense_name, bi.category) AS expense_name, COALESCE(NULLIF(bi.unit,''), em.unit, m.unit, 'Unit') AS unit,
             COALESCE(bi.qty_plan, 0) AS budget_qty,
             COALESCE(bi.unit_price_plan, 0) AS unit_price,
             COALESCE({$mnSel}, 0) AS master_min, COALESCE({$mxSel}, 0) AS master_max,
             COALESCE(bi.tolerance_pct, 0) AS tolerance_pct,
             bi.is_addendum, bi.addendum_reason, bi.addendum_at,
-            COALESCE(u.qty_out, 0) AS total_qty_out,
-            COALESCE(u.actual_cost, 0) AS total_actual_cost,
-            (COALESCE(bi.qty_plan,0) - COALESCE(u.qty_out, 0)) AS remaining_qty,
-            CASE WHEN COALESCE(bi.qty_plan,0) > 0 THEN (COALESCE(u.qty_out, 0) / bi.qty_plan) * 100 ELSE 0 END AS usage_pct,
+            CASE WHEN bi.category = 'Material' THEN COALESCE(u.qty_out, 0) ELSE COALESCE(eu.qty_used, 0) END AS total_qty_out,
+            CASE WHEN bi.category = 'Material' THEN COALESCE(u.actual_cost, 0) ELSE COALESCE(eu.actual_cost, 0) END AS total_actual_cost,
+            (COALESCE(bi.qty_plan,0) - CASE WHEN bi.category = 'Material' THEN COALESCE(u.qty_out, 0) ELSE COALESCE(eu.qty_used, 0) END) AS remaining_qty,
+            CASE WHEN COALESCE(bi.qty_plan,0) > 0 THEN (CASE WHEN bi.category = 'Material' THEN COALESCE(u.qty_out, 0) ELSE COALESCE(eu.qty_used, 0) END / bi.qty_plan) * 100 ELSE 0 END AS usage_pct,
             CASE
                 WHEN bi.category = 'Material' THEN
                     CASE
@@ -417,12 +430,17 @@ try {
                         ELSE 'ON TRACK'
                     END
                 ELSE
-                    'ON TRACK'
+                    CASE
+                        WHEN COALESCE(eu.actual_cost,0) > (COALESCE(bi.qty_plan,0) * COALESCE(bi.unit_price_plan,0)) * (1 + COALESCE(bi.tolerance_pct,0)/100) THEN 'OVERBUDGET'
+                        WHEN COALESCE(eu.actual_cost,0) > (COALESCE(bi.qty_plan,0) * COALESCE(bi.unit_price_plan,0)) THEN 'WARNING'
+                        ELSE 'ON TRACK'
+                    END
             END AS status
             FROM public.budget_items bi
             LEFT JOIN public.materials m ON m.id = bi.material_id
             LEFT JOIN expense_master em ON em.id = bi.expense_id
             LEFT JOIN usage u ON u.project_id = bi.project_id AND u.material_id = bi.material_id
+            LEFT JOIN exp_usage eu ON eu.project_id = bi.project_id AND eu.budget_item_id = bi.id
             WHERE bi.project_id = :project_id
             ORDER BY bi.category, COALESCE(m.material_name, bi.item_name) ASC";
             
@@ -522,6 +540,12 @@ try {
                 $stP = $db->prepare("SELECT status, COALESCE(budget, 0) AS budget, COALESCE(contract_value, 0) AS contract_value FROM public.projects WHERE id = :id FOR UPDATE");
                 $stP->execute([':id' => $projectId]);
                 $pj = $stP->fetch(PDO::FETCH_ASSOC);
+                if (!$pj) {
+                    throw new RabBusinessError('Proyek tidak ditemukan.');
+                }
+                if ($pj['status'] === 'CLOSED' || $pj['status'] === 'CANCELLED') {
+                    throw new RabBusinessError('RAB tidak dapat diubah karena proyek sudah berstatus ' . $pj['status'] . '.');
+                }
                 $contract = (float)$pj['contract_value'];
                 $budgetCur = (float)$pj['budget'];
                 $running = ($pj['status'] !== 'Belum Mulai');

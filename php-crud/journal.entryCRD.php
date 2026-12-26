@@ -39,10 +39,13 @@ switch ($task) {
 
     // ==============================================================
     case 'read':
-        $query = $_POST['query'] ?? null;
-        $srch  = searchData($query, ['j.ref_no', 'j.description']);
-
-        $where = "j.reference_type = 'manual_entry' or j.reference_type = 'closing_entry'" . ($srch['searchSQL'] ?? '');
+        $query = trim($_REQUEST['query'] ?? '');
+        $srch  = searchData($query !== '' ? $query : null, ['j.ref_no', 'j.description', 'p.period_name']);
+        $whereClause = '';
+        if ($query !== '') {
+            $esc = pg_escape_string($query);
+            $whereClause = "WHERE (j.ref_no ILIKE '%{$esc}%' OR COALESCE(j.description,'') ILIKE '%{$esc}%' OR COALESCE(p.period_name,'') ILIKE '%{$esc}%')";
+        }
         $limit = $srch['limit'] ?? 250;
 
         $sql = "
@@ -52,7 +55,7 @@ switch ($task) {
                    COALESCE((SELECT SUM(credit) FROM journal_lines WHERE journal_id = j.id), 0) AS total_credit
             FROM journal_entries j
             LEFT JOIN accounting_periods p ON p.id = j.period_id
-            
+            {$whereClause}
             ORDER BY j.journal_date DESC, j.id DESC
             LIMIT " . intval($limit);
 

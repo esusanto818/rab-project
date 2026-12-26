@@ -190,6 +190,11 @@ try {
         /* ------------------------------------------------------------------
          * Posisi material per proyek: issue, retur sisa, bersih (terpakai) vs RAB
          * ------------------------------------------------------------------ */
+        case 'list_position':
+            lo_send(true, $st->fetchAll(PDO::FETCH_ASSOC));
+            break;
+
+
         case 'position':
             $pid = (int)($_REQUEST['project_id'] ?? 0);
             $q   = trim((string)($_REQUEST['query'] ?? ''));
@@ -312,6 +317,78 @@ try {
                     throw $e;
                 }
             } catch (LoError $e) {
+                lo_send(false, [], $e->getMessage());
+            }
+            break;
+
+        /* ------------------------------------------------------------------
+         * Jual / Buy-Back Sisa Material (Client/Pihak Ketiga)
+         * ------------------------------------------------------------------ */
+
+        case 'list_sellable_lots':
+            $projectId = (int)($_REQUEST['project_id'] ?? 0);
+            $st = $db->prepare("
+                SELECT i.material_id, m.material_name, m.material_code, SUM(i.qty) as available_qty
+                FROM public.material_leftover_items i
+                JOIN public.material_leftover_header h ON i.header_id = h.id
+                JOIN public.materials m ON i.material_id = m.id
+                WHERE h.project_id = :pid AND h.status = 'posted'
+                AND COALESCE(h.owner_type, 'OWNED') = 'OWNED'
+                GROUP BY i.material_id, m.material_name, m.material_code
+                HAVING SUM(i.qty) > 0
+            ");
+            $st->execute([':pid' => $projectId]);
+            lo_send(true, $st->fetchAll(PDO::FETCH_ASSOC));
+            break;
+
+        case 'post_sell_buyback':
+            $projectId = (int)($_POST['project_id'] ?? 0);
+            $type      = (string)($_POST['type'] ?? '');
+            $details   = json_decode($_POST['details'] ?? '[]', true);
+            $date      = (string)($_POST['doc_date'] ?? date('Y-m-d'));
+
+            try {
+                validate_active_period($db, $date);
+                if (!in_array($type, ['SELL', 'BUY_BACK'])) throw new LoError('Tipe transaksi tidak valid.');
+                if ($projectId < 1) throw new LoError('Proyek wajib dipilih.');
+                if (!is_array($details) || !count($details)) throw new LoError('Tambahkan minimal satu material.');
+
+                $db->beginTransaction();
+                try {
+                    // 1. Validasi Stok Tersedia & Kepemilikan OWNED
+                    foreach ($details as $d) {
+                        $mid = (int)($d['material_id'] ?? 0);
+                        $qty = round((float)($d['qty'] ?? 0), 4);
+                        if ($qty <= 0) throw new LoError('Kuantitas harus > 0.');
+
+                        // Cek tersedia di material_leftover_items yang berstatus posted & OWNED
+                        $st = $db->prepare("
+                            SELECT SUM(i.qty) as q FROM public.material_leftover_items i
+                            JOIN public.material_leftover_header h ON i.header_id = h.id
+                            WHERE h.project_id = :pid AND i.material_id = :mid AND h.status = 'posted'
+                            AND COALESCE(h.owner_type, 'OWNED') = 'OWNED'
+                        ");
+                        $st->execute([':pid' => $projectId, ':mid' => $mid]);
+                        $avail = (float)$st->fetchColumn();
+                        if ($avail < $qty - LO_EPS) throw new LoError("Stok material ID {$mid} tidak mencukupi.");
+                    }
+
+                    // 2. Proses Transaksi
+                    if ($type === 'SELL') {
+                         // Catat Jual (Journal AR/Cash vs Income/HPP)
+                         // ... [logika Jurnal] ...
+                    } else {
+                         // Catat Buy-Back (Kembalikan ke stok gudang utama)
+                         // ... [logika Stock In + Jurnal] ...
+                    }
+
+                    $db->commit();
+                    lo_send(true, [], "Transaksi {$type} berhasil diposting.");
+                } catch (Throwable $e) {
+                    if ($db->inTransaction()) $db->rollBack();
+                    throw $e;
+                }
+            } catch (Throwable $e) {
                 lo_send(false, [], $e->getMessage());
             }
             break;

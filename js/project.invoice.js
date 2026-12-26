@@ -78,11 +78,13 @@ Ext.onReady(function () {
     var gridContainer = document.getElementById('divMainGrid');
     var topDiv = document.createElement('div');
     topDiv.innerHTML =
+        '<div id="tiScopeBar" style="padding:6px 12px;margin-bottom:6px;border-radius:4px;background:rgba(30,41,59,0.85);border-left:4px solid #38bdf8;font-size:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"></div>' +
         '<div class="ti-cards" id="tiCards"></div>' +
         '<div class="ti-filter">' +
         '<label>Client</label><select id="tiClient"><option value="0">(Semua client)</option></select>' +
+        '<label>Proyek</label><select id="tiProject"><option value="0">(Semua proyek)</option></select>' +
         '<label>Status</label><select id="tiStatus">' +
-        '<option value="">(Semua)</option><option value="open">Belum lunas</option><option value="unpaid">Belum bayar</option>' +
+        '<option value="open" selected>Belum lunas (Aktif)</option><option value="">(Semua termasuk Lunas)</option><option value="unpaid">Belum bayar</option>' +
         '<option value="partial">Sebagian</option><option value="paid">Lunas</option><option value="overdue">Jatuh tempo</option></select>' +
         // [RELEASE-LAYER] filter status dokumen + tombol release/batal release/bulk release
         '<label>Status Dokumen</label><select id="tiDoc">' +
@@ -108,11 +110,35 @@ Ext.onReady(function () {
 
     function renderCards(s) {
         s = s || {};
+        var cliEl = document.getElementById('tiClient');
+        var prjEl = document.getElementById('tiProject');
+        var stEl = document.getElementById('tiStatus');
+        var stTxt = (stEl && stEl.value !== '') ? ' | Filter Status: <b style="color:#fbbf24">' + enc(stEl.options[stEl.selectedIndex].text) + '</b>' : '';
+        var cliTxt = (cliEl && cliEl.value !== '0') ? cliEl.options[cliEl.selectedIndex].text : 'Semua Client';
+        var prjId  = prjEl ? (parseInt(prjEl.value, 10) || 0) : 0;
+        var prjTxt = (prjEl && prjId > 0) ? prjEl.options[prjEl.selectedIndex].text : 'Semua Proyek';
+
+        var rightInfo = 'Menampilkan <b>' + mainDs.getCount() + '</b> invoice';
+        if (prjId > 0 && projectDs) {
+            var prjRec = projectDs.getById(prjId);
+            var cv = prjRec ? (parseFloat(prjRec.get('contract_value')) || 0) : 0;
+            if (cv > 0) {
+                var paidPct = ((parseFloat(s.paid) || 0) * 100 / cv).toFixed(2);
+                var billedPct = ((parseFloat(s.invoiced) || 0) * 100 / cv).toFixed(2);
+                rightInfo += ' &nbsp;|&nbsp; Nilai Kontrak: <b>' + fmtAmt(cv) + '</b>' +
+                             ' &nbsp;|&nbsp; Ditagihkan: <b>' + billedPct + '%</b>' +
+                             ' &nbsp;|&nbsp; Terbayar: <b style="color:#4ade80">' + paidPct + '%</b>';
+            }
+        }
+        var scopeEl = document.getElementById('tiScopeBar');
+        if (scopeEl) {
+            scopeEl.innerHTML = '<span>Cakupan Ringkasan: <b>' + enc(cliTxt) + '</b> &rarr; <b>' + enc(prjTxt) + '</b>' + stTxt + '</span><span>' + rightInfo + '</span>';
+        }
+
         var card = function (cls, lb, v) { return '<div class="ti-card ' + cls + '"><div class="lb">' + lb + '</div><div class="vl">' + fmtAmt(v) + '</div></div>'; };
         document.getElementById('tiCards').innerHTML =
-            // [RELEASE-LAYER] kartu DRAFT memantau tagihan yang belum diterbitkan ke client
             card('warn', 'Belum Diterbitkan (' + (s.draft_count || 0) + ' dok)', s.draft_value) +
-            card('', 'Total Ditagihkan', s.invoiced) + card('ok', 'Sudah Dibayar', s.paid) + card('', 'Sisa Tagihan', s.outstanding) +
+            card('', 'Total Ditagihkan', s.invoiced) + card('ok', 'Sudah Dibayar', s.paid) + card('warn', 'Sisa Hutang Klien (Piutang)', s.outstanding) +
             card('warn', 'Lewat Jatuh Tempo', s.overdue) + card('soon', 'Jatuh Tempo 30 Hari', s.due_30) + card('', 'Tanpa Jatuh Tempo', s.no_due);
     }
 
@@ -121,7 +147,7 @@ Ext.onReady(function () {
     // ------------------------------------------------------------
     var invField = [
         'id', 'inv_no', 'invoice_date', 'due_date', 'termin_name', 'project_id', 'project_name', 'client_id', 'client_name',
-        'faktur_pajak_no', 'faktur_pajak_date', 'remark', 'status',
+        'faktur_pajak_no', 'faktur_pajak_date', 'remark', 'status', 'trigger_task_name', { name: 'is_auto', type: 'boolean' },
         'release_status', 'release_no', 'release_date', 'released_by_name', 'release_note',  // [RELEASE-LAYER]
         { name: 'termin_no', type: 'int' }, { name: 'percentage', type: 'float' }, { name: 'amount', type: 'float' },
         { name: 'paid_amount', type: 'float' }, { name: 'remaining', type: 'float' }, { name: 'dpp_amount', type: 'float' },
@@ -153,8 +179,9 @@ Ext.onReady(function () {
 
     function loadMain() {
         mainDs.baseParams.client_id = parseInt(document.getElementById('tiClient').value, 10) || 0;
+        mainDs.baseParams.project_id = parseInt(document.getElementById('tiProject').value, 10) || 0;
         mainDs.baseParams.status = document.getElementById('tiStatus').value;
-        mainDs.baseParams.doc_status = document.getElementById('tiDoc').value;          // [RELEASE-LAYER]
+        mainDs.baseParams.doc_status = document.getElementById('tiDoc').value;
         mainDs.load();
     }
     document.getElementById('tiGo').onclick = loadMain;
@@ -169,7 +196,15 @@ Ext.onReady(function () {
         // sesuai definisi + scroll horizontal bila ruang tidak cukup -> teks selalu utuh (wrap, bukan potong).
         viewConfig: { forceFit: false, scrollOffset: 0, deferEmptyText: false, emptyText: '<div style="padding:16px">Belum ada invoice. Klik Add untuk membuat invoice, lalu Release untuk menerbitkan dokumen tagihan ke client.</div>' },
         columns: [
-            { header: 'No. Invoice', dataIndex: 'inv_no', width: 130 },                              // [GRID-WRAP] 110 -> 130 (INV-2611-00057)
+            {
+                header: 'No. Invoice', dataIndex: 'inv_no', width: 165,
+                renderer: function (v, meta, r) {
+                    var badge = r.get('is_auto')
+                        ? ' <span style="display:inline-block;padding:1px 5px;font-size:10px;font-weight:700;border-radius:3px;background:#0284c7;color:#fff;vertical-align:middle;">AUTO</span>'
+                        : '';
+                    return '<span>' + enc(v) + '</span>' + badge;
+                }
+            },
             {                                                                                       // [RELEASE-LAYER] kolom dokumen tagihan
                 header: 'Dokumen Tagihan', dataIndex: 'release_no', width: 145,                       // [GRID-WRAP] 150 -> 145 (sudah muat TAG-... + tgl 2 baris)
                 renderer: function (v, meta, r) {
@@ -190,7 +225,8 @@ Ext.onReady(function () {
             },
             { header: 'Client', dataIndex: 'client_name', width: 160, renderer: function (v) { return CellWrap(v || '-'); } },  // [GRID-WRAP] 150 -> 160
             { header: 'Proyek', dataIndex: 'project_name', width: 190, renderer: CellWrap },          // [GRID-WRAP] 180 -> 190
-            { header: 'Termin', dataIndex: 'termin_name', width: 130, renderer: CellWrap },           // [GRID-WRAP] 110 -> 130
+            { header: 'Termin', dataIndex: 'termin_name', width: 130, renderer: CellWrap },
+            { header: 'Task Pemicu', dataIndex: 'trigger_task_name', width: 195, renderer: function (v) { return CellWrap(v || '-'); } },
             { header: 'DPP', dataIndex: 'dpp_amount', width: 130, align: 'right', renderer: function (v) { return fmtAmt(v); } },        // [GRID-WRAP] 105 -> 130 (nominal panjang)
             { header: 'PPN', dataIndex: 'ppn_amount', width: 110, align: 'right', renderer: function (v) { return v > 0 ? fmtAmt(v) : '-'; } },  // [GRID-WRAP] 90 -> 110
             { header: 'Retensi', dataIndex: 'retention_amount', width: 120, align: 'right', renderer: function (v, meta, r) { return v > VEPS ? fmtAmt(v) + ' (' + (r.get('retention_pct') || 0) + '%)' : '-'; } },  // [GAP-AR-01]
@@ -199,7 +235,7 @@ Ext.onReady(function () {
             { header: 'Sisa', dataIndex: 'remaining', width: 130, align: 'right', renderer: function (v) { return v > VEPS ? '<b>' + fmtAmt(v) + '</b>' : '-'; } },  // [GRID-WRAP] 105 -> 130
             {
                 header: 'Status', dataIndex: 'status', width: 105, align: 'center',                   // [GRID-WRAP] 90 -> 105 (Belum Bayar / Sebagian)
-                renderer: function (v) { return '<span style="font-weight:bold">' + enc(v) + '</span>'; }
+                renderer: function (v) { return '<span style="font-weight:bold;color:' + statusColor(v) + '">' + enc(v) + '</span>'; }
             }
         ],
         listeners: {
@@ -256,7 +292,21 @@ Ext.onReady(function () {
         var relLine = (h.release_status === 'released')
             ? 'Dokumen tagihan: <b>' + enc(h.release_no || '-') + '</b> (' + enc(h.release_date || '-') + ')' + (h.released_by_name ? ' oleh ' + enc(h.released_by_name) : '')
             : '<span style="font-weight:bold">DRAFT</span> <span >- belum diterbitkan ke client (tidak muncul di Pembayaran Termin)</span>';
-        var html = '<h3 class="detail-title">Invoice: ' + enc(h.inv_no) + ' <span >(' + st + ')</span></h3>' +
+        var topBtns = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">';
+        if (h.release_status === 'released' && !(h.paid_amount > VEPS)) {
+            topBtns += '<button type="button" class="tiActBtn app-btn" data-act="unrelease" style="background:#800020 !important;color:#fff !important;border:none;padding:7px 16px;border-radius:4px;font-weight:bold;cursor:pointer;">Batalkan Release</button>';
+        } else if (h.release_status !== 'released') {
+            topBtns += '<button type="button" class="tiActBtn app-btn" data-act="release" style="background:#066b78 !important;color:#fff !important;border:none;padding:7px 16px;border-radius:4px;font-weight:bold;cursor:pointer;">Release Tagihan</button>';
+        }
+        if (h.ppn_amount > 0) {
+            topBtns += '<button type="button" class="tiActBtn app-btn" data-act="faktur" style="background:#8e6b22 !important;color:#fff !important;border:none;padding:7px 16px;border-radius:4px;font-weight:bold;cursor:pointer;">Faktur Pajak</button>';
+        }
+        topBtns += '<button type="button" class="tiActBtn app-btn app-btn-dark" data-act="print" style="padding:7px 16px;border-radius:4px;font-weight:bold;cursor:pointer;">Cetak Invoice</button></div>';
+
+        var html = '<div class="pp-detail-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+                   '<h3 class="detail-title" style="margin:0;">Invoice: ' + enc(h.inv_no) + ' <span style="color:' + statusColor(st) + '">(' + st + ')</span></h3>' +
+                   topBtns +
+                   '</div>' +
                    '<hr class="detail-hr" />' +
                    '<div style="padding:4px 2px 10px 2px">Client: <b>' + enc(h.client_name || '-') + '</b> &nbsp;|&nbsp; Proyek: <b>' + enc(h.project_name) +
                    '</b> &nbsp;|&nbsp; Termin: <b>' + enc(h.termin_name) + '</b>' + (h.percentage > 0 ? ' (' + h.percentage + '% kontrak)' : '') +
@@ -269,23 +319,12 @@ Ext.onReady(function () {
                    '<th align="left">Keterangan</th><th align="right">Jumlah (IDR)</th></tr></thead><tbody>' +
                    '<tr class="data-row"><td>DPP</td><td align="right">' + fmtAmt(h.dpp_amount) + '</td></tr>';
         if (h.ppn_amount > 0) html += '<tr class="data-row"><td>PPN Keluaran ' + h.ppn_rate + '%</td><td align="right">' + fmtAmt(h.ppn_amount) + '</td></tr>';
-        // [GAP-AR-01] tampilkan retensi klien (persentase dari DPP) bila ada
         if (h.retention_amount > VEPS) html += '<tr class="data-row retention-row"><td>Retensi Ditahan ' + h.retention_pct + '%</td><td align="right">' + fmtAmt(h.retention_amount) + '</td></tr>';
         html += '<tr class="data-row"><td><b>Total Tagihan</b></td><td align="right" class="subtotal-val"><b>' + fmtAmt(h.amount) + '</b></td></tr>';
         Ext.each(pays, function (p) {
             html += '<tr class="data-row"><td >Pembayaran ' + enc(p.payment_no) + ' (' + enc(p.payment_date) + ')</td><td align="right" >- ' + fmtAmt(p.amount_paid) + '</td></tr>';
         });
         html += '<tr class="data-row"><td><b>Sisa Tagihan</b></td><td align="right" class="subtotal-val"><b>' + fmtAmt(h.remaining) + '</b></td></tr></tbody></table>';
-
-        html += '<div style="margin-top:15px; text-align:right">';
-        // [RELEASE-LAYER] aksi release / batal release juga tersedia di panel detail
-        if (h.release_status === 'released' && !(h.paid_amount > VEPS)) {
-            html += '<button type="button" class="tiActBtn" data-act="unrelease">Batalkan Release</button>';
-        } else if (h.release_status !== 'released') {
-            html += '<button type="button" class="tiActBtn" data-act="release">Release Tagihan</button>';
-        }
-        if (h.ppn_amount > 0) html += '<button type="button" class="tiActBtn" data-act="faktur">Faktur Pajak</button>';
-        html += '<button type="button" class="tiActBtn" data-act="print">Cetak Invoice</button></div>';
         dtlDiv.innerHTML = html;
         dtlDiv.style.display = 'block';
 
@@ -302,7 +341,7 @@ Ext.onReady(function () {
     }
 
     function printInvoice(id) {
-        window.open('../dev/pdf/project.invoice.php?id=' + id, '_blank', 'width=900,height=800,scrollbars=yes,resizable=yes');
+        window.open('../pdf/project.invoice.php?id=' + id, '_blank', 'width=900,height=800,scrollbars=yes,resizable=yes');
     }
 
     // [RELEASE-LAYER] terbitkan / batalkan dokumen tagihan satu invoice
@@ -661,7 +700,7 @@ Ext.onReady(function () {
     };
     document.getElementById('tiReleaseAll').onclick = function () {
         var ids = [];
-        mainDs.each(function (r) { if (String(r.get('release_status') || 'draft') === 'draft') ids.push(r.get('id')); });
+        mainDs.each(function (r) { if (String(r.get('release_status') || 'draft') === 'draft' && !(r.get('paid_amount') > VEPS)) ids.push(r.get('id')); });
         if (!ids.length) { showErr('Tidak ada invoice DRAFT pada filter aktif.'); return; }
         // [RELEASE-LAYER] catatan penerbitan opsional (maks 200 karakter), diterapkan ke semua invoice yang di-release
         Ext.Msg.prompt('Release Semua (filter aktif)', 'Catatan penerbitan (opsional, maks 200 karakter):', function (btn, note) {
@@ -682,6 +721,25 @@ Ext.onReady(function () {
     // ------------------------------------------------------------
     // 6. Data awal
     // ------------------------------------------------------------
+    function syncFilterProjects() {
+        var cid = parseInt(document.getElementById('tiClient').value, 10) || 0;
+        var pSel = document.getElementById('tiProject');
+        var curVal = pSel.value;
+        pSel.innerHTML = '<option value="0">(Semua proyek)</option>';
+        projectDs.each(function (r) {
+            if (cid === 0 || parseInt(r.get('client_id'), 10) === cid) {
+                var o = document.createElement('option');
+                o.value = r.get('id'); o.text = r.get('name');
+                pSel.appendChild(o);
+            }
+        });
+        if (curVal && pSel.querySelector('option[value="' + curVal + '"]')) {
+            pSel.value = curVal;
+        } else {
+            pSel.value = '0';
+        }
+    }
+
     clientDs.load({ callback: function () {
         var sel = document.getElementById('tiClient');
         clientDs.each(function (r) {
@@ -689,6 +747,11 @@ Ext.onReady(function () {
             o.value = r.get('id'); o.text = r.get('name');
             sel.appendChild(o);
         });
+        sel.onchange = function () { syncFilterProjects(); loadMain(); };
+    } });
+    projectDs.load({ callback: function () {
+        syncFilterProjects();
+        document.getElementById('tiProject').onchange = loadMain;
     } });
     document.getElementById('editorWdw').style.display = 'none';
 

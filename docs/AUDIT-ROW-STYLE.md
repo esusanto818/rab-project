@@ -13,7 +13,7 @@
 | 124 | MATERIALS | m.materials.php | m.materials.js | ExtJS 3.4.1 Grid | **PROSES** | Grid utama master material |
 | 137 | GOODS RECEIPT NOTE | grn.php | grn.JS | ExtJS 3.4.1 Grid | **PROSES** | Grid di popup dialog |
 | 136 | STOCK CARD | stock.card.php | stock.card.js | ExtJS 3.4.1 Grid | **PROSES** | Ada kelas `x-grid3-row-open` khusus |
-| 145 | PROGRESS PROYEK | project.progress.php | project.progress.js | ExtJS 3.4.1 Grid | **HINDARAN** | Pakai `forceFit: true` tidak ada rowHeight manual |
+| 145 | PROGRESS PROYEK | project.progress.php | project.progress.js?v=20261222c
 | 24 | PURCHASE ORDER | po.php | po.js | ExtJS 3.4.1 Grid | **HINDARAN** | Sama, tidak ada rowHeight manual |
 | 132 | RAB | rab.php | rab.js | ExtJS 3.4.1 Grid | **HINDARAN** | - |
 | 125 | GENERAL LEDGER | generalledger.php | generalledger.js | ExtJS 3.4.1 Grid | **HINDARAN** | - |

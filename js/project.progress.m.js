@@ -147,31 +147,59 @@
     function openProject(p) {
         cur = p; hideMsg();
         $('vList').className = 'hidden'; $('vForm').className = '';
-        $('btnBack').className = 'sec'; $('ttl').textContent = p.name;
+        $('btnBack').className = 'btn-back'; $('ttl').textContent = p.name;
         $('fDate').value = todayStr(); $('fNotes').value = ''; $('fEvid').value = '';
         clearPhotos(); geo = null; $('btnGps').textContent = 'Lokasi: -';
         applyProjectState();
+        loadTasks(p); setPct(0);
+        if (!gpsBusy) getGps();
         renderQueueBox(); loadHistory();
         if (navigator.onLine) refreshProjects();          // ambil progress terverifikasi & status klaim terbaru
     }
     function backToList() {
         cur = null; $('vForm').className = 'hidden'; $('vList').className = '';
-        $('btnBack').className = 'sec hidden'; $('ttl').textContent = 'Lapor Progress'; hideMsg();
+        $('btnBack').className = 'btn-back hidden'; $('ttl').textContent = 'Lapor Progress'; hideMsg();
         renderProjects();
     }
     // Atur form sesuai kondisi proyek (status, progress terverifikasi, klaim menunggu)
     function applyProjectState() {
         if (!cur) return;
-        var info = 'Progress terverifikasi: <b>' + cur.progress + '%</b>. Klaim harus lebih besar dan akan diverifikasi office sebelum berlaku.';
+        var info = 'Progress terverifikasi: <b>' + cur.progress + '%</b>. Pilih task yang dikerjakan; klaim akan diverifikasi office sebelum berlaku.';
         var blocked = '';
         if (window.formAccess < ACCESS_REPORT) blocked = 'Anda tidak memiliki akses untuk melapor progress.';
         else if (!canReportStatus(cur)) blocked = 'Proyek berstatus ' + esc(cur.status) + ': progress tidak dapat dilaporkan.';
         else if (cur.progress >= 100) blocked = 'Progress sudah 100%.';
         else if (cur.pending_count > 0) blocked = 'Masih ada klaim yang menunggu verifikasi. Tunggu office memverifikasi atau batalkan klaim tersebut.';
-        $('projInfo').innerHTML = info + (blocked ? '<br><span >' + blocked + '</span>' : '');
+        $('projInfo').innerHTML = info + (blocked ? '<span class="warn">' + blocked + '</span>' : '');
         $('frmCard').className = (blocked && cur.pending_count === 0) ? 'card hidden' : 'card';
         $('btnSave').disabled = !!blocked;
-        if (!blocked) { var cp = parseInt($('fPct').value, 10); if (isNaN(cp) || cp <= cur.progress) setPct(Math.min(100, cur.progress + 1)); }
+    }
+    var tasks = [];
+    function selTask() {
+        var id = String($('fTask').value);
+        for (var i = 0; i < tasks.length; i++) if (String(tasks[i].id) === id) return tasks[i];
+        return null;
+    }
+    function renderTasks() {
+        var keep = $('fTask').value, h = '<option value="">' + (tasks.length ? '-- Pilih task --' : 'Task belum tersedia') + '</option>';
+        tasks.forEach(function (t) {
+            h += '<option value="' + escA(t.id) + '"' + (Number(t.progress) >= 100 ? ' disabled' : '') + '>' + esc(t.task_label) + '</option>';
+        });
+        $('fTask').innerHTML = h; $('fTask').value = keep;
+    }
+    function applyTask() {
+        var t = selTask();
+        setPct(t ? Math.min(100, Math.floor(Number(t.progress)) + 1) : 0);
+    }
+    function loadTasks(p) {
+        var key = 'prg_tasks_' + p.id;
+        try { tasks = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { tasks = []; }
+        $('fTask').value = ''; renderTasks();
+        return api({ task: 'list_tasks', project_id: p.id }).then(function (res) {
+            if (!res.success) return;
+            try { localStorage.setItem(key, JSON.stringify(res.data)); } catch (e) {}
+            if (cur && cur.id === p.id) { tasks = res.data; renderTasks(); }
+        }, function () {});
     }
     function setPct(v) {
         v = Math.max(0, Math.min(100, Math.round(parseFloat(v) || 0)));
@@ -207,14 +235,51 @@
     }
     function clearPhotos() { photos.forEach(function (p) { URL.revokeObjectURL(p.url); }); photos = []; renderThumbs(); }
 
+    var gpsBusy = false;
+    // Nama tempat dari OpenStreetMap Nominatim: disimpan di HP, maks 1 permintaan per detik
+    var placeQueue = Promise.resolve();
+    function placeName(lat, lng) {
+        var key = 'prg_place_' + Number(lat).toFixed(4) + ',' + Number(lng).toFixed(4);
+        var run = placeQueue.then(function () {
+            var hit = null;
+            try { hit = localStorage.getItem(key); } catch (e) {}
+            if (hit) return hit;
+            return new Promise(function (ok) { setTimeout(ok, 1100); }).then(function () {
+                return fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=id&lat=' + lat + '&lon=' + lng);
+            }).then(function (r) { if (!r.ok) throw new Error('geo'); return r.json(); }).then(function (d) {
+                var a = d.address || {};
+                var name = [a.road, a.village || a.suburb || a.neighbourhood, a.city_district, a.city || a.town || a.county]
+                    .filter(function (x, i, all) { return x && all.indexOf(x) === i; }).join(', ') || d.display_name;
+                if (!name) throw new Error('geo');
+                try { localStorage.setItem(key, name); } catch (e) {}
+                return name;
+            });
+        });
+        placeQueue = run.catch(function () {});
+        return run;
+    }
+    function fillPlaces() {
+        Array.prototype.forEach.call($('hist').querySelectorAll('a.loc'), function (a) {
+            placeName(a.getAttribute('data-lat'), a.getAttribute('data-lng')).then(function (n) { a.textContent = n; }, function () {});
+        });
+    }
+    function noteHtml(note) {
+        var s = String(note || ''), m = s.match(/\[GPS:\s*(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\]/);
+        var text = s.replace(/\[GPS:[^\]]*\]/g, '').trim();
+        var loc = m ? '<a class="loc" data-lat="' + m[1] + '" data-lng="' + m[2] + '" href="https://www.google.com/maps?q=' + m[1] + ',' + m[2] + '" target="_blank" rel="noopener">Lihat di peta</a>'
+                    : 'tidak direkam';
+        return (text ? '<div>' + esc(text) + '</div>' : '') + '<div class="meta">📍 Lokasi: ' + loc + '</div>';
+    }
     function getGps() {
         if (!navigator.geolocation) { showMsg('GPS tidak tersedia di perangkat ini.', 'err'); return; }
-        $('btnGps').textContent = 'Lokasi: mencari...';
+        gpsBusy = true; $('btnGps').textContent = 'Lokasi: mencari...';
         navigator.geolocation.getCurrentPosition(function (pos) {
-            geo = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            $('btnGps').textContent = 'Lokasi: ' + geo.lat.toFixed(5) + ', ' + geo.lng.toFixed(5);
+            gpsBusy = false; geo = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            $('btnGps').textContent = 'Lokasi: aktif';
+            var here = geo;
+            placeName(here.lat, here.lng).then(function (n) { if (geo === here) $('btnGps').textContent = n; }, function () {});
         }, function (err) {
-            geo = null; $('btnGps').textContent = 'Lokasi: gagal (ketuk untuk ulangi)';
+            gpsBusy = false; geo = null; $('btnGps').textContent = 'Lokasi: gagal (ketuk untuk ulangi)';
             var why = 'Lokasi gagal diambil.';
             if (!window.isSecureContext) why = 'Lokasi hanya bisa dipakai lewat HTTPS. Alamat saat ini bukan HTTPS.';
             else if (err && err.code === 1) why = 'Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini, lalu ulangi.';
@@ -227,12 +292,15 @@
     function saveReport() {
         if (!cur) return;
         if (window.formAccess < ACCESS_REPORT) { showMsg('Anda tidak memiliki akses untuk melapor progress.', 'err'); return; }
+        if (gpsBusy) { showMsg('Lokasi masih dicari, tunggu sebentar lalu simpan lagi.', 'err'); return; }
         var pct = parseInt($('fPct').value, 10), date = $('fDate').value, evid = $('fEvid').value.replace(/^\s+|\s+$/g, '');
         if (isNaN(pct) || pct < 0 || pct > 100) { showMsg('Persentase harus 0 - 100.', 'err'); return; }
-        if (pct <= cur.progress) { showMsg('Klaim harus lebih besar dari progress terverifikasi (' + cur.progress + '%).', 'err'); return; }
+        var task = selTask();
+        if (!task) { showMsg('Pilih Task Proyek terlebih dahulu.', 'err'); return; }
+        if (pct <= Number(task.progress)) { showMsg('Progress task harus lebih besar dari ' + task.progress + '%.', 'err'); return; }
         if (!date) { showMsg('Tanggal wajib diisi.', 'err'); return; }
         if (date > todayStr()) { showMsg('Tanggal laporan tidak boleh di masa depan.', 'err'); return; }
-        if (!photos.length && !evid) { showMsg('Bukti wajib: ambil foto atau isi no. BAP.', 'err'); return; }
+        if (!photos.length) { showMsg('Foto bukti wajib diambil.', 'err'); return; }
 
         $('btnSave').disabled = true;
         qAll().then(function (items) {
@@ -242,7 +310,7 @@
             var gpsLine = geo ? ('[GPS: ' + geo.lat.toFixed(6) + ', ' + geo.lng.toFixed(6) + ']') : '';
             var note = $('fNotes').value.replace(/^\s+|\s+$/g, '');
             return qPut({
-                uuid: uuid(), project_id: cur.id, project_name: cur.name, report_date: date, percent: pct,
+                uuid: uuid(), task_id: task.id, task_name: task.task_name, project_id: cur.id, project_name: cur.name, report_date: date, percent: pct,
                 note: (note + (note && gpsLine ? ' ' : '') + gpsLine), evid: evid,
                 photos: photos.map(function (p) { return p.blob; }), urls: [], submitTried: false, created: Date.now(), error: ''
             });
@@ -270,16 +338,21 @@
     }
     // Cek apakah klaim yang sama sudah masuk (respons terputus setelah server menyimpan) -> hindari klaim ganda
     function alreadySubmitted(it) {
-        if (!it.submitTried) return Promise.resolve(false);
+        if (!it.submitTried) return Promise.resolve(null);
+        var ev = it.urls.concat(it.evid ? [it.evid] : []).join('\n');
         return api({ task: 'list_log', project_id: it.project_id }).then(function (res) {
-            if (!res.success) return false;
+            if (!res.success) return null;
             for (var i = 0; i < res.data.length; i++) {
                 var r = res.data[i];
-                if ((r.status === 'Diajukan' || r.status === 'Diverifikasi') && r.percent_claimed === it.percent &&
-                    r.report_date === it.report_date && r.reported_by === res.user_id) return true;
+                if (r.reported_by === res.user_id && r.evidence_ref === ev) return r;
             }
-            return false;
+            return null;
         });
+    }
+    function flagged(it, why) {
+        window.alert('FOTO TIDAK SESUAI TASK "' + it.task_name + '"\n\n' + why +
+                     '\n\nFoto tetap disimpan, progress dicatat 0% dan masuk penilaian pelapor.');
+        return 'flagged';
     }
     // Hasil: 'sent' | 'rejected' (ditolak server, perlu tindakan user). Error jaringan/sesi -> reject ke pemanggil.
     function sendItem(it) {
@@ -294,15 +367,20 @@
         return nextPhoto().then(function (ok) {
             if (!ok) return 'rejected';
             return alreadySubmitted(it).then(function (found) {
-                if (found) return qDel(it.uuid).then(function () { return 'sent'; });
+                if (found) return qDel(it.uuid).then(function () { return String(found.status).indexOf('Ditolak AI') === 0 ? flagged(it, found.verify_note || '') : 'sent'; });
                 var lines = it.urls.slice(0);
                 if (it.evid) lines.push(it.evid);                                // format sama dengan modul desktop: satu bukti per baris
                 it.submitTried = true;
                 return qPut(it).then(function () {
                     return post({ task: 'submit_claim', project_id: it.project_id, report_date: it.report_date,
-                                  percent_claimed: it.percent, evidence_ref: lines.join('\n'), note: it.note || '' });
+                                  percent_claimed: it.percent, task_id: it.task_id || 0, task_percent_claimed: it.percent, evidence_ref: lines.join('\n'), note: it.note || '' });
                 }).then(function (res) {
-                    if (res.success) return qDel(it.uuid).then(function () { return 'sent'; });
+                    if (res.success) return qDel(it.uuid).then(function () {
+                        var d = res.data || {};
+                        if (d.ai_rejected) return flagged(it, d.ai_reason || res.message);
+                        it.okMsg = res.message + (d.ai_reason ? ' AI: ' + d.ai_reason : '');
+                        return 'sent';
+                    });
                     it.error = res.message || 'Ditolak server.';
                     return qPut(it).then(function () { return 'rejected'; });
                 });
@@ -316,13 +394,14 @@
             return updateQueuePill().then(function () { if (announce) showMsg('Offline: klaim tersimpan di HP dan akan dikirim saat ada sinyal.', 'ok'); });
         }
         syncing = true;
+        if (announce) showMsg('Mengirim & memeriksa foto, mohon tunggu...', '');
         return qAll().then(function (items) {
             items = items.filter(function (i) { return !i.error; }).sort(function (a, b) { return a.created - b.created; });
-            var sent = 0, rejected = 0, stopMsg = '';
+            var sent = 0, rejected = 0, bad = 0, okMsg = '', stopMsg = '';
             return items.reduce(function (chain, it) {
                 return chain.then(function () {
                     if (stopMsg) return;
-                    return sendItem(it).then(function (r) { if (r === 'sent') sent++; else rejected++; },
+                    return sendItem(it).then(function (r) { if (r === 'sent') { sent++; okMsg = it.okMsg || ''; } else if (r === 'flagged') bad++; else rejected++; },
                         function (e) { stopMsg = (e && e.auth) ? 'Sesi berakhir. Klaim tetap aman di HP - buka ulang halaman, login, lalu kirim lagi.'
                                                 : (e && e.offline) ? 'Sinyal terputus. Klaim tersimpan di HP dan akan dicoba lagi.' : (e.message || 'Gagal mengirim.'); });
                 });
@@ -330,8 +409,10 @@
                 syncing = false;
                 if (stopMsg) showMsg(stopMsg, 'err');
                 else if (rejected > 0) showMsg(rejected + ' klaim ditolak server. Lihat bagian Antrean.', 'err');
-                else if (sent > 0) showMsg(sent + ' klaim terkirim, menunggu verifikasi office.', 'ok');
-                return Promise.all([renderQueueBox(), cur ? loadHistory() : null, sent > 0 ? refreshProjects() : null]);
+                else if (bad > 0) showMsg(bad + ' klaim dicatat 0%: foto tidak sesuai task.', 'err');
+                else if (sent > 0) showMsg(okMsg || (sent + ' klaim terkirim, menunggu verifikasi office.'), '');
+                else hideMsg();
+                return Promise.all([renderQueueBox(), cur ? loadHistory() : null, sent > 0 ? refreshProjects() : null, cur && sent > 0 ? loadTasks(cur) : null]);
             });
         }).catch(function () { syncing = false; });
     }
@@ -373,7 +454,6 @@
     // ------------------------------------------------------------
     // 5. Riwayat klaim (online saja) + batalkan klaim sendiri yang masih Diajukan
     // ------------------------------------------------------------
-    function statusColor(s) { return s === 'Diverifikasi' ? '#2e9e4f' : (s === 'Diajukan' ? '#e6a817' : '#c0392b'); }
     function renderEvidence(v) {
         var out = '', texts = [];
         String(v || '').split(/\r?\n/).forEach(function (l) {
@@ -384,8 +464,7 @@
             var base = String(window.APP_BASE_URL || '/');
             if (base.charAt(base.length - 1) !== '/') base += '/';
 
-            var match = l.match(/^(?:https?:\/\/[^/]+)?\/(?:proyek|rab-project)\/uploads\/progress\/(.+)$/i)
-                     || l.match(/^(?:https?:\/\/[^/]+)?\/uploads\/progress\/(.+)$/i);
+            var match = l.match(/^(?:(?:https?:\/\/|\/).*)?\/uploads\/progress\/([^\/?#]+)$/i);
 
             if (match) {
                 l = base + 'uploads/progress/' + match[1];
@@ -404,10 +483,11 @@
             if (!res.success) { $('hist').innerHTML = '<div class="card">' + esc(res.message || 'Gagal memuat riwayat.') + '</div>'; return; }
             var h = '';
             res.data.forEach(function (r) {
-                h += '<div class="card hist"><span class="st" >' + esc(r.status) + '</span>' +
+                h += '<div class="card hist"><span class="st s-' + escA(r.status) + '">' + esc(r.status) + '</span>' +
                      '<span class="pct">' + esc(r.percent_claimed) + '%</span> <span class="meta">(dari ' + esc(r.prev_percent) + '%) &middot; ' + esc(r.report_date) +
                      ' &middot; ' + esc(r.reporter_name || '-') + '</span>' +
-                     (r.note ? '<div>' + esc(r.note) + '</div>' : '') + renderEvidence(r.evidence_ref) +
+                     (r.task_name ? '<div><b>' + esc(r.task_name) + '</b> (task ' + Number(r.task_percent_claimed || 0) + '%)</div>' : '') +
+                     noteHtml(r.note) + renderEvidence(r.evidence_ref) +
                      (r.verified_at ? '<div class="meta" style="margin-top:6px">' + esc(r.status) + ' oleh ' + esc(r.verifier_name || '-') +
                                       (r.verify_note ? ': ' + esc(r.verify_note) : '') + '</div>' : '');
                 if (r.status === 'Diajukan' && r.reported_by === res.user_id && window.formAccess >= ACCESS_REPORT) {
@@ -416,6 +496,7 @@
                 h += '</div>';
             });
             $('hist').innerHTML = h || '<div class="card">Belum ada klaim progress.</div>';
+            fillPlaces();
             var cs = $('hist').querySelectorAll('[data-cancel]');
             for (var i = 0; i < cs.length; i++) cs[i].onclick = function () {
                 var id = this.getAttribute('data-cancel');
@@ -434,6 +515,17 @@
     // 6. Init
     // ------------------------------------------------------------
     $('btnBack').onclick = backToList;
+    $('hist').addEventListener('error', function (e) {
+        var img = e.target;
+        if (img.tagName !== 'IMG') return;
+        if (!img.getAttribute('data-fb')) {
+            img.setAttribute('data-fb', '1');
+            var url = CRD + '?task=photo&file=' + encodeURIComponent(img.getAttribute('src').split('/').pop());
+            img.parentNode.href = url; img.src = url;
+        } else {
+            img.parentNode.className = 'noimg'; img.parentNode.textContent = 'Foto tidak ditemukan';
+        }
+    }, true);
     $('btnGps').onclick = getGps;
     $('btnSave').onclick = saveReport;
     $('btnPhoto').onclick = function () {
@@ -441,6 +533,7 @@
         $('fPhoto').click();
     };
     $('fPhoto').onchange = function () {
+        if (!geo && !gpsBusy) getGps();
         var files = Array.prototype.slice.call(this.files || []), self = this;
         files.reduce(function (chain, f) {
             return chain.then(function () {
@@ -450,6 +543,7 @@
             });
         }, Promise.resolve()).then(function () { renderThumbs(); self.value = ''; });
     };
+    $('fTask').onchange = applyTask;
     $('fRange').oninput = function () { setPct(this.value); };
     $('fPct').onchange = function () { setPct(this.value); };
 

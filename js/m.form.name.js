@@ -201,7 +201,7 @@ Ext.onReady(function() {
       {columnWidth: 0.4, items: new myTextField({fieldLabel:'Title', id:'title', name:'title', allowBlank:false,autoCreate :{tag: "input", maxlength : 100, type: "text", size: "100", autocomplete: "off"}})},
       {columnWidth: 0.2, items: new myTextField({fieldLabel:'PHP URL', id:'php_url', name:'php_url', allowBlank:false,autoCreate :{tag: "input", maxlength : 100, type: "text", size: "100", autocomplete: "off"}})},
       {columnWidth: 0.2, items: new myTextField({fieldLabel:'JS URL', id:'js_url', name:'js_url', allowBlank:false,autoCreate :{tag: "input", maxlength : 100, type: "text", size: "100", autocomplete: "off"}})},
-      {columnWidth: 0.55, items: new myComboField({fieldLabel:'Department', id:'department_id', name:'department_id', store:departmentDs, valueField:'id',displayField:'department_name', hiddenName:'department_id', allowBlank:false})},
+      {columnWidth: 0.55, items: new myComboField({fieldLabel:'Department', id:'department_id', name:'department_id', store:departmentDs, valueField:'id',displayField:'department_name', hiddenName:'department_id', allowBlank:true})},
       {columnWidth: 0.2, items: new myTextField({fieldLabel:'Main Data', id:'main_table', name:'main_table', allowBlank:false,autoCreate :{tag: "input", maxlength : 100, type: "text", size: "100", autocomplete: "off"}})},
       { columnWidth: .2, id: 'TnA', labelAlign: 'right', labelWidth: 200, items: { xtype: 'checkbox', labelSeparator: '&nbsp;&nbsp;-&nbsp;&nbsp;', name: 'tna', id: 'tna', cls: 'fieldCheckClass regular-checkbox', checked: false, fieldLabel: 'Use for TnA Monitoring' } },
 
@@ -229,7 +229,28 @@ Ext.onReady(function() {
       },{columnWidth:1, items:gridEditor},{items: new myTextField({name: 'id',id:'id', hidden: true})}
     ]
   });
-  frmEditor.on('clientvalidation', function(f, valid) {if (!valid) {saveEditDisable();} else {saveEditEnable();}});
+  // Penanda field wajib: label diberi *, field yang masih kosong diberi garis merah
+  Ext.util.CSS.createStyleSheet(
+    '.req-field label.x-form-item-label:after{content:" *";color:#ff5c6c;font-weight:bold;}' +
+    '.req-empty input.x-form-field,.req-empty textarea.x-form-field{border:1px solid #ff5c6c !important;box-shadow:0 0 4px #ff5c6c !important;}' +
+    '.req-empty label.x-form-item-label{color:#ff5c6c !important;}' +
+    '.req-empty label.x-form-item-label:after{content:" * wajib diisi";}',
+    'requiredFieldStyle'
+  );
+  function markRequiredFields() {
+    frmEditor.getForm().items.each(function(field) {
+      if (field.allowBlank !== false || !field.rendered) return;
+      var item = field.el.up('.x-form-item');
+      if (!item) return;
+      item.addClass('req-field');
+      var empty = Ext.isEmpty(String(field.getRawValue()).trim());
+      item[empty ? 'addClass' : 'removeClass']('req-empty');
+    });
+  }
+  frmEditor.on('clientvalidation', function(f, valid) {
+    markRequiredFields();
+    if (!valid) {saveEditDisable();} else {saveEditEnable();}
+  });
 
   document.getElementById('addSaveEdit').onclick = function(event) {
     for (v=0;v<gridAddEditor.store.data.length;v++){

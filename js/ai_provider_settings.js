@@ -438,43 +438,78 @@ Ext.onReady(function () {
         }
     };
 
-    // Test Connection functionality
+    // Test Connection functionality (grid & modal re-check)
+    function runTestConnection(params, labelInfo) {
+        var testMsg = Ext.Msg.wait('Menguji koneksi ke ' + labelInfo + ' (maks. 12 detik)...', 'Test Koneksi AI');
+        Ext.Ajax.request({
+            url: '../php-crud/ai_provider_settingsCRD.php',
+            method: 'POST',
+            params: params,
+            timeout: 18000,
+            success: function (response) {
+                testMsg.hide();
+                try {
+                    var res = Ext.util.JSON.decode(response.responseText);
+                    if (res.success) {
+                        Ext.Msg.alert('Koneksi OK', res.message || ('Koneksi ke ' + labelInfo + ' berhasil.'));
+                    } else {
+                        Ext.Msg.alert('Error Koneksi', res.error || res.message || 'Gagal terhubung ke AI provider.');
+                    }
+                } catch (e) {
+                    Ext.Msg.alert('Error', 'Respons server tidak valid.');
+                }
+            },
+            failure: function (resp) {
+                testMsg.hide();
+                var msg = (resp && resp.isTimeout) ? 'Waktu habis (timeout > 18 detik) saat menghubungi ' + labelInfo + '.' : 'Gagal menghubungi server.';
+                Ext.Msg.alert('Error', msg);
+            }
+        });
+    }
+
     function testConnection() {
         if (!dataRecord || !dataRecord.id) {
             Ext.Msg.alert('Peringatan', 'Pilih provider terlebih dahulu.');
             return;
         }
-
-        var testMsg = Ext.Msg.wait('Menguji koneksi...', 'Test Koneksi AI');
-
-        Ext.Ajax.request({
-            url: '../php-crud/ai_provider_settingsCRD.php',
-            method: 'POST',
-            params: { task: 'test_connection', provider_id: dataRecord.id },
-            waitTitle: 'Connecting',
-            waitMsg: 'Testing AI connection...',
-            success: function (response) {
-                try {
-                    var res = Ext.util.JSON.decode(response.responseText);
-                    if (res.success) {
-                        testMsg.dismiss();
-                        Ext.Msg.alert('Koneksi OK', res.message || 'Koneksi ke AI provider berhasil.');
-                    } else {
-                        testMsg.dismiss();
-                        Ext.Msg.alert('Error Koneksi', res.error || res.message || 'Gagal terhubung ke AI provider.');
-                    }
-                } catch (e) {
-                    testMsg.dismiss();
-                    Ext.Msg.alert('Error', 'Respons server tidak valid.');
-                }
-            },
-            failure: function () {
-                testMsg.dismiss();
-                Ext.Msg.alert('Error', 'Gagal menghubungi server.');
-            },
-            timeout: 60000
-        });
+        var labelInfo = (dataRecord.provider_name || dataRecord.provider_code || 'AI') + ' (' + (dataRecord.default_model || '-') + ')';
+        runTestConnection({ task: 'test_connection', provider_id: dataRecord.id }, labelInfo);
     }
+
+    function testModalConnection() {
+        var vals = frmEditor.getForm().getValues();
+        var pid = (dataRecord && dataRecord.id && (task === 'update' || task === 'save')) ? dataRecord.id : 0;
+        var pName = vals.provider_name || vals.provider_code || 'Provider AI';
+        var model = vals.default_model || '-';
+        var params = {
+            task: 'test_connection',
+            provider_id: pid,
+            provider_code: vals.provider_code || '',
+            provider_name: pName,
+            base_url: vals.base_url || '',
+            default_model: vals.default_model || ''
+        };
+        if (vals.api_key && vals.api_key.trim() !== '') {
+            params.api_key = vals.api_key.trim();
+        }
+        runTestConnection(params, pName + ' (' + model + ')');
+    }
+
+    // Sisipkan tombol Test Koneksi di dalam modal Edit/Add (sebelah SAVE / DISCARD)
+    (function injectModalTestBtn() {
+        var ed = document.getElementById('editorWdw');
+        if (!ed || document.getElementById('btnModalTestConn')) return;
+        var saveBtn = document.getElementById('saveEdit') || ed.querySelector('#saveEdit, #saveData, button[id*="save" i]');
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'btnModalTestConn';
+        btn.innerHTML = 'TEST KONEKSI';
+        btn.style.cssText = 'margin-right:8px;padding:6px 14px;background:#0284c7;color:#fff;border:none;border-radius:4px;font-weight:600;cursor:pointer;';
+        btn.onclick = testModalConnection;
+        if (saveBtn && saveBtn.parentNode) {
+            saveBtn.parentNode.insertBefore(btn, saveBtn);
+        }
+    })();
 
     // Hide editors when loaded (must be last)
     if (document.getElementById('editorWdw')) {

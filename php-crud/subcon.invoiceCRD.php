@@ -1,24 +1,13 @@
 <?php
 require_once __DIR__ . '/../php-func/user.valid.php';
 /**
-* subcon.invoiceCRD.php
-* ============================================================
-* Backend Modul Invoice & Pembayaran Subkontraktor (2-Step Payment)
-* 
-* Alur:
-*   Step 1: Terima Invoice dari Subkon (berdasarkan prestasi disetujui)
-*           Draft -> Diajukan -> Disetujui -> (Dibatalkan)
-*           Saat Disetujui: jurnal Dr WIP / Cr Hutang Subkon
-*   
-*   Step 2: Release Payment (bayar invoice)
-*           Posted -> (Dibatalkan)
-*           Saat Posted: jurnal Dr Hutang Subkon / Cr Kas-Bank
-* 
-* File related: - subcon.invoice.js
-*               - subcon.invoice.php
-* Migration: sql/2026-11-02.subcon_invoice.sql
-* ============================================================
-*/
+ * subcon.invoiceCRD.php
+ * Pencatatan INVOICE MASUK dari subkontraktor, sebagai informasi persiapan pembayaran.
+ * Alur: Draft -> Diajukan -> Disetujui (siap dibayar) -> Dibatalkan.
+ * Modul ini TIDAK menjurnal dan TIDAK membayar: hutang diakui saat prestasi disetujui,
+ * pembayaran dilakukan di modul Subkontraktor. Status bayar di sini hanya dibaca.
+ * cancel_payment dipertahankan untuk membatalkan pembayaran lama yang terlanjur dibuat di modul ini.
+ */
 ini_set('display_errors', '0');
 ob_start();
 require_once __DIR__ . '/../php-func/function.all.php';
@@ -53,14 +42,6 @@ function sc_inv_has_journal($db, string $ref, int $id): bool {
     return (bool)$st->fetchColumn();
 }
 
-function sc_inv_post($db, string $rule, string $ref, int $id, string $date, float $amount, string $desc, ?int $creditAccountId = null): void {
-    if ($amount <= 0.004) return;
-    $p = ['rule_code' => $rule, 'reference_type' => $ref, 'reference_id' => $id, 'journal_date' => $date, 'amount' => $amount, 'description' => $desc];
-    if ($creditAccountId) $p['credit_account_id'] = $creditAccountId;
-    $r = AutoPostJournal($db, $p);
-    if (!$r['success']) throw new ScInvError('Gagal posting jurnal ' . $rule . ': ' . $r['message']);
-}
-
 if (empty($_SESSION['user_id'])) {
     http_response_code(401);
     sc_inv_send(false, [], 'Sesi berakhir, silakan login ulang.');
@@ -71,7 +52,7 @@ $task = $_REQUEST['task'] ?? '';
 // Otorisasi aksi: 1 baca, 2 tambah, 3 perubahan/persetujuan, 4 pembatalan transaksi.
 $scInvAccess = (int)($_SESSION['FormAccess'] ?? 0);
 $scInvRequired = 1;
-if ($task === 'save_invoice' || $task === 'save_payment') {
+if ($task === 'save_invoice') {
     $scInvRequired = 2;
 } elseif (in_array($task, ['update_invoice_status', 'approve_invoice'], true)) {
     $scInvRequired = 3;
@@ -86,7 +67,7 @@ if ($scInvAccess < $scInvRequired) {
     http_response_code(403);
     sc_inv_send(false, [], 'Hak akses tidak mencukupi untuk operasi invoice subkontraktor ini.');
 }
-if (in_array($task, ['save_invoice', 'update_invoice_status', 'approve_invoice', 'cancel_invoice', 'save_payment', 'cancel_payment'], true)
+if (in_array($task, ['save_invoice', 'update_invoice_status', 'approve_invoice', 'cancel_invoice', 'cancel_payment'], true)
     && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     http_response_code(405);
     sc_inv_send(false, [], 'Metode harus POST untuk transaksi invoice subkontraktor.');
@@ -127,8 +108,10 @@ try {
             
             $sql = "SELECT inv.id, inv.invoice_no, inv.contract_id, c.spk_no, s.name AS subcontractor_name,
                 inv.progress_id, p.ref_no AS progress_ref_no,
-                inv.invoice_date, inv.due_date, inv.total_amount, inv.paid_amount,
-                (inv.total_amount - inv.paid_amount) AS unpaid_amount,
+                inv.invoice_date, inv.due_date, inv.total_amount, (COALESCE((SELECT SUM(x.amount) FROM subcon_payments x WHERE x.progress_id = inv.progress_id AND x.pay_type = 'PROGRESS' AND x.status = 'Posted'), 0)
+                 + COALESCE((SELECT SUM(y.amount) FROM subcon_invoice_payments y JOIN subcon_invoices yi ON yi.id = y.invoice_id WHERE yi.id = inv.id AND y.status = 'Posted'), 0)) AS paid_amount,
+                CASE WHEN inv.status = 'Dibatalkan' THEN 0 ELSE GREATEST(inv.total_amount - (COALESCE((SELECT SUM(x.amount) FROM subcon_payments x WHERE x.progress_id = inv.progress_id AND x.pay_type = 'PROGRESS' AND x.status = 'Posted'), 0)
+                 + COALESCE((SELECT SUM(y.amount) FROM subcon_invoice_payments y JOIN subcon_invoices yi ON yi.id = y.invoice_id WHERE yi.id = inv.id AND y.status = 'Posted'), 0)), 0) END AS unpaid_amount,
                 inv.status, inv.reference_no, inv.notes,
                 inv.created_by, cu.login_name AS created_by_name,
                 inv.approved_by, au.login_name AS approved_by_name
@@ -189,7 +172,7 @@ try {
             $inv['contract_id'] = (int)$inv['contract_id'];
             $inv['progress_id'] = $inv['progress_id'] !== null ? (int)$inv['progress_id'] : null;
             $inv['total_amount'] = (float)$inv['total_amount'];
-            $inv['paid_amount'] = (float)$inv['paid_amount'];
+            
             $inv['gross_amount'] = (float)($inv['gross_amount'] ?? 0);
             $inv['ppn_amount'] = (float)($inv['ppn_amount'] ?? 0);
             $inv['pph_amount'] = (float)($inv['pph_amount'] ?? 0);
@@ -197,16 +180,19 @@ try {
             $inv['dp_recovery'] = (float)($inv['dp_recovery'] ?? 0);
             $inv['net_payable'] = (float)($inv['net_payable'] ?? 0);
             
-            // Load pembayaran yang sudah ada
+            // Riwayat pembayaran: dari modul Subkontraktor + pembayaran lama di modul ini
             $stmtPay = $db->prepare("SELECT pay.id, pay.payment_no, pay.payment_date, pay.amount, pay.status,
-                a.account_code, a.account_name, pay.reference_no, pay.notes,
-                pay.created_by, cu.login_name AS created_by_name
-                FROM subcon_invoice_payments pay
+                a.account_code, a.account_name, pay.source, pay.created_by
+                FROM (
+                    SELECT id, payment_no, payment_date, amount, status, account_id, created_by, 'subkon' AS source
+                    FROM subcon_payments WHERE progress_id = :pid AND pay_type = 'PROGRESS' AND status = 'Posted'
+                    UNION ALL
+                    SELECT id, payment_no, payment_date, amount, status, account_id, created_by, 'invoice' AS source
+                    FROM subcon_invoice_payments WHERE invoice_id = :id AND status = 'Posted'
+                ) pay
                 JOIN chart_of_accounts a ON a.id = pay.account_id
-                LEFT JOIN m_user_system cu ON cu.id = pay.created_by
-                WHERE pay.invoice_id = :id AND pay.status = 'Posted'
                 ORDER BY pay.payment_date DESC");
-            $stmtPay->execute([':id' => $id]);
+            $stmtPay->execute([':id' => $id, ':pid' => $inv['progress_id']]);
             $payments = $stmtPay->fetchAll(PDO::FETCH_ASSOC);
             foreach ($payments as &$p) {
                 $p['id'] = (int)$p['id'];
@@ -214,6 +200,10 @@ try {
                 $p['created_by'] = (int)$p['created_by'];
             }
             
+            unset($p);
+            $inv['paid_amount'] = round(array_sum(array_column($payments, 'amount')), 2);
+            $inv['unpaid_amount'] = $inv['status'] === 'Dibatalkan' ? 0 : max(0, round($inv['total_amount'] - $inv['paid_amount'], 2));
+
             sc_inv_send(true, ['invoice' => $inv, 'payments' => $payments]);
             break;
 
@@ -226,9 +216,8 @@ try {
             
             $stmt = $db->prepare("SELECT p.id, p.ref_no, p.progress_date, p.gross_amount, p.ppn_amount,
                 p.pph_amount, p.retention_amount, p.dp_recovery, p.net_payable, p.cum_pct, p.status,
-                COALESCE((SELECT SUM(pay.amount) FROM subcon_invoice_payments pay 
-                    JOIN subcon_invoices inv ON inv.id = pay.invoice_id 
-                    WHERE inv.progress_id = p.id AND pay.status = 'Posted'), 0) AS paid_amount
+                (COALESCE((SELECT SUM(x.amount) FROM subcon_payments x WHERE x.progress_id = p.id AND x.pay_type = 'PROGRESS' AND x.status = 'Posted'), 0)
+                 + COALESCE((SELECT SUM(y.amount) FROM subcon_invoice_payments y JOIN subcon_invoices yi ON yi.id = y.invoice_id WHERE yi.progress_id = p.id AND y.status = 'Posted'), 0)) AS paid_amount
                 FROM subcon_progress p
                 WHERE p.contract_id = :cid AND p.status = 'Disetujui'
                 ORDER BY p.progress_date DESC");
@@ -373,14 +362,14 @@ try {
             break;
 
         /* ------------------------------------------------------------------
-         * STEP 1: APPROVE INVOICE (Disetujui -> posting jurnal)
+         * APPROVE INVOICE (tanpa jurnal)
          * ------------------------------------------------------------------ */
         case 'approve_invoice':
             $id = (int)($_POST['id'] ?? 0);
 
             $db->beginTransaction();
             try {
-                $stmt = $db->prepare("SELECT inv.*, p.retention_amount FROM subcon_invoices inv LEFT JOIN subcon_progress p ON p.id = inv.progress_id WHERE inv.id = :id FOR UPDATE");
+                $stmt = $db->prepare("SELECT status FROM subcon_invoices WHERE id = :id FOR UPDATE");
                 $stmt->execute([':id' => $id]);
                 $inv = $stmt->fetch(PDO::FETCH_ASSOC);
                 if (!$inv) throw new ScInvError('Invoice tidak ditemukan.');
@@ -389,29 +378,8 @@ try {
                 $db->prepare("UPDATE subcon_invoices SET status = 'Disetujui', approved_by = :uid, approved_at = NOW()
                     WHERE id = :id")->execute([':uid' => sc_inv_uid(), ':id' => $id]);
 
-                $date = $inv['invoice_date'];
-                $totalAmt = (float)$inv['total_amount'];
-                $retAmt = (float)($inv['retention_amount'] ?? 0);
-
-                // Cek apakah akun retensi subkon terdaftar di fiscal_config
-                $stRet = $db->query("SELECT id FROM public.fiscal_config WHERE rule_code = 'SUBCON_RETENTION_LIAB' AND is_active LIMIT 1");
-                $hasRetRule = (bool)$stRet->fetchColumn();
-
-                $netAmt = $totalAmt;
-                if ($hasRetRule && $retAmt > SC_INV_EPS) {
-                    $netAmt = round($totalAmt - $retAmt, 2);
-                    if ($netAmt < 0) $netAmt = 0.0;
-                }
-
-                $desc = "Invoice subkon {$inv['invoice_no']}";
-                sc_inv_post($db, 'SUBCON_INVOICE', SC_INV_REF, $id, $date, $netAmt, $desc);
-
-                if ($hasRetRule && $retAmt > SC_INV_EPS) {
-                    sc_inv_post($db, 'SUBCON_RETENTION_LIAB', SC_INV_REF, $id, $date, $retAmt, "Hutang retensi subkon {$inv['invoice_no']}");
-                }
-
                 $db->commit();
-                sc_inv_send(true, [], 'Invoice disetujui & dijurnal (pemisahan retensi subkon aktif).');
+                sc_inv_send(true, [], 'Invoice disetujui dan siap diproses pembayarannya.');
             } catch (Throwable $e) {
                 if ($db->inTransaction()) $db->rollBack();
                 throw $e;
@@ -461,84 +429,6 @@ try {
                 
                 $db->commit();
                 sc_inv_send(true, [], 'Invoice dibatalkan.');
-            } catch (Throwable $e) {
-                if ($db->inTransaction()) $db->rollBack();
-                throw $e;
-            }
-            break;
-
-        /* ------------------------------------------------------------------
-         * STEP 2: LIST ACCOUNTS (untuk combo pembayaran)
-         * ------------------------------------------------------------------ */
-        case 'list_accounts':
-            $rows = $db->query("SELECT id, account_code, account_name FROM chart_of_accounts
-                WHERE account_type::text IN ('cash','bank') AND is_active
-                ORDER BY account_code")->fetchAll(PDO::FETCH_ASSOC);
-            foreach ($rows as &$r) {
-                $r['id'] = (int)$r['id'];
-                $r['label'] = $r['account_code'] . ' - ' . $r['account_name'];
-            }
-            sc_inv_send(true, $rows);
-            break;
-
-        /* ------------------------------------------------------------------
-         * STEP 2: SAVE PAYMENT (Release Payment)
-         * ------------------------------------------------------------------ */
-        case 'save_payment':
-            $invoiceId = (int)($_POST['invoice_id'] ?? 0);
-            $contractId = (int)($_POST['contract_id'] ?? 0);
-            $paymentDate = (string)($_POST['payment_date'] ?? '');
-            $accountId = (int)($_POST['account_id'] ?? 0);
-            $paymentMethod = trim((string)($_POST['payment_method'] ?? 'BANK_TRANSFER'));
-            $amount = sc_inv_f($_POST['amount'] ?? 0);
-            $referenceNo = trim((string)($_POST['reference_no'] ?? '')) ?: null;
-            $notes = trim((string)($_POST['notes'] ?? '')) ?: null;
-            
-            if ($invoiceId <= 0) throw new ScInvError('Invoice wajib dipilih.');
-            if ($accountId <= 0) throw new ScInvError('Akun kas/bank wajib dipilih.');
-            if ($amount <= 0) throw new ScInvError('Jumlah pembayaran harus lebih dari 0.');
-            if ($paymentDate === '') throw new ScInvError('Tanggal pembayaran wajib diisi.');
-            
-            $db->beginTransaction();
-            try {
-                $stmt = $db->prepare("SELECT * FROM subcon_invoices WHERE id = :id FOR UPDATE");
-                $stmt->execute([':id' => $invoiceId]);
-                $inv = $stmt->fetch(PDO::FETCH_ASSOC);
-                if (!$inv) throw new ScInvError('Invoice tidak ditemukan.');
-                if ($inv['status'] !== 'Disetujui') throw new ScInvError('Hanya invoice Disetujui yang bisa dibayar.');
-                if ((int)$inv['contract_id'] !== $contractId) throw new ScInvError('Invoice tidak sesuai kontrak.');
-                
-                $stmt = $db->prepare("SELECT COALESCE(SUM(amount), 0) FROM subcon_invoice_payments WHERE invoice_id = :id AND status = 'Posted'");
-                $stmt->execute([':id' => $invoiceId]);
-                $paid = (float)$stmt->fetchColumn();
-                $remaining = round((float)$inv['total_amount'] - $paid, 2);
-                
-                if ($amount > $remaining + SC_INV_EPS) {
-                    throw new ScInvError('Jumlah pembayaran melebihi sisa hutang invoice (sisa: ' . number_format($remaining, 2) . ').');
-                }
-                
-                // [GAP-GEN-01] nomor pembayaran via CreateRefNoDb (advisory xact lock) dalam transaksi aktif.
-                if (!function_exists('CreateRefNoDb')) throw new Exception('CreateRefNoDb() tidak tersedia.');
-                $payNo = CreateRefNoDb($db, 'subcon_invoice_payments', 'payment_no', 'PAY-SC');
-                
-                $stmt = $db->prepare("INSERT INTO subcon_invoice_payments (payment_no, invoice_id, contract_id, payment_date,
-                    account_id, payment_method, amount, reference_no, notes, status, created_by)
-                    VALUES (:no, :iid, :cid, CAST(:pdate AS date), :aid, :method, :amt, :ref, :notes, 'Posted', :uid)
-                    RETURNING id");
-                $stmt->execute([':no' => $payNo, ':iid' => $invoiceId, ':cid' => $contractId,
-                    ':pdate' => $paymentDate, ':aid' => $accountId, ':method' => $paymentMethod,
-                    ':amt' => $amount, ':ref' => $referenceNo, ':notes' => $notes, ':uid' => sc_inv_uid()]);
-                $payId = (int)$stmt->fetchColumn();
-                
-                $newPaid = round($paid + $amount, 2);
-                $db->prepare("UPDATE subcon_invoices SET paid_amount = :paid WHERE id = :id")
-                    ->execute([':paid' => $newPaid, ':id' => $invoiceId]);
-                
-                $desc = "Pembayaran invoice subkon {$inv['invoice_no']}";
-                sc_inv_post($db, 'SUBCON_INVOICE_PAY', SC_INV_PAY_REF, $payId, $paymentDate, $amount, $desc, $accountId);
-                
-                $db->commit();
-                sc_inv_send(true, ['id' => $payId, 'payment_no' => $payNo], 'Pembayaran berhasil disimpan & dijurnal.');
             } catch (Throwable $e) {
                 if ($db->inTransaction()) $db->rollBack();
                 throw $e;
