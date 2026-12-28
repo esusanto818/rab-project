@@ -69,14 +69,14 @@ Ext.onReady(function () {
 
         var ov = document.createElement('div');
         ov.id = winId;
-        ov.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.82);z-index:20000;display:flex;align-items:center;justify-content:center;padding:18px;';
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.82);z-index:20000;display:block;justify-content:center;padding:18px;';
         ov.innerHTML =
-            '<div style="background:#0b2236;border:1px solid #1d4c6d;border-radius:10px;max-width:860px;width:100%;max-height:92vh;display:flex;flex-direction:column;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.6);">' +
-              '<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #1d4c6d;">' +
+            '<div style="background:#0b2236;border:1px solid #1d4c6d;border-radius:10px;max-width:860px;width:100%;max-height:92vh;display:block;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.6);">' +
+              '<div style="display:block;;padding:14px 18px;border-bottom:1px solid #1d4c6d;">' +
                 '<div style="font-size:16px;font-weight:700;">&#128247; Bukti Audit Foto Surat Jalan &mdash; ' + Ext.util.Format.htmlEncode(rec.ref_no || '') + '</div>' +
                 '<button type="button" id="btnCloseSjModal" style="background:#334155;color:#fff;border:none;border-radius:5px;padding:5px 11px;cursor:pointer;font-weight:700;">&#10005;</button>' +
               '</div>' +
-              '<div style="padding:16px 18px;overflow:auto;flex:1;">' +
+              '<div style="padding:16px 18px;overflow:auto;width:100%;">' +
                 '<div style="background:#061320;border:1px solid #1e3a5f;border-radius:6px;padding:10px 14px;margin-bottom:12px;font-size:12px;line-height:1.6;">' +
                   'No. GRN: <b>' + Ext.util.Format.htmlEncode(rec.ref_no || '-') + '</b> &nbsp;|&nbsp; ' +
                   'No. PO: <b>' + Ext.util.Format.htmlEncode(rec.po_ref_no || '-') + '</b> &nbsp;|&nbsp; ' +
@@ -87,8 +87,8 @@ Ext.onReady(function () {
                 (hasPhoto
                   ? '<div style="text-align:center;background:#040d17;border:1px solid #1d4c6d;border-radius:8px;padding:10px;"><img src="' + imgUrl + '" style="max-width:100%;max-height:54vh;border-radius:6px;object-fit:contain;" /></div>'
                   : '<div style="text-align:center;padding:36px 16px;border:1px dashed #334155;border-radius:8px;color:#94a3b8;">Belum ada foto Surat Jalan yang diunggah untuk GRN ini.</div>') +
-                '<div style="margin-top:14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">' +
-                  '<div style="display:flex;align-items:center;gap:8px;">' +
+                '<div style="margin-top:14px;display:block;;;gap:10px;">' +
+                  '<div style="display:block;gap:8px;">' +
                     '<input type="file" id="inpQuickSjFile" accept="image/*" capture="environment" style="color:#e2e8f0;font-size:12px;" />' +
                     '<button type="button" id="btnUploadQuickSj" style="padding:7px 14px;background:#047857;color:#fff;border:1px solid #10b981;border-radius:5px;cursor:pointer;font-weight:700;font-size:12px;">&#11014; Simpan Foto SJ (Bukti Audit)</button>' +
                   '</div>' +
@@ -154,28 +154,29 @@ Ext.onReady(function () {
             sjBox.id = 'grnSjPhotoBox';
             sjBox.style.cssText = 'background:linear-gradient(180deg,#0b2236 0%,#061320 100%);border:1px solid #1d4c6d;border-radius:8px;padding:12px 16px;margin:10px 0;box-shadow:0 4px 12px rgba(0,0,0,0.25);';
             sjBox.innerHTML =
-                '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;">' +
+                '<div style=\"display:block;;;gap:12px;margin-bottom:8px;\">' +
                   '<div>' +
-                    '<div style="font-weight:700;color:#38bdf8;font-size:13px;">&#129302; Smart GRN &amp; AI 3-Way Matching &mdash; Bukti Foto Surat Jalan (SJ)</div>' +
-                    '<div style="color:#94a3b8;font-size:11.5px;margin-top:2px;">Unggah foto SJ dan/atau isi teks SJ. AI otomatis mencocokkan qty terhadap PO &amp; menyimpan foto sebagai bukti audit SHA-256.</div>' +
+                    '<div style=\"font-weight:700;color:#38bdf8;font-size:13px;\">&#129302; Smart GRN &amp; AI 3-Way Matching &mdash; Bukti Foto Surat Jalan (SJ)</div>' +
+                    '<div style=\"color:#94a3b8;font-size:11.5px;margin-top:2px;\">Unggah foto SJ dan/atau isi teks SJ. AI otomatis mencocokkan qty terhadap PO &amp; menyimpan foto sebagai bukti audit SHA-256.</div>' +
                   '</div>' +
-                  '<div style="display:flex;align-items:center;gap:10px;">' +
-                    '<input type="file" id="inpGrnSjPhoto" accept="image/*" capture="environment" style="color:#e2e8f0;font-size:12px;" />' +
-                    '<img id="imgGrnSjPreview" style="display:none;height:46px;width:46px;object-fit:cover;border-radius:5px;border:1px solid #38bdf8;" />' +
+                  '<div style=\"display:block;gap:10px;\">' +
+                    '<input type=\"file\" id=\"inpGrnSjPhoto\" accept=\"image/*\" capture=\"environment\" style=\"color:#e2e8f0;font-size:12px;\" />' +
+                    '<img id=\"imgGrnSjPreview\" style=\"display:none;height:46px;width:46px;object-fit:cover;border-radius:5px;border:1px solid #38bdf8;\" />' +
                   '</div>' +
                 '</div>' +
-                '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">' +
-                  '<div style="flex:1;min-width:260px;">' +
+                '<div style=\"margin-top:8px;\"><label style=\"color:#f8fafc;font-size:12px;font-weight:700;cursor:pointer;\"><input type=\"checkbox\" id=\"chkClientSupplied\" style=\"margin-right:8px;\"/> Centang jika material ini adalah <b>Material Titipan Klien (Client-Supplied)</b></label></div>' +
+                '<div style=\"display:block;gap:10px;\">' +
+                  '<div style="width:100%;min-width:260px;">' +
                     '<div style="font-size:11.5px;font-weight:600;color:#cbd5e1;margin-bottom:4px;">Teks Surat Jalan / Laporan Gudang (Opsional jika sudah unggah foto SJ):</div>' +
                     '<textarea id="txtGrnSjInput" rows="2" placeholder="Contoh: SJ-2026-088, Sopir Budi B 9123 CD, diterima Atap Spandek 200 m2..." style="width:100%;box-sizing:border-box;background:#04101c;color:#fff;border:1px solid #1d4c6d;border-radius:5px;padding:6px 10px;font-size:12px;"></textarea>' +
                   '</div>' +
-                  '<div style="display:flex;gap:8px;">' +
+                  '<div style="display:block;gap:8px;">' +
                     '<button type="button" id="btnAi3WayMatch" style="padding:8px 14px;background:#0284c7;color:#fff;border:1px solid #38bdf8;border-radius:5px;cursor:pointer;font-weight:700;font-size:12px;">&#128269; Audit Surat Jalan (AI 3-Way Match)</button>' +
                     '<button type="button" id="btnClearAi3Way" style="padding:8px 12px;background:#334155;color:#e2e8f0;border:1px solid #475569;border-radius:5px;cursor:pointer;font-weight:600;font-size:12px;">Bersihkan</button>' +
                   '</div>' +
                 '</div>' +
                 '<div id="ai3WayResultPanel" style="display:none;margin-top:12px;background:#040f1a;border:1px solid #1e3a5f;border-radius:6px;padding:10px 12px;">' +
-                  '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+                  '<div style="display:block;;margin-bottom:6px;">' +
                     '<span style="font-weight:700;color:#34d399;font-size:12px;">&#9989; Hasil Audit 3-Way Matching (PO vs Surat Jalan)</span>' +
                     '<button type="button" id="btnToggleRawJson" style="background:transparent;color:#38bdf8;border:1px solid #1d4c6d;border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer;">Lihat Raw JSON</button>' +
                   '</div>' +
@@ -302,7 +303,7 @@ Ext.onReady(function () {
         { name: 'currency_code' }, { name: 'exch_rate', type: 'float' }, { name: 'total_base', type: 'float' },
         { name: 'supplier_do_no' }, { name: 'vehicle_plate_no' }, { name: 'driver_name' },      // [NEW] No. DO Supplier, Plat No., Driver
         { name: 'approval_status' }, { name: 'approved_by' }, { name: 'approved_at' }, { name: 'approved_note' },
-        { name: 'sj_photo_path' }, { name: 'sj_photo_hash' }, { name: 'sj_photo_uploaded_at' }
+        { name: 'sj_photo_path' }, { name: 'sj_photo_hash' }, { name: 'sj_photo_uploaded_at' }, { name: 'is_client_supplied' }
     ];
 
     var itemField = [

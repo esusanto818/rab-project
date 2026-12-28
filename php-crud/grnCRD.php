@@ -44,7 +44,24 @@ header('Content-Type: application/json');
 
 const GRN_PO_STATUS_LIST = ['Disetujui'];     // status PO yang boleh di-GRN
 const GRN_REQUIRE_DO = false;                 // [NEW] true = No. DO Supplier wajib diisi (aktifkan setelah form grn00.js punya field-nya)
-const GRN_REQUIRE_VEHICLE = false;            // [NEW] true = plat no & nama driver wajib diisi saat simpan GRN
+const GRN_REQUIRE_VEHICLE = false;
+/** Helper Integrasi WHRCV **/
+function PostStockMovement($db, $data) {
+    $sql = "INSERT INTO stock_movements (movement_date, item_id, grade_id, warehouse_id, movement_type, qty, unit_cost, reference_type, reference_id, reference_no, remark) VALUES (:md, :ii, :gi, :wi, :mt, :q, :uc, :rt, :ri, :rn, :rem)";
+    $stmt = $db->prepare($sql);
+    $stmt->execute([
+        ':md' => $data['movement_date'], ':ii' => $data['item_id'], ':gi' => $data['grade_id'], ':wi' => $data['warehouse_id'],
+        ':mt' => $data['movement_type'], ':q' => $data['qty'], ':uc' => $data['unit_cost'],
+        ':rt' => $data['reference_type'], ':ri' => $data['reference_id'], ':rn' => $data['reference_no'], ':rem' => $data['remark']
+    ]);
+}
+
+/** Helper Integrasi AI Smart GRN **/
+function grnPgOrFail($result, $context = '') {
+    if ($result === false) { error_log('grnCRD DB Error: ' . pg_last_error()); throw new Exception('DB Error: ' . $context); }
+    return $result;
+}
+            // [NEW] true = plat no & nama driver wajib diisi saat simpan GRN
 
 
 $task = $_REQUEST['task'] ?? '';
@@ -379,6 +396,24 @@ try {
             $grn_hdr_id = pg_fetch_result($hdrResult, 0, 'id');
 
             InsertGrnItems($grn_hdr_id, $arrItems, 0, $po_rate);
+
+            // [INTEGRASI WHRCV ATOMIC] Post stock movements dan auto journal
+            $total_amount = 0.0;
+            $dtlRes = pg_query_params("SELECT id, item_id, qty_received, unit_cost_base FROM grn_dtl WHERE grn_hdr_id = $1", [$grn_hdr_id]);
+            while($d = pg_fetch_assoc($dtlRes)) {
+                $total_amount += ((float)$d['qty_received'] * (float)$d['unit_cost_base']);
+                PostStockMovement($db, [
+                    'movement_date' => $grn_date, 'item_id' => $d['item_id'], 'grade_id' => 1, 'warehouse_id' => 1,
+                    'movement_type' => 'IN', 'qty' => (float)$d['qty_received'], 'unit_cost' => (float)$d['unit_cost_base'],
+                    'reference_type' => 'wh_receiving', 'reference_id' => $grn_hdr_id, 'reference_no' => $ref_no, 'remark' => $remark
+                ]);
+            }
+            if ($total_amount > 0) {
+                 AutoPostJournal($db, [
+                    'rule_code' => 'GRN_RCV', 'reference_type' => 'wh_receiving', 'reference_id' => $grn_hdr_id,
+                    'journal_date' => $grn_date, 'amount' => $total_amount, 'description' => "Penerimaan fisik gudang - {$ref_no}"
+                ]);
+            }
 
             pg_query('COMMIT');
             echo json_encode(['success' => true, 'message' => "GRN {$ref_no} berhasil disimpan & terkonfirmasi.", 'id' => $grn_hdr_id, 'ref_no' => $ref_no, 'approval_status' => 'APPROVED']);
