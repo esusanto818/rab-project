@@ -51,3 +51,6 @@ kode_*.txt
 *lengkap*.txt
 logs/
 *.sql
+docs/
+uploads/
+data_upload/
