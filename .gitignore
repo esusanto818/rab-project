@@ -43,3 +43,8 @@ _local_backups/
 *.sql.gz
 playwright-report/
 test-results/
+
+# File backup & bundel sementara
+*.bak*
+*.backup*
+kode_*.txt
