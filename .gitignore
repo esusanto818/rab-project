@@ -49,3 +49,5 @@ test-results/
 *.backup*
 kode_*.txt
 *lengkap*.txt
+logs/
+*.sql
