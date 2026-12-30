@@ -47,6 +47,27 @@
         <a id="formEditorTabCancel" class="form-button form-button-editor red-form-button" style="display:none" href="#">Cancel</a>
       </div>
     </div>
+    <div id="smartAllocWdw" class="clsModalWdw" style="z-index:100; max-height: 100%; display:none">
+        <div id="black_overlay"></div>
+        <div id="smartAllocForm">
+            <div id="smartAllocFormHeader">
+                <a id="cancelSmartAlloc" class="form-close-x" href="#" onclick="document.getElementById('smartAllocWdw').style.display='none'"><i class="material-icons md-18 greyred">close</i></a>
+                <div id="smartAllocFormHeaderText">&nbsp;&nbsp;Smart Alokasi Material</div>
+            </div>
+            <div id="smartAllocFormMain">
+                <div id="smartAllocFormContent">
+                    <div id="smartAllocProjectField"></div>
+                    <div id="smartAllocWarehouseField"></div>
+                    <div id="smartAllocTextField"></div>
+                    <div id="smartAllocPreviewGrid"></div>
+                </div>
+            </div>
+            <div id="smartAllocFormFooter">
+                <a id="processSmartAlloc" class="form-button green-form-button" href="#">Proses & Cek RAB</a>
+                <a id="saveSmartAlloc" class="form-button green-form-button" href="#">Simpan Semua Alokasi</a>
+            </div>
+        </div>
+    </div>
     <div id="editorFormGrid"></div>
   </div>
 </div>

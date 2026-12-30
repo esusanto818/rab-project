@@ -5403,7 +5403,7 @@ section h2 { font-size: 1.25rem !important; }
 .ai-recommendations li{margin-bottom:6px}
 .ai-project{margin:12px 0;padding:10px 0;border-bottom:1px solid #d8e0e3}
 
-/* --- Extracted from js/project.progress.js --- */
+/* --- Extracted from js/project.progress.js?v=20261222c
 .whDarkWin .x-window-body, .whDarkWin .x-panel-body { background:#0d2233 !important; color:#e6f1f5 !important; }
 .whDarkWin .x-form-item label { color:#9fc3d1 !important; }
 .whDarkWin .x-form-field { background:#14324a !important; color:#ffffff !important; border-color:#2b5d7a !important; }
@@ -5414,7 +5414,7 @@ section h2 { font-size: 1.25rem !important; }
 .whDarkWin .x-btn-over .x-btn-mc{background-color:#4695e6 !important;}
 .whDarkWin .x-btn-mc button{padding:7px 18px !important;height:auto !important;line-height:18px !important;font-size:13px !important;}
 
-/* --- Extracted from js/project.progress.js --- */
+/* --- Extracted from js/project.progress.js?v=20261222c
 .btn-act-icon svg { display: block; }
 .btn-verify { background-color: #03615e !important; color: #ffffff !important; }
 .btn-verify:hover { background-color: #048a86 !important; transform: scale(1.08); }
@@ -5499,7 +5499,7 @@ img.x-grid3-sort-icon{display:none !important;}
 .scInvActBtn { font-weight: bold !important; }
 
 
-/* --- Extracted from js/warehouse.issuing.js --- */
+/* --- Extracted from js/warehouse.issuing.js?v=20261222g
 
 #divMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
 #divMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset { height:auto !important; }

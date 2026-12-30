@@ -24,7 +24,7 @@
         window.formAccess = <?php echo json_encode(intval($_SESSION["FormAccess"] ?? 0)); ?>;
     </script>
     <script type="text/javascript" src="../js-ext/ux/CheckColumn.js"></script>
-    <script type="text/javascript" src="/rab-project/dev/js/rab.js"></script>
+    <script type="text/javascript" src="/rab-project/dev/js/rab.js?v=20261229c"></script>
     <script type="text/javascript">
         document.getElementById('menu').innerHTML = <?php echo json_encode($_SESSION["linkMenu"] ?? ''); ?>;
         document.getElementById("mainHeaderText").innerHTML = "RAB <em>Material</em>";

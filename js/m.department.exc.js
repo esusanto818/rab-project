@@ -1,4 +1,3 @@
-<script type="text/javascript">
 	Ext.onReady(function() {
 		Ext.QuickTips.init();
     document.getElementById('menu').innerHTML='<?php echo $_SESSION["linkMenu"] ?>';
@@ -337,5 +336,3 @@
     document.getElementById('editorWdw').style.display='none';
     document.getElementById('logWdw').style.display='none';
 	});
-</script>
-

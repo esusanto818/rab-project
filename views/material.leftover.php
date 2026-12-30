@@ -13,6 +13,7 @@
 <html>
     <head>
         <title id="page-title">Material Left Over</title>
+        <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
     </head>
     <body>
     </body>

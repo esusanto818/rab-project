@@ -7,7 +7,7 @@ description: Build and maintain ExtJS 3.4.1 frontend modules and views in rab-pr
 
 ## Pre-Edit & Add-Module Checklist
 - Always inspect `php-crud/<modul>CRD.php` first to match `task` names, HTTP methods (`$_GET` vs `$_POST`), request parameters, JSON response shape (`data`/`totalCount` or nested), status values, and `FormAccess` levels before writing or editing `js/*.js` or `views/*.php`.
-- Align workflow structure and completeness with reference modules (`project.progress.js` and `poCRD.php`).
+- Align workflow structure and completeness with reference modules (`project.progress.js?v=20261222c
 - Do not stop at a read-only list grid for operational/transactional modules unless explicitly requested as a read-only view; provide detail panel below the main grid, form/window input or edit with validation, status/permission-aware action buttons, and `refreshAll()` refreshing both grid and detail.
 - In `views/*.php`, load `ext-base.js`, `ext-all.js`, shared theme/core helpers, and `js-func/mainFunction.js` **before** `js/<modul>.js`.
 

@@ -1,0 +1,1931 @@
+ak valid.'); }
+    $rows = WhRows("SELECT d.id, d.material_id, m.material_code, m.material_name, m.unit,
+                           d.qty_claim, d.unit_cost, (d.qty_claim*d.unit_cost) AS amount,
+                           d.defect_type, d.defect_note, d.evidence_ref
+                    FROM supplier_return_dtl d JOIN materials m ON m.id=d.material_id
+                    WHERE d.return_hdr_id=$1 ORDER BY d.id", array($id));
+    WhJson(array('success' => true, 'totalCount' => count($rows), 'data' => $rows));
+}
+
+// [CHANGED] Daftar dokumen RCV posted (dengan proyek, supplier, gudang, PO) untuk dipilih di editor retur
+function RtLookupRcv() {
+    $q = WhReq('query');
+    $rows = WhRows("SELECT r.id, r.ref_no, r.received_date, r.warehouse_id, w.name AS warehouse_name,
+                           g.ref_no AS grn_no, po.id AS po_id, po.po_number, po.project_id, p.name AS project_name,
+                           COALESCE(g.supplier_id, po.supplier_id) AS supplier_id, s.name AS supplier_name,
+                           (r.ref_no || ' | ' || p.name || ' | ' || COALESCE(s.name,'-') || ' | ' || r.received_date) AS label
+                    FROM wh_receiving_hdr r
+                    JOIN grn_hdr g ON g.id=r.grn_hdr_id
+                    JOIN purchase_orders po ON po.id=g.po_id
+                    JOIN projects p ON p.id=po.project_id
+                    JOIN warehouses w ON w.id=r.warehouse_id
+                    LEFT JOIN m_suppliers s ON s.id=COALESCE(g.supplier_id, po.supplier_id)
+                    WHERE r.status='posted'
+                      AND (r.ref_no ILIKE $1 OR g.ref_no ILIKE $1 OR po.po_number ILIKE $1 OR p.name ILIKE $1 OR s.name ILIKE $1)
+                    ORDER BY r.received_date DESC, r.id DESC LIMIT 100", array('%' . $q . '%'));
+    WhJson(array('success' => true, 'totalCount' => count($rows), 'data' => $rows));
+}
+
+// [CHANGED] Item pada satu RCV + qty yang masih boleh diretur (exclude_id = retur yang sedang diedit)
+function RtRcvItems() {
+    $rcvId = (int)WhReq('rcv_id');
+    $excl  = (int)WhReq('exclude_id');
+    if ($rcvId < 1) { throw new WhException('Dokumen RCV tidak valid.'); }
+    $rcv = RtRcvHeader($rcvId);
+    if (!$rcv) { throw new WhException('Dokumen RCV tidak ditemukan / belum posted.'); }
+    $whId = (int)$rcv['warehouse_id'];
+    $rows = WhRows("SELECT d.item_id AS material_id, m.material_code, m.material_name, m.unit,
+                           SUM(d.qty_received) AS qty_rcv
+                    FROM wh_receiving_dtl d JOIN materials m ON m.id=d.item_id
+                    WHERE d.wh_receiving_hdr_id=$1
+                    GROUP BY d.item_id, m.material_code, m.material_name, m.unit
+                    ORDER BY m.material_name", array($rcvId));
+    global $DEFECT_TYPES;
+    foreach ($rows as &$r) {
+        $mid = (int)$r['material_id'];
+        $ret = RtReturnedFromRcv($rcvId, $mid, $excl);
+        $stk = round(WhOnHand($mid, $whId) - RtOpenClaim($whId, $mid, $excl), 4);
+        $r['qty_rcv']      = round((float)$r['qty_rcv'], 4);
+        $r['qty_returned'] = $ret;
+        $r['available']    = max(0, min(round($r['qty_rcv'] - $ret, 4), $stk));
+        $r['qty_claim']    = 0;                              // diisi user
+        $r['defect_type']  = $DEFECT_TYPES[0];
+        $r['defect_note']  = '';
+        $r['evidence_ref'] = '';
+    }
+    unset($r);
+    WhJson(array('success' => true, 'totalCount' => count($rows), 'data' => $rows));
+}
+
+function RtSave() {
+    global $DEFECT_TYPES;
+    WhRequirePost();
+    $id      = (int)WhPost('id');
+    $rcvId   = (int)WhPost('rcv_id');                         // [CHANGED] dasar retur = dokumen RCV
+    $date    = WhDate(WhPost('return_date'), 'Tanggal retur');
+    $doNo    = WhPost('supplier_do_no');
+    $remark  = WhPost('remark');
+    $details = WhDetails();
+    $userId  = WhUserId();
+
+    if ($rcvId < 1) { throw new WhException('Dokumen RCV wajib dipilih.'); }
+    $rcv = RtRcvHeader($rcvId);
+    if (!$rcv) { throw new WhException('Dokumen RCV tidak ditemukan / belum posted.'); }
+    $projectId = (int)$rcv['project_id'];                     // diturunkan dari RCV -> GRN -> PO
+    $whId      = (int)$rcv['warehouse_id'];
+    $supId     = (int)$rcv['supplier_id'];
+    $poId      = (int)$rcv['po_id'];
+    if ($supId < 1) { throw new WhException('Supplier pada GRN / PO untuk RCV ini belum terisi.'); }
+
+    // Validasi baris; total klaim per material dibatasi qty RCV dan stok gudang
+    $lines = array(); $sumQty = array();
+    foreach ($details as $d) {
+        $mid  = isset($d['material_id']) ? (int)$d['material_id'] : 0;
+        $qty  = isset($d['qty_claim']) ? WhNum($d['qty_claim']) : 0;
+        $type = isset($d['defect_type']) ? trim($d['defect_type']) : '';
+        if ($mid < 1)  { throw new WhException('Material pada detail tidak valid.'); }
+        if ($qty <= 0) { throw new WhException('Qty retur harus lebih besar dari 0.'); }
+        if (!in_array($type, $DEFECT_TYPES, true)) { throw new WhException('Jenis cacat wajib dipilih untuk setiap baris.'); }
+        $sumQty[$mid] = round((isset($sumQty[$mid]) ? $sumQty[$mid] : 0) + $qty, 4);
+        $lines[] = array('mid' => $mid, 'qty' => $qty, 'type' => $type,
+                         'note' => isset($d['defect_note']) ? trim($d['defect_note']) : '',
+                         'evid' => isset($d['evidence_ref']) ? trim($d['evidence_ref']) : '');
+    }
+    if (!count($lines)) { throw new WhException('Isi qty retur minimal untuk satu material.'); }
+
+    WhQ('BEGIN');
+    if ($id > 0) {
+        $h = WhRow('SELECT id, ref_no, status FROM supplier_return_hdr WHERE id=$1 FOR UPDATE', array($id));
+        if (!$h) { throw new WhException('Dokumen tidak ditemukan.'); }
+        if ($h['status'] !== 'Diajukan') { throw new WhException('Hanya retur berstatus Diajukan yang dapat diubah.'); }
+        $refNo = $h['ref_no'];
+    }
+    foreach ($sumQty as $mid => $tot) {
+        WhLock($mid, $whId);
+        $m = WhRow('SELECT material_name FROM materials WHERE id=$1', array($mid));
+        if (!$m) { throw new WhException('Material ID ' . $mid . ' tidak ditemukan.'); }
+        // [CHANGED] batas 1: qty pada RCV - sudah diretur dari RCV ini
+        $rv = WhRow('SELECT COALESCE(SUM(qty_received),0) AS q FROM wh_receiving_dtl WHERE wh_receiving_hdr_id=$1 AND item_id=$2',
+                    array($rcvId, $mid));
+        if ((float)$rv['q'] <= 0) { throw new WhException($m['material_name'] . ' tidak ada pada dokumen RCV ' . $rcv['ref_no'] . '.'); }
+        $left = round((float)$rv['q'] - RtReturnedFromRcv($rcvId, $mid, $id), 4);
+        if ($tot > $left + 0.00005) {
+            throw new WhException('Qty retur ' . $m['material_name'] . ' (' . WhFmt($tot) . ') melebihi sisa qty RCV yang boleh diretur (' .
+                WhFmt(max(0, $left)) . ').');
+        }
+        // batas 2: stok gudang - klaim retur lain yang masih Diajukan
+        $onhand = WhOnHand($mid, $whId);
+        if ($onhand <= 0) { throw new WhException($m['material_name'] . ' stok di gudang kosong.'); }
+        $avail = round($onhand - RtOpenClaim($whId, $mid, $id), 4);
+        if ($tot > $avail + 0.00005) {
+            throw new WhException('Qty retur ' . $m['material_name'] . ' (' . WhFmt($tot) . ') melebihi stok tersedia (' .
+                WhFmt($avail) . ', sudah dikurangi klaim retur lain yang masih Diajukan).');
+        }
+    }
+    if ($id > 0) {
+        WhQ("UPDATE supplier_return_hdr SET return_date=$2, project_id=$3, warehouse_id=$4, supplier_id=$5, po_id=$6,
+                    supplier_do_no=$7, remark=$8, wh_receiving_hdr_id=$9, updated_at=now() WHERE id=$1",
+            array($id, $date, $projectId, $whId, $supId, $poId > 0 ? $poId : null, $doNo, $remark, $rcvId));
+        WhQ('DELETE FROM supplier_return_dtl WHERE return_hdr_id=$1', array($id));
+    } else {
+        $refNo = CreateRefNo('supplier_return_hdr', 'ref_no', 'RTN');
+        $h = WhRow("INSERT INTO supplier_return_hdr
+                        (ref_no, return_date, project_id, warehouse_id, supplier_id, po_id, supplier_do_no, status, remark,
+                         created_by, wh_receiving_hdr_id)
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,'Diajukan',$8,$9,$10) RETURNING id",
+                   array($refNo, $date, $projectId, $whId, $supId, $poId > 0 ? $poId : null, $doNo, $remark, $userId, $rcvId));
+        $id = (int)$h['id'];
+    }
+    foreach ($lines as $ln) {
+        WhQ("INSERT INTO supplier_return_dtl (return_hdr_id, material_id, qty_claim, defect_type, defect_note, evidence_ref)
+             VALUES ($1,$2,$3,$4,$5,$6)", array($id, $ln['mid'], $ln['qty'], $ln['type'], $ln['note'], $ln['evid']));
+    }
+    WhQ('COMMIT');
+    WhOk('Retur supplier tersimpan. No: ' . $refNo, array('id' => $id, 'ref_no' => $refNo));
+}
+
+// [CHANGED] Perintahkan W/H = buat dokumen ISSUE W/H (issue_type 'SUPPLIER_RETURN') berstatus 'pending'.
+//           Stok dan jurnal BELUM berubah. Gudang menyiapkan barang berdasarkan dokumen ini, lalu mengonfirmasi
+//           pengiriman di Warehouse Issuing (IssPrepare / IssDeliver di warehouse.issuingCRD.php).
+function RtOrder() {
+    WhRequirePost();
+    $id     = (int)WhPost('id');
+    $date   = WhDate(WhPost('order_date'), 'Tanggal perintah');
+    $userId = WhUserId();
+    if ($id < 1) { throw new WhException('ID dokumen tidak valid.'); }
+
+    WhQ('BEGIN');
+    $h = WhRow('SELECT * FROM supplier_return_hdr WHERE id=$1 FOR UPDATE', array($id));
+    if (!$h) { throw new WhException('Dokumen tidak ditemukan.'); }
+    if ($h['status'] !== 'Diajukan') { throw new WhException('Hanya retur berstatus Diajukan yang dapat diperintahkan ke W/H.'); }
+    $whId = (int)$h['warehouse_id'];
+    $dtl = WhRows('SELECT id, material_id, qty_claim, defect_type FROM supplier_return_dtl WHERE return_hdr_id=$1 ORDER BY material_id, id', array($id));
+    if (!count($dtl)) { throw new WhException('Retur belum memiliki item.'); }
+
+    // stok harus masih cukup (dikurangi klaim retur lain yang belum keluar stok)
+    $sum = array();
+    foreach ($dtl as $d) {
+        $mid = (int)$d['material_id'];
+        $sum[$mid] = round((isset($sum[$mid]) ? $sum[$mid] : 0) + (float)$d['qty_claim'], 4);
+    }
+    foreach ($sum as $mid => $tot) {
+        WhLock($mid, $whId);
+        $m = WhRow('SELECT material_name FROM materials WHERE id=$1', array($mid));
+        $avail = round(WhOnHand($mid, $whId) - RtOpenClaim($whId, $mid, $id), 4);
+        if ($tot > $avail + 0.00005) {
+            throw new WhException('Stok tersedia ' . $m['material_name'] . ' (' . WhFmt($avail) .
+                ') tidak cukup untuk diperintahkan (' . WhFmt($tot) . ').');
+        }
+    }
+
+    $issRef = CreateRefNo('material_out_header', 'ref_no', 'RTS');
+    $mo = WhRow("INSERT INTO material_out_header
+                    (ref_no, project_id, warehouse_id, issue_date, issued_by, status, remark, issue_type)
+                 VALUES ($1,$2,$3,$4,$5,'pending',$6,$7) RETURNING id",
+                array($issRef, (int)$h['project_id'], $whId, $date, $userId,
+                      'Retur supplier ' . $h['ref_no'], ISSUE_TYPE_RETURN));
+    $moId = (int)$mo['id'];
+    // item rencana (belum ada biaya FIFO); diganti item aktual per layer saat Konfirmasi Dikirim
+    foreach ($dtl as $d) {
+        WhQ("INSERT INTO material_out_items (material_out_id, material_id, qty_out, unit_cost, is_overbudget, notes)
+             VALUES ($1,$2,$3,0,'f',$4)",
+            array($moId, (int)$d['material_id'], round((float)$d['qty_claim'], 4), 'Retur cacat: ' . $d['defect_type']));
+    }
+    WhQ("UPDATE supplier_return_hdr SET status='Diperintahkan', material_out_id=$2, updated_at=now() WHERE id=$1",
+        array($id, $moId));
+    WhQ('COMMIT');
+    WhOk('Perintah issue W/H dibuat: ' . $issRef . '. Menunggu gudang menyiapkan dan mengonfirmasi pengiriman.',
+         array('issue_ref_no' => $issRef));
+}
+
+// [NEW] Batalkan perintah issue (selama gudang belum mengonfirmasi dikirim): issue 'cancelled', retur kembali Diajukan
+function RtCancelOrder() {
+    WhRequirePost();
+    $id = (int)WhPost('id');
+    if ($id < 1) { throw new WhException('ID dokumen tidak valid.'); }
+    WhQ('BEGIN');
+    $h = WhRow('SELECT id, status, material_out_id FROM supplier_return_hdr WHERE id=$1 FOR UPDATE', array($id));
+    if (!$h) { throw new WhException('Dokumen tidak ditemukan.'); }
+    if ($h['status'] !== 'Diperintahkan' && $h['status'] !== 'Disiapkan') {
+        throw new WhException('Hanya retur berstatus Diperintahkan / Disiapkan yang dapat dibatalkan perintahnya (untuk Dikirim gunakan Batal Kirim).');
+    }
+    $moId = (int)$h['material_out_id'];
+    $mo = WhRow('SELECT status FROM material_out_header WHERE id=$1 FOR UPDATE', array($moId));
+    if ($mo && $mo['status'] !== 'pending' && $mo['status'] !== 'prepared') {
+        throw new WhException('Dokumen issue W/H sudah diproses gudang, tidak dapat dibatalkan dari sini.');
+    }
+    WhQ("UPDATE material_out_header SET status='cancelled' WHERE id=$1", array($moId));
+    WhQ("UPDATE supplier_return_hdr SET status='Diajukan', material_out_id=NULL, updated_at=now() WHERE id=$1", array($id));
+    WhQ('COMMIT');
+    WhOk('Perintah issue W/H dibatalkan. Retur kembali berstatus Diajukan.');
+}
+
+// Batal kirim: reverse issue W/H, retur kembali ke Diajukan
+function RtUnsend() {
+    WhRequirePost();
+    $id = (int)WhPost('id');
+    if ($id < 1) { throw new WhException('ID dokumen tidak valid.'); }
+    WhQ('BEGIN');
+    $h = WhRow('SELECT id, status, material_out_id FROM supplier_return_hdr WHERE id=$1 FOR UPDATE', array($id));
+    if (!$h) { throw new WhException('Dokumen tidak ditemukan.'); }
+    if ($h['status'] !== 'Dikirim') { throw new WhException('Hanya retur berstatus Dikirim yang dapat dibatalkan pengirimannya.'); }
+    $moId = (int)$h['material_out_id'];
+    WhQ("UPDATE material_out_header SET status='reversed', reversed_at=now(), reversed_by=$2 WHERE id=$1", array($moId, WhUserId()));
+    // [NEW] jurnal pembalik pengiriman retur
+    JrnReverseByRef(JRN_REF_RETURN, $id, date('Y-m-d'), WhUserId(), 'Batal kirim retur');
+    WhDeleteMovementsByRef(ISSUE_REF_TYPE, $moId);      // stok kembali ke gudang
+    WhQ("UPDATE supplier_return_dtl SET unit_cost=0 WHERE return_hdr_id=$1", array($id));
+    WhQ("UPDATE supplier_return_hdr SET status='Diajukan', material_out_id=NULL, sent_date=NULL, carrier=NULL, updated_at=now() WHERE id=$1",
+        array($id));
+    WhQ('COMMIT');
+    WhOk('Pengiriman dibatalkan, stok dikembalikan ke gudang. Retur kembali berstatus Diajukan.');
+}
+
+// Selesaikan: Ganti Barang (barang pengganti diterima lewat RCV biasa) atau Kredit (nota kredit supplier)
+function RtResolve() {
+    WhRequirePost();
+    $id    = (int)WhPost('id');
+    $type  = WhPost('resolution_type');
+    $date  = WhDate(WhPost('resolution_date'), 'Tanggal penyelesaian');
+    $cnNo  = WhPost('credit_note_no');
+    $cnAmt = WhNum(WhPost('credit_amount'));
+    $note  = WhPost('resolution_note');
+    if ($id < 1) { throw new WhException('ID dokumen tidak valid.'); }
+    if ($type !== 'Ganti Barang' && $type !== 'Kredit') { throw new WhException('Jenis penyelesaian harus Ganti Barang atau Kredit.'); }
+    if ($type === 'Kredit' && ($cnNo === '' || $cnAmt <= 0)) {
+        throw new WhException('Penyelesaian Kredit wajib mengisi no. nota kredit dan nilai kredit (> 0).');
+    }
+    WhQ('BEGIN');
+    $h = WhRow('SELECT id, status FROM supplier_return_hdr WHERE id=$1 FOR UPDATE', array($id));
+    if (!$h) { throw new WhException('Dokumen tidak ditemukan.'); }
+    if ($h['status'] !== 'Dikirim') { throw new WhException('Hanya retur berstatus Dikirim yang dapat diselesaikan.'); }
+    $newStatus = ($type === 'Kredit') ? 'Kredit' : 'Diganti';
+    WhQ("UPDATE supplier_return_hdr SET status=$2, resolution_type=$3, resolution_date=$4, credit_note_no=$5,
+                credit_amount=$6, resolution_note=$7, updated_at=now() WHERE id=$1",
+        array($id, $newStatus, $type, $date, $type === 'Kredit' ? $cnNo : null, $type === 'Kredit' ? $cnAmt : null, $note));
+    // [NEW] hanya untuk Kredit: Dr Hutang Usaha (2100) / Cr GRN Clearing (2600); Ganti Barang tidak perlu jurnal
+    if ($type === 'Kredit') {
+        JrnPost('RETURN_CREDIT_NOTE', JRN_REF_RETURN, $id, $date, $cnAmt, 'Nota kredit ' . $cnNo, WhUserId());
+    }
+    WhQ('COMMIT');
+    WhOk('Retur diselesaikan dengan status ' . $newStatus . '.');
+}
+
+function RtCancel() {
+    WhRequirePost();
+    $id = (int)WhPost('id');
+    if ($id < 1) { throw new WhException('ID dokumen tidak valid.'); }
+    WhQ('BEGIN');
+    $h = WhRow('SELECT id, status FROM supplier_return_hdr WHERE id=$1 FOR UPDATE', array($id));
+    if (!$h) { throw new WhException('Dokumen tidak ditemukan.'); }
+    if ($h['status'] !== 'Diajukan') { throw new WhException('Hanya retur berstatus Diajukan yang dapat dibatalkan (untuk Dikirim gunakan Batal Kirim).'); }
+    WhQ("UPDATE supplier_return_hdr SET status='Dibatalkan', updated_at=now() WHERE id=$1", array($id));
+    WhQ('COMMIT');
+    WhOk('Retur dibatalkan.');
+}
+
+// [CHANGED] Unggah bukti cacat (foto / PDF, maks 5 MB) -> disimpan di /rab-project/uploads/return/, kembalikan URL
+function RtUploadEvidence() {
+    WhRequirePost();
+    WhUserId();                                              // pastikan sesi valid
+    if (empty($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) {
+        $code = isset($_FILES['file']['error']) ? (int)$_FILES['file']['error'] : -1;
+        throw new WhException('File gagal diunggah (kode ' . $code . '). Cek batas upload_max_filesize / post_max_size di php.ini.');
+    }
+    $f = $_FILES['file'];
+    if ($f['size'] > 5 * 1024 * 1024) { throw new WhException('Ukuran file maksimal 5 MB.'); }
+    $allowed = array('jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png',
+                     'webp' => 'image/webp', 'gif' => 'image/gif', 'pdf' => 'application/pdf');
+    $ext = strtolower(pathinfo($f['name'], PATHINFO_EXTENSION));
+    if (!isset($allowed[$ext])) { throw new WhException('Tipe file tidak diizinkan. Gunakan JPG, PNG, WEBP, GIF atau PDF.'); }
+    if (function_exists('finfo_open')) {                     // cek isi file, bukan hanya ekstensi
+        $fi = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = finfo_file($fi, $f['tmp_name']);
+        finfo_close($fi);
+        if ($mime !== $allowed[$ext]) { throw new WhException('Isi file tidak sesuai dengan ekstensinya.'); }
+    }
+    $dir = dirname(__DIR__) . '/uploads/return';
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) {
+        throw new WhException('Folder uploads/return tidak bisa dibuat. Buat manual dan beri izin tulis untuk user web server.');
+    }
+    $ht = $dir . '/.htaccess';                               // larang eksekusi script di folder upload
+    if (!file_exists($ht)) {
+        @file_put_contents($ht, "<FilesMatch \"\\.(php|phtml|phar|pl|cgi)$\">\n    Require all denied\n</FilesMatch>\n");
+    }
+    $name = 'rtn_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+    if (!move_uploaded_file($f['tmp_name'], $dir . '/' . $name)) {
+        throw new WhException('Gagal menyimpan file. Cek izin tulis folder uploads/return.');
+    }
+    WhJson(array('success' => true, 'url' => '/rab-project/uploads/return/' . $name, 'name' => $name));
+}
+
+
+================================================================================
+FOLDER    : /home/myadmin/proyekgmn-dev/php-crud
+NAMA FILE : rabCRD.php
+PATH      : /home/myadmin/proyekgmn-dev/php-crud/rabCRD.php
+================================================================================
+<?php
+require_once __DIR__ . '/../php-func/user.valid.php';
+/**
+* rabCRD.php - CLEAN VERSION (Simplicity is Power)
+* ============================================================
+* Backend Controller untuk RAB Proyek (Material + Expense Master)
+* 
+* Fitur:
+* - Multi-kategori: Material, Upah, Peralatan, Transport, Konsumsi, Lain-lain
+* - Material: track by qty (qty_plan vs qty_out)
+* - Expense: track by amount (budget only, actual via jurnal terpisah)
+* - Expense Master: CRUD daftar jenis expense (seperti Master Material)
+* - Budget control terintegrasi (satu plafon Nilai Kontrak)
+* - Multi-currency support
+* - Plafon & cadangan (addendum)
+* - [PATCH 2026-11-15 F-4.1] Sumber material per baris RAB: COMPANY (dibeli perusahaan, default) /
+*   CLIENT_SUPPLIED (titipan klien). Disimpan di budget_items.material_source (migrasi
+*   sql/2026-11-15_patch_gelombang2_client_supplied.sql). CLIENT_SUPPLIED -> qty_to_buy 0 di
+*   planning/PO, harga beli Rp 0 di GRN/WH Rcv, jurnal rupiah di-skip, fisik tetap tercatat.
+* 
+* File related: rab.js, m.expenses.js
+* Migration: sql/expense_master.sql
+* ============================================================
+*/
+require_once __DIR__ . '/../php-func/function.all.php';
+require_once __DIR__ . '/../php-class/crudClass.php';
+require_once __DIR__ . '/../php-func/fx.func.php';
+
+const RAB_REQUIRE_CONTRACT = true;
+const RAB_EPS_VAL = 0.01;
+const RAB_EPS_QTY = 0.00005;
+const RAB_CATEGORIES = ['Material', 'Upah', 'Peralatan', 'Transport', 'Konsumsi', 'Lain-lain'];
+
+// [PATCH 2026-11-15 F-4.1] Sumber material per baris RAB (budget_items.material_source, migrasi
+// sql/2026-11-15_patch_gelombang2_client_supplied.sql): COMPANY = dibeli perusahaan (default, perilaku
+// lama); CLIENT_SUPPLIED = titipan klien -> qty_to_buy wajib 0 di planning/PO, harga beli 0, fisik
+// tetap tercatat di stock_movements tanpa jurnal rupiah. Hanya berlaku untuk kategori 'Material'.
+const RAB_MATERIAL_SOURCES = ['COMPANY', 'CLIENT_SUPPLIED'];
+
+function rabNormSource($src) {
+    $s = strtoupper(trim((string)$src));
+    if ($s === '' || $s === null) { return 'COMPANY'; }
+    if (!in_array($s, RAB_MATERIAL_SOURCES, true)) {
+        throw new RabBusinessError('Sumber material tidak valid: "' . $s . '". Yang diterima: ' . implode(', ', RAB_MATERIAL_SOURCES) . '.');
+    }
+    return $s;
+}
+
+// [PATCH 2026-11-15 F-5.3] Normalisasi kategori RAB CASE-INSENSITIVE dengan validasi KETAT:
+// category kosong di luar daftar -> RabBusinessError (dulu demote diam-diam ke 'Lain-lain', lalu baris
+// material ber-material_id dibuang tanpa peringatan -- audit F-5.3). Daftar ini kini sama persis dengan
+// CHECK DB budget_items_category_check (sql/2026-11-15_patch_gelombang1_readiness_rab.sql).
+function rabNormCategory($cat) {
+    $c = trim((string)$cat);
+    $lc = strtolower($c);
+    foreach (RAB_CATEGORIES as $valid) {
+        if (strtolower($valid) === $lc) { return $valid; }
+    }
+    throw new RabBusinessError('Kategori RAB tidak valid: "' . $c . '". Kategori yang diterima: ' . implode(', ', RAB_CATEGORIES) . '.');
+}
+
+class RabBusinessError extends Exception {}
+
+function mb_strlen_safe($str, $len) {
+    $str = (string)$str;
+    if (function_exists('mb_substr')) return mb_substr($str, 0, $len, 'UTF-8');
+    $chars = preg_split('//u', $str, -1, PREG_SPLIT_NO_EMPTY);
+    return $chars === false ? substr($str, 0, $len) : implode('', array_slice($chars, 0, $len));
+}
+
+function rab_fmt($n): string { return number_format((float)$n, 2, ',', '.'); }
+
+// [PATCH 2026-11-15 F-5.2] Alasan budget_item tidak boleh dihapus dari RAB; '' = boleh.
+// Replika mpItemBlock() (m.proyekCRD.php) karena rabCRD.php tidak menyertakan file itu (m.proyekCRD menjalankan
+// controller top-level). Cakupan sama: PO, SPK, kontrak subkon, biaya task, issue gudang -- siap dipakai PO/SPK/issue.
+function rabItemBlock($db, int $projectId, int $bid): string {
+    $bid = (int)$bid;
+    if ($bid <= 0) { return ''; }
+    $one = function (string $sql, array $p) use ($db) {
+        $st = $db->prepare($sql); $st->execute($p);
+        return (int)$st->fetchColumn() > 0;
+    };
+    $r = $db->prepare("SELECT po.po_number FROM po_items i JOIN purchase_orders po ON po.id = i.po_id
+                       WHERE i.budget_item_id = :b ORDER BY po.id LIMIT 1");
+    $r->execute([':b' => $bid]);
+    $po = $r->fetch(PDO::FETCH_ASSOC);
+    if ($po && !empty($po['po_number'])) { return 'sudah dipakai PO ' . $po['po_number']; }
+    if ($db->query("SELECT to_regclass('public.spk_work_items')")->fetchColumn() &&
+        $one("SELECT COUNT(*) AS n FROM spk_work_items WHERE budget_item_id = :b", [':b' => $bid])) { return 'sudah dipakai SPK'; }
+    if ($db->query("SELECT to_regclass('public.subcon_contracts')")->fetchColumn() &&
+        $one("SELECT COUNT(*) AS n FROM subcon_contracts WHERE budget_item_id = :b", [':b' => $bid])) { return 'sudah dipakai kontrak subkon'; }
+    if ($db->query("SELECT to_regclass('public.task_expenses')")->fetchColumn() &&
+        $one("SELECT COUNT(*) AS n FROM task_expenses WHERE budget_item_id = :b", [':b' => $bid])) { return 'sudah dialokasikan sebagai biaya task'; }
+    if ($db->query("SELECT to_regclass('public.material_out_items')")->fetchColumn() && $db->query("SELECT to_regclass('public.material_out_header')")->fetchColumn()) {
+        $bi = $db->prepare("SELECT material_id FROM budget_items WHERE id = :b");
+        $bi->execute([':b' => $bid]);
+        $row = $bi->fetch(PDO::FETCH_ASSOC);
+        $mid = (is_array($row) && $row['material_id'] !== null) ? (int)$row['material_id'] : 0;
+        if ($mid > 0 && $one("SELECT COUNT(*) AS n FROM material_out_items i JOIN material_out_header h ON h.id = i.material_out_id
+                              WHERE h.project_id = :p AND i.material_id = :m AND h.status = 'posted'", [':p' => $projectId, ':m' => $mid])) {
+            return 'sudah di-issue dari gudang';
+        }
+    }
+    return '';
+}
+
+// [AI-BOQ] Rentang harga MILIK MASTER (mata uang dasar): materials.estimated_price_min .. estimated_price (max),
+// expense_master.default_price_min .. default_price (max). Harga satuan RAB default = max; user boleh mengubahnya di RAB
+// selama masih di dalam rentang master. Rentang hanya berlaku bila master punya min > 0 dan max >= min.
+// Butuh migrasi sql/2026-11-06.budget_items_price_range.sql; belum migrasi -> tanpa batas (perilaku lama).
+function rab_has_master_range($db): bool {
+    static $has = null;
+    if ($has === null) {
+        $st = $db->query("SELECT (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = ANY (current_schemas(false)) AND table_name = 'materials' AND column_name = 'estimated_price_min')
+                               + (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = ANY (current_schemas(false)) AND table_name = 'expense_master' AND column_name = 'default_price_min')");
+        $has = ((int)$st->fetchColumn() === 2);
+    }
+    return $has;
+}
+function rab_master_limits($db, string $type, int $id): ?array {
+    static $cache = [];
+    $k = $type . $id;
+    if (array_key_exists($k, $cache)) return $cache[$k];
+    $cache[$k] = null;
+    if ($id <= 0 || !rab_has_master_range($db)) return null;
+    if ($type === 'M') $st = $db->prepare("SELECT COALESCE(estimated_price_min,0) AS mn, COALESCE(estimated_price,0) AS mx, material_name AS nm FROM public.materials WHERE id = :id");
+    else               $st = $db->prepare("SELECT COALESCE(default_price_min,0) AS mn, COALESCE(default_price,0) AS mx, expense_name AS nm FROM expense_master WHERE id = :id");
+    $st->execute([':id' => $id]);
+    $r = $st->fetch(PDO::FETCH_ASSOC);
+    if ($r && (float)$r['mn'] > 0 && (float)$r['mx'] >= (float)$r['mn']) {
+        $cache[$k] = ['min' => (float)$r['mn'], 'max' => (float)$r['mx'], 'name' => $r['nm']];
+    }
+    return $cache[$k];
+}
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+header('Content-Type: application/json');
+$db = new crud();
+
+function sendJsonResponse($success, $data = [], $message = '', $extra = []) {
+    $response = array_merge(['success' => $success, 'message' => $message], $extra);
+    if ($success) {
+        if (is_array($data) && isset($data['data'])) {
+            $response['data'] = $data['data'];
+            if (isset($data['totalCount'])) $response['totalCount'] = $data['totalCount'];
+        } else {
+            $response['data'] = $data;
+        }
+    }
+    echo json_encode($response, JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+
+function rab_currency_lock_reason($db, int $projectId): ?string {
+    $st = $db->prepare("SELECT 1 FROM public.po_items poi JOIN public.purchase_orders po ON po.id = poi.po_id WHERE po.project_id = :p AND po.status <> 'Dibatalkan' LIMIT 1");
+    $st->execute([':p' => $projectId]);
+    if ($st->fetchColumn()) return 'Proyek ini sudah memiliki PO.';
+    $st = $db->prepare("SELECT 1 FROM public.material_out_header WHERE project_id = :p AND status = 'posted' LIMIT 1");
+    $st->execute([':p' => $projectId]);
+    if ($st->fetchColumn()) return 'Proyek ini sudah memiliki pemakaian material.';
+    return null;
+}
+
+// [FIX] HAPUS CTE expense_usage - tidak ada tabel project_expenses
+const RAB_USAGE_CTE = "
+WITH usage AS (
+    SELECT moh.project_id, moi.material_id,
+    SUM(moi.qty_out) AS qty_out,
+    SUM(moi.qty_out * moi.unit_cost) AS actual_cost
+    FROM material_out_items moi
+    JOIN material_out_header moh ON moh.id = moi.material_out_id AND moh.status = 'posted'
+    GROUP BY moh.project_id, moi.material_id
+),
+exp_usage AS (
+    SELECT ppc.project_id, ppci.budget_item_id,
+    SUM(ppci.qty) AS qty_used,
+    SUM(ppci.subtotal) AS actual_cost
+    FROM public.project_petty_cash_items ppci
+    JOIN public.project_petty_cash ppc ON ppc.id = ppci.petty_cash_id AND ppc.status = 'Approved'
+    GROUP BY ppc.project_id, ppci.budget_item_id
+)
+";
+
+$task = $_REQUEST['task'] ?? '';
+
+// Wajib login. RAB dibatasi berdasarkan hak baca/buat/ubah menu aktif.
+if (session_status() === PHP_SESSION_NONE) session_start();
+if (empty($_SESSION['user_id']) || !is_numeric($_SESSION['user_id']) || (int)$_SESSION['user_id'] <= 0) {
+    http_response_code(401); sendJsonResponse(false, [], 'Sesi berakhir, silakan login ulang.');
+}
+$rabRequiredAccess = 1;
+if ($task === 'save_rab') {
+    $rabProjectId = (int)($_REQUEST['project_id'] ?? 0);
+    $rabExistingStmt = $db->prepare('SELECT COUNT(*) FROM public.budget_items WHERE project_id = :pid');
+    $rabExistingStmt->execute([':pid' => $rabProjectId]);
+    $rabRequiredAccess = ((int)$rabExistingStmt->fetchColumn() > 0) ? 3 : 2;
+}
+if ((int)($_SESSION['FormAccess'] ?? 0) < $rabRequiredAccess) {
+    http_response_code(403); sendJsonResponse(false, [], 'Hak akses tidak mencukupi untuk membaca atau menyimpan RAB.');
+}
+
+try {
+    switch ($task) {
+        /* ============================================================
+         * LIST_CATEGORIES - Return available categories
+         * ============================================================ */
+        case 'list_categories':
+            sendJsonResponse(true, RAB_CATEGORIES);
+            break;
+
+        /* ============================================================
+         * LIST_MATERIAL_SOURCES - [PATCH 2026-11-15 F-4.1]
+         * Daftar nilai budget_items.material_source untuk dropdown Sumber di form RAB.
+         * ============================================================ */
+        case 'list_material_sources':
+            sendJsonResponse(true, [
+                ['id' => 'COMPANY', 'name' => 'Perusahaan (dibeli)'],
+                ['id' => 'CLIENT_SUPPLIED', 'name' => 'Titipan Klien (Rp 0)'],
+            ]);
+            break;
+
+        /* ============================================================
+         * LIST_PROJECTS - Grid utama proyek
+         * [FIX] Hapus referensi expense_usage, expense_budget, expense_actual
+         * ============================================================ */
+        case 'list_projects':
+            $start = (int)($_REQUEST['start'] ?? 0);
+            $limit = (int)($_REQUEST['limit'] ?? 250);
+            $query = trim($_REQUEST['query'] ?? '');
+            $whereClauses = [];
+            $params = [];
+            if ($query !== '') {
+                $whereClauses[] = "(p.name ILIKE :query OR c.name ILIKE :query)";
+                $params[':query'] = '%' . $query . '%';
+            }
+            $searchWhere = $whereClauses ? 'WHERE ' . implode(' AND ', $whereClauses) : '';
+            
+            $stmtCount = $db->prepare("SELECT COUNT(*) FROM public.projects p LEFT JOIN public.clients c ON c.id = p.client_id {$searchWhere}");
+            $stmtCount->execute($params);
+            $totalCount = (int)$stmtCount->fetchColumn();
+            
+            $sql = RAB_USAGE_CTE . "
+            SELECT p.id, p.name, c.name AS client_name, p.status,
+            COALESCE(p.contract_value, 0) AS contract_value,
+            COALESCE(p.budget, 0) * COALESCE(NULLIF(p.budget_exch_rate, 0), 1) AS budget_base,
+            COALESCE(UPPER(TRIM(cur.init)), 'IDR') AS currency_code,
+            COALESCE(NULLIF(p.budget_exch_rate, 0), 1) AS budget_exch_rate,
+            COALESCE(agg.material_count, 0) AS material_count,
+            COALESCE(agg.total_budget_cost, 0) AS total_budget_cost,
+            COALESCE(agg.total_budget_cost, 0) * COALESCE(NULLIF(p.budget_exch_rate, 0), 1) AS total_budget_base,
+            COALESCE(agg.total_actual_cost, 0) / COALESCE(NULLIF(p.budget_exch_rate, 0), 1) AS total_actual_cost,
+            COALESCE(exp_agg.expense_budget, 0) AS expense_budget,
+            COALESCE(exp_agg.expense_actual, 0) / COALESCE(NULLIF(p.budget_exch_rate, 0), 1) AS expense_actual,
+            CASE COALESCE(agg.status_rank, 0)
+                WHEN 3 THEN 'OVERBUDGET'
+                WHEN 2 THEN 'WARNING'
+                WHEN 1 THEN 'ON TRACK'
+                ELSE 'NO BUDGET'
+            END AS rab_status
+            FROM public.projects p
+            LEFT JOIN public.clients c ON c.id = p.client_id
+            LEFT JOIN public.m_currency cur ON cur.id = p.budget_currency_id
+            LEFT JOIN (
+                SELECT bi.project_id,
+                COUNT(*) FILTER (WHERE COALESCE(bi.qty_plan,0) > 0) AS material_count,
+                SUM(bi.qty_plan * bi.unit_price_plan) AS total_budget_cost,
+                SUM(COALESCE(u.actual_cost, 0) + COALESCE(eu.actual_cost, 0)) AS total_actual_cost,
+                MAX(CASE
+                    WHEN COALESCE(u.qty_out,0) > bi.qty_plan * (1 + COALESCE(bi.tolerance_pct,0)/100) THEN 3
+                    WHEN COALESCE(u.qty_out,0) > bi.qty_plan THEN 2
+                    ELSE 1
+                END) AS status_rank
+                FROM public.budget_items bi
+                LEFT JOIN usage u ON u.project_id = bi.project_id AND u.material_id = bi.material_id
+                LEFT JOIN exp_usage eu ON eu.project_id = bi.project_id AND eu.budget_item_id = bi.id
+                GROUP BY bi.project_id
+            ) agg ON agg.project_id = p.id
+            LEFT JOIN (
+                SELECT bi2.project_id,
+                SUM(bi2.qty_plan * bi2.unit_price_plan) AS expense_budget,
+                SUM(COALESCE(eu.actual_cost, 0)) AS expense_actual
+                FROM public.budget_items bi2
+                LEFT JOIN exp_usage eu ON eu.project_id = bi2.project_id AND eu.budget_item_id = bi2.id
+                WHERE bi2.category <> 'Material'
+                GROUP BY bi2.project_id
+            ) exp_agg ON exp_agg.project_id = p.id
+            {$searchWhere}
+            ORDER BY p.id DESC
+            LIMIT :limit OFFSET :start";
+            
+            $stmt = $db->prepare($sql);
+            foreach ($params as $k => $v) { $stmt->bindValue($k, $v); }
+            $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+            $stmt->bindValue(':start', $start, PDO::PARAM_INT);
+            $stmt->execute();
+            $projects = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            
+            foreach ($projects as &$p) {
+                $p['id'] = (int)$p['id'];
+                $p['material_count'] = (int)$p['material_count'];
+                $p['total_budget_cost'] = (float)$p['total_budget_cost'];
+                $p['total_budget_base'] = (float)$p['total_budget_base'];
+                $p['total_actual_cost'] = (float)$p['total_actual_cost'];
+                $p['budget_exch_rate'] = (float)$p['budget_exch_rate'];
+                $p['contract_value'] = (float)$p['contract_value'];
+                $p['budget_base'] = (float)$p['budget_base'];
+                $p['expense_budget'] = (float)$p['expense_budget'];
+                $p['expense_actual'] = (float)$p['expense_actual'];
+            }
+            sendJsonResponse(true, ['data' => $projects, 'totalCount' => $totalCount]);
+            break;
+
+        /* ============================================================
+         * LIST_CURRENCIES + GET_EXCHANGE_RATE
+         * ============================================================ */
+        case 'list_currencies':
+            $rows = $db->query("SELECT id, init, name FROM public.m_currency ORDER BY init ASC")->fetchAll(PDO::FETCH_ASSOC);
+            $baseCur = fx_base_currency($db);
+            foreach ($rows as &$r) {
+                $r['id'] = (int)$r['id'];
+                $r['is_base'] = $baseCur['id'] !== null && $r['id'] === $baseCur['id'];
+            }
+            sendJsonResponse(true, $rows);
+            break;
+            
+        case 'get_exchange_rate':
+            $cid = (int)($_REQUEST['currency_id'] ?? 0);
+            if ($cid <= 0) sendJsonResponse(false, [], 'Mata uang tidak valid.');
+            sendJsonResponse(true, fx_default_rate($db, $cid, (string)($_REQUEST['date'] ?? '')));
+            break;
+
+        /* ============================================================
+         * LIST_MATERIALS
+         * ============================================================ */
+        case 'list_materials':
+            $stmt = $db->query("SELECT id, material_code, material_name, unit, COALESCE(estimated_price,0) AS estimated_price, " . (rab_has_master_range($db) ? 'COALESCE(estimated_price_min,0)' : '0') . " AS estimated_price_min FROM public.materials WHERE active IS TRUE ORDER BY material_name ASC");
+            $materials = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($materials as &$m) {
+                $m['id'] = (int)$m['id'];
+                $m['estimated_price'] = (float)$m['estimated_price'];
+                $m['estimated_price_min'] = (float)$m['estimated_price_min'];      // [AI-BOQ]
+            }
+            sendJsonResponse(true, $materials);
+            break;
+
+        /* ============================================================
+         * LIST_EXPENSE_OPTIONS - Untuk combo di RAB editor
+         * ============================================================ */
+        case 'list_expense_options':
+            $category = trim($_REQUEST['category'] ?? '');
+            $where = "WHERE active = true";
+            $params = [];
+            if ($category !== '' && $category !== 'All') {
+                $where .= " AND category = :cat";
+                $params[':cat'] = $category;
+            }
+            $stmt = $db->prepare("
+                SELECT id, expense_code, expense_name, category, unit, default_price, " . (rab_has_master_range($db) ? 'COALESCE(default_price_min,0)' : '0') . " AS default_price_min
+                FROM expense_master
+                {$where}
+                ORDER BY category, expense_name
+            ");
+            $stmt->execute($params);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as &$r) {
+                $r['id'] = (int)$r['id'];
+                $r['default_price'] = (float)$r['default_price'];
+                $r['default_price_min'] = (float)$r['default_price_min'];      // [AI-BOQ]
+                $r['label'] = $r['expense_name'] . ' (' . $r['unit'] . ')';
+            }
+            sendJsonResponse(true, $rows);
+            break;
+
+        /* ============================================================
+         * LOAD_RAB - Extended with all categories
+         * [FIX] Hapus referensi expense_usage, expense_actual
+         * ============================================================ */
+        case 'load_rab':
+            $projectId = (int)($_REQUEST['project_id'] ?? 0);
+            if ($projectId <= 0) sendJsonResponse(false, [], 'ID Proyek tidak valid.');
+            
+            $stmtP = $db->prepare("SELECT p.name, p.budget_currency_id, COALESCE(NULLIF(p.budget_exch_rate, 0), 1) AS budget_exch_rate,
+                p.budget_rate_date, UPPER(TRIM(cur.init)) AS currency_code,
+                p.status AS project_status, COALESCE(p.budget, 0) AS budget, COALESCE(p.contract_value, 0) AS contract_value
+                FROM public.projects p LEFT JOIN public.m_currency cur ON cur.id = p.budget_currency_id WHERE p.id = :id");
+            $stmtP->execute([':id' => $projectId]);
+            $proj = $stmtP->fetch(PDO::FETCH_ASSOC);
+            if (!$proj) sendJsonResponse(false, [], 'Proyek tidak ditemukan.');
+            
+            $projectName = $proj['name'];
+            $baseCur = fx_base_currency($db);
+            $curId = $proj['budget_currency_id'] !== null ? (int)$proj['budget_currency_id'] : (int)$baseCur['id'];
+            $currencyInfo = [
+                'id' => $curId, 'code' => $proj['currency_code'] ?: ($baseCur['code'] ?: 'IDR'),
+                'is_base' => $baseCur['id'] !== null && $curId === $baseCur['id'],
+                'base_code' => $baseCur['code'] ?: 'IDR',
+                'exch_rate' => (float)$proj['budget_exch_rate'],
+                'rate_date' => $proj['budget_rate_date'],
+                'locked_reason' => rab_currency_lock_reason($db, $projectId),
+            ];
+            
+            $hasMR = rab_has_master_range($db);                                                      // [AI-BOQ] rentang harga dari master
+            $mnSel = $hasMR ? "CASE WHEN bi.category = 'Material' THEN m.estimated_price_min ELSE em.default_price_min END" : 'NULL';
+            $mxSel = "CASE WHEN bi.category = 'Material' THEN m.estimated_price ELSE em.default_price END";
+            // Load ALL categories (Material + Non-Material)
+            // [FIX] Hapus LEFT JOIN expense_usage - tidak ada tabel project_expenses
+            $sql = RAB_USAGE_CTE . "
+            SELECT bi.id, bi.project_id, bi.material_id, bi.expense_id, bi.category, bi.item_name,
+            bi.material_source,
+            m.material_code, m.material_name, COALESCE(NULLIF(bi.item_name,''), em.expense_name, bi.category) AS expense_name, COALESCE(NULLIF(bi.unit,''), em.unit, m.unit, 'Unit') AS unit,
+            COALESCE(bi.qty_plan, 0) AS budget_qty,
+            COALESCE(bi.unit_price_plan, 0) AS unit_price,
+            COALESCE({$mnSel}, 0) AS master_min, COALESCE({$mxSel}, 0) AS master_max,
+            COALESCE(bi.tolerance_pct, 0) AS tolerance_pct,
+            bi.is_addendum, bi.addendum_reason, bi.addendum_at,
+            CASE WHEN bi.category = 'Material' THEN COALESCE(u.qty_out, 0) ELSE COALESCE(eu.qty_used, 0) END AS total_qty_out,
+            CASE WHEN bi.category = 'Material' THEN COALESCE(u.actual_cost, 0) ELSE COALESCE(eu.actual_cost, 0) END AS total_actual_cost,
+            (COALESCE(bi.qty_plan,0) - CASE WHEN bi.category = 'Material' THEN COALESCE(u.qty_out, 0) ELSE COALESCE(eu.qty_used, 0) END) AS remaining_qty,
+            CASE WHEN COALESCE(bi.qty_plan,0) > 0 THEN (CASE WHEN bi.category = 'Material' THEN COALESCE(u.qty_out, 0) ELSE COALESCE(eu.qty_used, 0) END / bi.qty_plan) * 100 ELSE 0 END AS usage_pct,
+            CASE
+                WHEN bi.category = 'Material' THEN
+                    CASE
+                        WHEN COALESCE(u.qty_out,0) > COALESCE(bi.qty_plan,0) * (1 + COALESCE(bi.tolerance_pct,0)/100) THEN 'OVERBUDGET'
+                        WHEN COALESCE(u.qty_out,0) > COALESCE(bi.qty_plan,0) THEN 'WARNING'
+                        ELSE 'ON TRACK'
+                    END
+                ELSE
+                    CASE
+                        WHEN COALESCE(eu.actual_cost,0) > (COALESCE(bi.qty_plan,0) * COALESCE(bi.unit_price_plan,0)) * (1 + COALESCE(bi.tolerance_pct,0)/100) THEN 'OVERBUDGET'
+                        WHEN COALESCE(eu.actual_cost,0) > (COALESCE(bi.qty_plan,0) * COALESCE(bi.unit_price_plan,0)) THEN 'WARNING'
+                        ELSE 'ON TRACK'
+                    END
+            END AS status
+            FROM public.budget_items bi
+            LEFT JOIN public.materials m ON m.id = bi.material_id
+            LEFT JOIN expense_master em ON em.id = bi.expense_id
+            LEFT JOIN usage u ON u.project_id = bi.project_id AND u.material_id = bi.material_id
+            LEFT JOIN exp_usage eu ON eu.project_id = bi.project_id AND eu.budget_item_id = bi.id
+            WHERE bi.project_id = :project_id
+            ORDER BY bi.category, COALESCE(m.material_name, bi.item_name) ASC";
+            
+            $stmt = $db->prepare($sql);
+            $stmt->execute([':project_id' => $projectId]);
+            $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            
+            foreach ($items as &$item) {
+                $item['id'] = (int)$item['id'];
+                $item['material_id'] = $item['material_id'] !== null ? (int)$item['material_id'] : null;
+                $item['expense_id'] = $item['expense_id'] !== null ? (int)$item['expense_id'] : null;
+                $item['budget_qty'] = (float)$item['budget_qty'];
+                $item['unit_price'] = (float)$item['unit_price'];
+                $item['master_min'] = (float)$item['master_min'];       // [AI-BOQ] mata uang dasar
+                $item['master_max'] = (float)$item['master_max'];
+                $item['tolerance_pct'] = (float)$item['tolerance_pct'];
+                $item['total_qty_out'] = (float)$item['total_qty_out'];
+                $item['total_actual_cost'] = (float)$item['total_actual_cost'];
+                $item['remaining_qty'] = (float)$item['remaining_qty'];
+                $item['usage_pct'] = (float)$item['usage_pct'];
+                $item['is_addendum'] = ($item['is_addendum'] === true || $item['is_addendum'] === 't' || $item['is_addendum'] === '1');
+                // [PATCH 2026-11-15 F-5.3] tampilkan kategori apa adanya (case-insensitive), tanpa demote diam-diam
+            $item['category'] = rabNormCategory($item['category'] ?? '');
+                // [PATCH 2026-11-15 F-4.1] flag sumber material (default COMPANY bila kolom belum terisi)
+                $item['material_source'] = rabNormSource($item['material_source'] ?? '');
+                if (empty($item['item_name'])) {
+                    $item['item_name'] = $item['material_name'] ?: $item['category'];
+                }
+            }
+            
+            // Plafon calculation
+            $rate = (float)$proj['budget_exch_rate'];
+            $contract = (float)$proj['contract_value'];
+            $budgetCur = (float)$proj['budget'];
+            $budgetBase = round($budgetCur * $rate, 2);
+            $rabCur = 0.0;
+            foreach ($items as $it) { $rabCur += round($it['budget_qty'] * $it['unit_price'], 2); }
+            $rabBase = round($rabCur * $rate, 2);
+            $plafon = [
+                'contract_value' => $contract, 'budget' => $budgetCur, 'budget_base' => $budgetBase,
+                'project_status' => $proj['project_status'],
+                'phase' => ($proj['project_status'] === 'Belum Mulai') ? 'planning' : 'running',
+                'reserve_total' => $contract > 0 ? max($contract - $budgetBase, 0) : 0,
+                'rab_total' => $rabCur, 'rab_total_base' => $rabBase,
+                'reserve_used' => $budgetCur > 0 ? max($rabBase - $budgetBase, 0) : 0,
+                'reserve_remaining' => $contract > 0 ? max($contract - max($budgetBase, $rabBase), 0) : 0,
+                'require_contract' => RAB_REQUIRE_CONTRACT,
+            ];
+            
+            sendJsonResponse(true, ['name' => $projectName, 'items' => $items, 'currency' => $currencyInfo, 'plafon' => $plafon]);
+            break;
+
+        /* ============================================================
+         * SAVE_RAB - Extended for all categories
+         * ============================================================ */
+        case 'save_rab':
+            $projectId = (int)($_POST['project_id'] ?? 0);
+            $items = json_decode($_POST['items'] ?? '[]', true);
+            if ($projectId <= 0) sendJsonResponse(false, [], 'ID Proyek tidak valid.');
+            if (!is_array($items)) sendJsonResponse(false, [], 'Format data item RAB tidak valid.');
+            
+            $stmtCur = $db->prepare("SELECT budget_currency_id FROM public.projects WHERE id = :id");
+            $stmtCur->execute([':id' => $projectId]);
+            $storedCur = $stmtCur->fetchColumn();
+            if ($storedCur === false) sendJsonResponse(false, [], 'Proyek tidak ditemukan.');
+            $storedCur = $storedCur !== null ? (int)$storedCur : null;
+            $baseCur = fx_base_currency($db);
+            $currencyId = (int)($_POST['currency_id'] ?? 0);
+            if ($currencyId <= 0) $currencyId = $storedCur ?: (int)$baseCur['id'];
+            if ($currencyId <= 0) sendJsonResponse(false, [], 'Mata uang anggaran belum dapat ditentukan.');
+            
+            $stmtChk = $db->prepare("SELECT 1 FROM public.m_currency WHERE id = :id");
+            $stmtChk->execute([':id' => $currencyId]);
+            if (!$stmtChk->fetchColumn()) sendJsonResponse(false, [], 'Mata uang anggaran tidak ditemukan.');
+            
+            $exchRate = (float)($_POST['exch_rate'] ?? 1);
+            if ($baseCur['id'] !== null && $currencyId === $baseCur['id']) $exchRate = 1.0;
+            if ($exchRate <= 0) sendJsonResponse(false, [], 'Kurs harus lebih besar dari 0.');
+            
+            $rateDate = (string)($_POST['rate_date'] ?? '');
+            $rd = DateTime::createFromFormat('Y-m-d', $rateDate);
+            if (!$rd || $rd->format('Y-m-d') !== $rateDate) $rateDate = date('Y-m-d');
+            
+            if ($storedCur !== null && $currencyId !== $storedCur) {
+                $lock = rab_currency_lock_reason($db, $projectId);
+                if ($lock !== null) sendJsonResponse(false, [], 'Mata uang anggaran tidak dapat diubah. ' . $lock);
+            }
+            
+            $db->beginTransaction();
+            try {
+                // [GAP-1-01 PATCH] Validate period is open before allowing RAB modifications
+                // Budget writes must be protected by ensure_period_open()
+                $periodCheck = ensure_period_open($db, $rateDate);
+                if (!$periodCheck["success"]) {
+                    throw new RabBusinessError("Bukan boleh mengubah RAB pada periode tutup buku: " . $periodCheck["message"]);
+                }
+                $stP = $db->prepare("SELECT status, COALESCE(budget, 0) AS budget, COALESCE(contract_value, 0) AS contract_value FROM public.projects WHERE id = :id FOR UPDATE");
+                $stP->execute([':id' => $projectId]);
+                $pj = $stP->fetch(PDO::FETCH_ASSOC);
+                if (!$pj) {
+                    throw new RabBusinessError('Proyek tidak ditemukan.');
+                }
+                if ($pj['status'] === 'CLOSED' || $pj['status'] === 'CANCELLED') {
+                    throw new RabBusinessError('RAB tidak dapat diubah karena proyek sudah berstatus ' . $pj['status'] . '.');
+                }
+                $contract = (float)$pj['contract_value'];
+                $budgetCur = (float)$pj['budget'];
+                $running = ($pj['status'] !== 'Belum Mulai');
+                
+                // Load existing items (for comparison)
+                $stOld = $db->prepare("SELECT id, material_id, expense_id, category, qty_plan, unit_price_plan FROM public.budget_items WHERE project_id = :p");
+                $stOld->execute([':p' => $projectId]);
+                $old = [];
+                foreach ($stOld->fetchAll(PDO::FETCH_ASSOC) as $o) {
+                    $key = ($o['category'] === 'Material' && $o['material_id']) ? 'M' . $o['material_id'] : 'E' . $o['category'] . '_' . ($o['expense_id'] ?: $o['id']);
+                    $old[$key] = ['id' => (int)$o['id'], 'qty' => (float)$o['qty_plan'], 'price' => (float)$o['unit_price_plan'], 'category' => $o['category']];
+                }
+                
+                $totalCur = 0.0; $flags = [];
+                foreach ($items as $item) {
+                    $cat = rabNormCategory($item['category'] ?? '');   // [PATCH 2026-11-15 F-5.3] case-insensitive + validasi ketat
+                    $mid = (int)($item['material_id'] ?? 0);
+                    $eid = (int)($item['expense_id'] ?? 0);
+                    $q = (float)($item['budget_qty'] ?? 0);
+                    $pr = (float)($item['unit_price'] ?? 0);
+                    // [NO-MINUS] tolak item terpilih dengan qty <= 0 atau harga minus
+                    if (($cat === 'Material' ? $mid : $eid) > 0 && ($q <= 0 || $pr < 0)) {
+                        throw new RabBusinessError('Qty harus lebih besar dari 0 dan harga tidak boleh minus.');
+                    }
+                    // [PATCH 2026-11-15 F-4.1] normalisasi & validasi sumber material (hanya untuk Material)
+                    $src = rabNormSource($cat === 'Material' ? ($item['material_source'] ?? '') : '');
+                    if ($cat === 'Material' && ($mid <= 0 || $q <= 0)) continue;
+                    if ($cat !== 'Material' && ($eid <= 0 || $q <= 0)) continue;
+                    $val = round($q * $pr, 2);
+                    $totalCur += $val;
+                    $key = ($cat === 'Material' && $mid > 0) ? 'M' . $mid : 'E' . $cat . '_' . $eid;
+                    $oldVal = isset($old[$key]) ? round($old[$key]['qty'] * $old[$key]['price'], 2) : 0.0;
+                    $flags[$key] = !isset($old[$key]) || $q > $old[$key]['qty'] + RAB_EPS_QTY || $val > $oldVal + RAB_EPS_VAL;
+                    // [AI-BOQ] harga satuan harus di dalam rentang min-max MASTER (diperiksa hanya untuk item baru / harga yang diubah,
+                    // sehingga data lama yang sudah di luar rentang tidak memblokir simpan). Perbandingan dalam mata uang dasar.
+                    if (!isset($old[$key]) || abs($pr - $old[$key]['price']) > 0.005) {
+                        $lim = ($cat === 'Material') ? rab_master_limits($db, 'M', $mid) : rab_master_limits($db, 'E', $eid);
+                        if ($lim) {
+                            $pBase = $pr * $exchRate;
+                            if ($pBase < $lim['min'] * 0.9999 - 0.5 || $pBase > $lim['max'] * 1.0001 + 0.5) {
+                                throw new RabBusinessError('Harga satuan ' . $lim['name'] . ' (' . rab_fmt($pBase) . ') di luar batas master: min ' . rab_fmt($lim['min']) .
+                                                           ' - max ' . rab_fmt($lim['max']) . '. Ubah harga atau perbarui rentang harga di master terlebih dahulu.');
+                            }
+                        }
+                    }
+                }
+                
+                $totalBase = round($totalCur * $exchRate, 2);
+                $budgetBase = round($budgetCur * $exchRate, 2);
+                
+                if ($contract <= 0 && RAB_REQUIRE_CONTRACT) {
+                    throw new RabBusinessError('Nilai Kontrak (plafon) proyek belum diisi.');
+                }
+                if ($contract > 0) {
+                    if ($budgetBase > $contract + RAB_EPS_VAL) {
+                        throw new RabBusinessError('Budget proyek (setara ' . rab_fmt($budgetBase) . ') melebihi Nilai Kontrak (' . rab_fmt($contract) . ').');
+                    }
+                    if ($totalBase > $contract + RAB_EPS_VAL) {
+                        throw new RabBusinessError('Total RAB setara ' . rab_fmt($totalBase) . ' melebihi Nilai Kontrak (' . rab_fmt($contract) . ').');
+                    }
+                }
+                if (!$running && $budgetCur > 0 && $totalBase > $budgetBase + RAB_EPS_VAL) {
+                    throw new RabBusinessError('Total RAB melebihi Budget proyek. Cadangan baru bisa dipakai setelah proyek Berjalan.');
+                }
+                
+                $usesReserve = $running && $budgetCur > 0 && $totalBase > $budgetBase + RAB_EPS_VAL;
+                $userId = (int)($_SESSION['user_id'] ?? 0);
+                $addInfo = [];
+                foreach ($items as $item) {
+                    $cat = rabNormCategory($item['category'] ?? '');   // [PATCH 2026-11-15 F-5.3] case-insensitive + validasi ketat
+                    $mid = (int)($item['material_id'] ?? 0);
+                    $eid = (int)($item['expense_id'] ?? 0);
+                    $q = (float)($item['budget_qty'] ?? 0);
+                    // [PATCH 2026-11-15 F-4.1] sumber material (validasi ulang, sama dg loop di atas)
+                    $src = rabNormSource($cat === 'Material' ? ($item['material_source'] ?? '') : '');
+                    if ($cat === 'Material' && $mid <= 0) continue;
+                    if ($cat !== 'Material' && ($eid <= 0 || $q <= 0)) continue;
+                    $reason = trim((string)($item['addendum_reason'] ?? ''));
+                    $key = ($cat === 'Material' && $mid > 0) ? 'M' . $mid : 'E' . $cat . '_' . $eid;
+                    $isAdd = $usesReserve && !empty($flags[$key]);
+                    if ($isAdd && $reason === '') {
+                        throw new RabBusinessError('Penambahan RAB yang memakai cadangan wajib diisi alasannya.');
+                    }
+                    $addInfo[$key] = ['flag' => $isAdd ? 1 : 0, 'reason' => $isAdd ? mb_strlen_safe($reason, 500) : '', 'category' => $cat];
+                }
+                
+                $stmtProj = $db->prepare("UPDATE public.projects SET budget_currency_id = :c, budget_exch_rate = :r, budget_rate_date = CAST(:d AS date) WHERE id = :id");
+                $stmtProj->execute([':c' => $currencyId, ':r' => $exchRate, ':d' => $rateDate, ':id' => $projectId]);
+                
+                $activeKeys = [];
+                
+                foreach ($items as $item) {
+                    $cat = rabNormCategory($item['category'] ?? '');   // [PATCH 2026-11-15 F-5.3] case-insensitive + validasi ketat
+                    $materialId = (int)($item['material_id'] ?? 0);
+                    $expenseId = (int)($item['expense_id'] ?? 0);
+                    $itemName = trim((string)($item['item_name'] ?? ''));
+                    $budgetQty = (float)($item['budget_qty'] ?? 0);
+                    $unitPrice = (float)($item['unit_price'] ?? 0);
+                    $tolerance = (float)($item['tolerance_pct'] ?? 0);
+                    $unitName = trim((string)($item['unit'] ?? 'Unit'));
+                    // [PATCH 2026-11-15 F-4.1] sumber material (validasi ulang, sama dg loop di atas)
+                    $src = rabNormSource($cat === 'Material' ? ($item['material_source'] ?? '') : '');
+
+                    if ($cat === 'Material' && $materialId <= 0) continue;
+                    if ($cat !== 'Material' && ($expenseId <= 0 || $budgetQty <= 0)) continue;
+                    
+                    $key = ($cat === 'Material' && $materialId > 0) ? 'M' . $materialId : 'E' . $cat . '_' . $expenseId;
+                    $activeKeys[] = $key;
+                    
+                    if ($cat === 'Material') {
+                        // UPSERT untuk Material
+                        // [PATCH 2026-11-15 F-4.1] material_source ikut tersimpan (COMPANY / CLIENT_SUPPLIED)
+                        $stmtUpsert = $db->prepare("
+                            INSERT INTO public.budget_items (project_id, material_id, category, item_name, unit, qty_plan, unit_price_plan, tolerance_pct, created_at, is_addendum, addendum_reason, addendum_by, addendum_at, material_source)
+                            SELECT :project_id, :material_id, 'Material', m.material_name, COALESCE(m.unit, :unit_name), :budget_qty, :unit_price, :tolerance_pct, NOW(),
+                            (CAST(:is_add AS integer) = 1), NULLIF(:reason, ''), CAST(NULLIF(:by, '') AS integer), CASE WHEN CAST(:is_add AS integer) = 1 THEN NOW() END,
+                            :material_source
+                            FROM public.materials m WHERE m.id = :material_id
+                            ON CONFLICT (project_id, material_id) WHERE category = 'Material' AND material_id IS NOT NULL
+                            DO UPDATE SET qty_plan = EXCLUDED.qty_plan, unit_price_plan = EXCLUDED.unit_price_plan, tolerance_pct = EXCLUDED.tolerance_pct,
+                            item_name = EXCLUDED.item_name, unit = EXCLUDED.unit,
+                            material_source = EXCLUDED.material_source,
+                            is_addendum = (budget_items.is_addendum OR EXCLUDED.is_addendum),
+                            addendum_reason = CASE WHEN EXCLUDED.is_addendum THEN EXCLUDED.addendum_reason ELSE budget_items.addendum_reason END,
+                            addendum_by = CASE WHEN EXCLUDED.is_addendum THEN EXCLUDED.addendum_by ELSE budget_items.addendum_by END,
+                            addendum_at = CASE WHEN EXCLUDED.is_addendum THEN EXCLUDED.addendum_at ELSE budget_items.addendum_at END
+                        ");
+                        $stmtUpsert->execute([
+                            ':project_id' => $projectId, ':material_id' => $materialId, ':unit_name' => $unitName,
+                            ':budget_qty' => $budgetQty, ':unit_price' => $unitPrice, ':tolerance_pct' => $tolerance,
+                            ':is_add' => $addInfo[$key]['flag'] ?? 0, ':reason' => $addInfo[$key]['reason'] ?? '',
+                            ':by' => $userId > 0 ? (string)$userId : '',
+                            ':material_source' => $src
+                        ]);
+                    } else {
+                        // Non-Material: ambil nama dari expense_master
+                        $stExp = $db->prepare("SELECT expense_name, unit FROM expense_master WHERE id = :id AND active = true");
+                        $stExp->execute([':id' => $expenseId]);
+                        $expRow = $stExp->fetch(PDO::FETCH_ASSOC);
+                        if (!$expRow) throw new RabBusinessError("Expense ID {$expenseId} tidak ditemukan atau tidak aktif.");
+                        $finalItemName = $itemName ?: $expRow['expense_name'];
+                        $finalUnit = $unitName !== 'Unit' ? $unitName : $expRow['unit'];
+                        
+                        // Cek apakah sudah ada (berdasarkan project_id + category + expense_id)
+                        $stChk = $db->prepare("SELECT id FROM budget_items WHERE project_id = :p AND category = :cat AND expense_id = :eid");
+                        $stChk->execute([':p' => $projectId, ':cat' => $cat, ':eid' => $expenseId]);
+                        $existingId = $stChk->fetchColumn();
+                        
+                        if ($existingId) {
+                            // [PATCH 2026-11-15 F-4.1] material_source tetap COMPANY untuk non-Material (kolom NOT NULL)
+                            $db->prepare("UPDATE budget_items SET item_name = :name, unit = :unit, qty_plan = :qty, unit_price_plan = :price, tolerance_pct = :tol, material_source = 'COMPANY', updated_at = NOW() WHERE id = :id")
+                                ->execute([':name' => $finalItemName, ':unit' => $finalUnit, ':qty' => $budgetQty, ':price' => $unitPrice, ':tol' => $tolerance, ':id' => $existingId]);
+                        } else {
+                            $db->prepare("INSERT INTO budget_items (project_id, material_id, expense_id, category, item_name, unit, qty_plan, unit_price_plan, tolerance_pct, created_at, material_source)
+                                VALUES (:p, NULL, :eid, :cat, :name, :unit, :qty, :price, :tol, NOW(), 'COMPANY')")
+                                ->execute([':p' => $projectId, ':eid' => $expenseId, ':cat' => $cat, ':name' => $finalItemName, ':unit' => $finalUnit, ':qty' => $budgetQty, ':price' => $unitPrice, ':tol' => $tolerance]);
+                        }
+                    }
+                }
+                
+                // Delete items yang tidak ada di grid
+                // [PATCH 2026-11-15 F-5.2] JANGAN hapus diam-diam budget_item lama yang sudah dipakai
+                // PO/SPK/kontrak subkon/task expense/issue gudang. mpItemBlock() dulu hanya dipanggil di
+                // m.proyekCRD edit; save_rab punya celah yang sama (audit F-5.2).
+                $blockedByItem = [];
+                foreach ($old as $oKey => $oRow) {
+                    if (in_array($oKey, $activeKeys, true)) continue;      // masih di grid -> bukan dihapus
+                    $why = rabItemBlock($db, $projectId, (int)$oRow['id']);
+                    if ($why !== '') { $blockedByItem[] = '"' . $oKey . '" (id ' . $oRow['id'] . '): ' . $why; }
+                }
+                if ($blockedByItem) {
+                    throw new RabBusinessError('Item RAB tidak dapat dihapus karena sudah dipakai transaksi lain: ' . implode('; ', $blockedByItem) . '. Hapus dulu rujukannya atau pertahankan item tersebut di grid.');
+                }
+
+                if ($activeKeys) {
+                    $materialIds = []; $expenseIds = [];
+                    foreach ($activeKeys as $k) {
+                        if (strpos($k, 'M') === 0) {
+                            $materialIds[] = (int)substr($k, 1);
+                        } else {
+                            $parts = explode('_', substr($k, 1), 2);
+                            if (count($parts) === 2) {
+                                $expenseIds[] = (int)$parts[1];
+                            }
+                        }
+                    }
+                    
+                    // Delete Material yang tidak ada
+                    if ($materialIds) {
+                        $ph = [];
+                        $params = [':project_id' => $projectId];
+                        foreach ($materialIds as $i => $mid) { $ph[] = ":m{$i}"; $params[":m{$i}"] = $mid; }
+                        $db->prepare("DELETE FROM public.budget_items WHERE project_id = :project_id AND category = 'Material' AND material_id NOT IN (" . implode(',', $ph) . ")")
+                            ->execute($params);
+                    } else {
+                        $db->prepare("DELETE FROM public.budget_items WHERE project_id = :project_id AND category = 'Material'")
+                            ->execute([':project_id' => $projectId]);
+                    }
+                    
+                    // Delete Non-Material yang tidak ada
+                    if ($expenseIds) {
+                        $ph2 = [];
+                        $params2 = [':project_id' => $projectId];
+                        foreach ($expenseIds as $i => $eid) { $ph2[] = ":e{$i}"; $params2[":e{$i}"] = $eid; }
+                        $db->prepare("DELETE FROM public.budget_items WHERE project_id = :project_id AND category <> 'Material' AND expense_id NOT IN (" . implode(',', $ph2) . ")")
+                            ->execute($params2);
+                    } else {
+                        $db->prepare("DELETE FROM public.budget_items WHERE project_id = :project_id AND category <> 'Material'")
+                            ->execute([':project_id' => $projectId]);
+                    }
+                } else {
+                    $db->prepare("DELETE FROM public.budget_items WHERE project_id = :project_id")->execute([':project_id' => $projectId]);
+                }
+                
+                $db->commit();
+                $msg = 'RAB berhasil disimpan.';
+                if ($usesReserve) $msg .= ' Cadangan terpakai ' . rab_fmt($totalBase - $budgetBase) . ' dari ' . rab_fmt(max($contract - $budgetBase, 0)) . '.';
+                sendJsonResponse(true, [], $msg);
+            } catch (RabBusinessError $e) {
+                if ($db->inTransaction()) $db->rollBack();
+                sendJsonResponse(false, [], $e->getMessage());
+            } catch (Throwable $e) {
+                if ($db->inTransaction()) $db->rollBack();
+                sendJsonResponse(false, [], 'Gagal menyimpan RAB: ' . $e->getMessage());
+            }
+            break;
+
+        default:
+            sendJsonResponse(false, [], 'Aksi/Task tidak dikenal: ' . htmlspecialchars($task));
+            break;
+    }
+} catch (PDOException $e) {
+    sendJsonResponse(false, [], 'Database Error: ' . $e->getMessage());
+} catch (Throwable $e) {
+    sendJsonResponse(false, [], 'System Error: ' . $e->getMessage());
+}
+
+
+================================================================================
+FOLDER    : /home/myadmin/proyekgmn-dev/php-crud
+NAMA FILE : smart_grnCRD.fixed.php
+PATH      : /home/myadmin/proyekgmn-dev/php-crud/smart_grnCRD.fixed.php
+================================================================================
+<?php
+/**
+ * Smart GRN Multimodal CRD
+ * ============================================================
+ * Backend CRUD controller for Smart GRN extraction and matching.
+ * Supports: file upload, AI extraction, PO matching, auto-approval
+ * Database: proyekGMN_test
+ * ============================================================
+ */
+
+require_once __DIR__ . '/../php-func/user.valid.php';
+require_once __DIR__ . '/../php-func/function.all.php';
+require_once __DIR__ . '/../php-func/smart_grn_parser.php';
+
+session_start();
+header('Content-Type: application/json');
+
+// Error handling
+$task = $_REQUEST['task'] ?? '';
+$db = new crud();
+
+// Security: Validate session
+if (empty($_SESSION['user_id']) || !is_numeric($_SESSION['user_id']) || (int)$_SESSION['user_id'] <= 0) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Sesi berakhir, silakan login kembali.']);
+    exit;
+}
+
+$grnAccess = (int)($_SESSION['FormAccess'] ?? 0);
+$requiredAccess = 1;
+if (in_array($task, ['create', 'update', 'delete'], true)) $requiredAccess = 2;
+if ($grnAccess < $requiredAccess) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Hak akses tidak mencukupi.']);
+    exit;
+}
+
+// Helper function for database errors
+function grnPgOrFail($result, $context = '') {
+    if ($result === false) {
+        $err = pg_last_error();
+        error_log('[smart_grnCRD] ' . $context . ': ' . $err);
+        throw new Exception('Terjadi kesalahan database. Silakan hubungi administrator.');
+    }
+    return $result;
+}
+
+try {
+    switch ($task) {
+
+        // READ: Get all extractions
+        case 'read':
+            $sql = "
+                SELECT e.id, e.grn_no, e.po_id, p.po_number AS po_no,
+                       e.supplier_id, e.supplier_name, e.delivery_note_no,
+                       e.delivery_date, e.file_path, e.file_type,
+                       e.ai_provider, e.ai_model,
+                       e.match_status, e.total_amount, e.discrepancy_notes,
+                       e.approval_status, e.approved_by, e.approved_at,
+                       e.created_by, e.created_at, e.updated_at
+                FROM grn_ai_extractions e
+                LEFT JOIN purchase_orders p ON p.id = e.po_id
+                ORDER BY e.created_at DESC
+                LIMIT 100
+            ";
+            $result = $db->query($sql);
+            grnPgOrFail($result);
+            $rows = [];
+            while ($row = pg_fetch_assoc($result)) {
+                $rows[] = $row;
+            }
+            echo json_encode(['success' => true, 'totalCount' => count($rows), 'data' => $rows]);
+            break;
+
+        // LIST: Get open PO items for matching
+        case 'get_open_po':
+            $sql = "
+                SELECT poi.id, po.po_number AS po_no,
+                       m.material_code, m.name AS item_name,
+                       poi.qty, poi.unit_price, poi.unit AS uom,
+                       sup.name AS supplier_name, po.supplier_id,
+                       (SELECT COALESCE(SUM(gd.qty_received), 0)
+                        FROM grn_dtl gd
+                        JOIN grn_hdr ghdr ON ghdr.id = gd.grn_hdr_id
+                        WHERE gd.po_item_id = poi.id AND ghdr.status != 'cancelled') AS already_received,
+                       poi.qty - COALESCE((SELECT SUM(gd.qty_received)
+                        FROM grn_dtl gd
+                        JOIN grn_hdr ghdr ON ghdr.id = gd.grn_hdr_id
+                        WHERE gd.po_item_id = poi.id AND ghdr.status != 'cancelled'), 0) AS remaining_qty
+                FROM po_items poi
+                JOIN purchase_orders po ON po.id = poi.po_id
+                JOIN materials m ON m.id = poi.material_id
+                LEFT JOIN m_suppliers sup ON sup.id = po.supplier_id
+                WHERE po.status IN ('Disetujui', 'Approved', 'Selesai')
+                AND poi.qty > 0
+                ORDER BY po.po_number
+                LIMIT 500
+            ";
+            $result = $db->query($sql);
+            grnPgOrFail($result);
+            $rows = [];
+            while ($row = pg_fetch_assoc($result)) {
+                $rows[] = $row;
+            }
+            echo json_encode(['success' => true, 'totalCount' => count($rows), 'data' => $rows]);
+            break;
+
+        // UPLOAD: Handle file upload with detailed error messages
+        case 'upload_file':
+            // Check if file was uploaded
+            if (!isset($_FILES['document'])) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'File belum dipilih']);
+                exit;
+            }
+
+            $file = $_FILES['document'];
+            
+            // Check upload error code
+            if ($file['error'] !== UPLOAD_ERR_OK) {
+                $errorMessages = [
+                    UPLOAD_ERR_INI_SIZE   => 'Ukuran file melebihi batas upload_max_filesize PHP',
+                    UPLOAD_ERR_FORM_SIZE  => 'Ukuran file melebihi batas MAX_FILE_SIZE di form',
+                    UPLOAD_ERR_PARTIAL    => 'File hanya sebagian yang diunggah',
+                    UPLOAD_ERR_NO_FILE    => 'File belum dipilih',
+                    UPLOAD_ERR_NO_TMP_DIR => 'Folder temporary tidak tersedia',
+                    UPLOAD_ERR_CANT_WRITE => 'Gagal menulis file ke disk',
+                    UPLOAD_ERR_EXTENSION  => 'Ekstensi PHP memblokir unggahan'
+                ];
+                $msg = $errorMessages[$file['error']] ?? 'Gagal mengunggah file (kode error: ' . $file['error'] . ')';
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => $msg]);
+                exit;
+            }
+
+            // Use the upload function which provides detailed errors
+            $uploadResult = upload_grn_file($file, $_SESSION['user_id']);
+            if (!$uploadResult['success']) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => $uploadResult['error'] ?? 'Gagal mengunggah file']);
+                exit;
+            }
+
+            // ExtJS 3.4.1 iframe upload requires text/html content-type
+            header('Content-Type: text/html; charset=utf-8');
+            echo json_encode(['success' => true, 'path' => $uploadResult['path']]);
+            break;
+
+        // CREATE: Process extraction and save
+        case 'create':
+            $jsonInput = $_REQUEST['extraction_data'] ?? '';
+            $poId = (int)($_REQUEST['po_id'] ?? 0);
+            $filePath = $_REQUEST['file_path'] ?? null;
+
+            if (empty($jsonInput)) {
+                echo json_encode(['success' => false, 'message' => 'Data ekstraksi tidak ditemukan']);
+                exit;
+            }
+
+            $extractedData = json_decode($jsonInput, true);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                echo json_encode(['success' => false, 'message' => 'JSON invalid: ' . json_last_error_msg()]);
+                exit;
+            }
+
+            // Get supplier info from PO if not in extraction
+            $supplierName = $extractedData['supplier_name'] ?? null;
+            if ($poId > 0) {
+                $supRes = $db->query("SELECT supplier_id, supplier_name FROM purchase_orders WHERE id = $poId");
+                grnPgOrFail($supRes);
+                $poRow = pg_fetch_assoc($supRes);
+                if ($poRow) {
+                    if (empty($supplierName)) {
+                        $supplierName = $poRow['supplier_name'];
+                    }
+                }
+            }
+
+            // Match with PO
+            $extractedItems = $extractedData['items'] ?? [];
+            $matchResult = match_extracted_with_po($extractedItems, $db);
+            $matchedItems = $matchResult['matched_items'];
+            $discrepancies = $matchResult['discrepancies'];
+
+            $matchStatus = calculate_match_status($discrepancies);
+            $totalAmount = calculate_total_amount($matchedItems);
+            $discrepancyNotes = generate_discrepancy_notes($discrepancies);
+
+            // Get next GRN number using sequence
+            $grnNoRes = $db->query("SELECT nextval('grn_ai_extractions_id_seq') AS id");
+            $nextId = $grnNoRes ? pg_fetch_result($grnNoRes, 0, 'id') : (time());
+            $grnNo = 'GRN-AI-' . date('ym') . '-' . str_pad((int)$nextId, 5, '0', STR_PAD_LEFT);
+
+            // Evaluate approval based on rules
+            $approvalInfo = evaluate_approval($totalAmount, $matchStatus, $db);
+            $approvalStatus = $approvalInfo['status'];
+
+            // Start transaction
+            $db->beginTransaction();
+
+            try {
+                // Insert extraction record
+                $insertSql = "
+                    INSERT INTO grn_ai_extractions
+                        (grn_no, po_id, po_no, supplier_id, supplier_name,
+                         delivery_note_no, delivery_date, file_path, file_type,
+                         ai_provider, ai_model, raw_ai_json, extracted_json,
+                         match_status, total_amount, discrepancy_notes, approval_status,
+                         created_by, created_at, updated_at)
+                    VALUES
+                        (:grn_no, :po_id, :po_no, :supplier_id, :supplier_name,
+                         :delivery_note_no, :delivery_date, :file_path, :file_type,
+                         :ai_provider, :ai_model, :raw_ai_json, :extracted_json,
+                         :match_status, :total_amount, :discrepancy_notes, :approval_status,
+                         :created_by, NOW(), NOW())
+                    RETURNING id
+                ";
+
+                $stmt = $db->prepare($insertSql);
+                $stmt->execute([
+                    ':grn_no' => $grnNo,
+                    ':po_id' => $poId,
+                    ':po_no' => $extractedData['po_reference'] ?? null,
+                    ':supplier_id' => $extractedData['supplier_id'] ?? null,
+                    ':supplier_name' => $supplierName,
+                    ':delivery_note_no' => $extractedData['delivery_note_no'] ?? null,
+                    ':delivery_date' => $extractedData['delivery_date'] ?? null,
+                    ':file_path' => $filePath,
+                    ':file_type' => $filePath ? pathinfo($filePath, PATHINFO_EXTENSION) : null,
+                    ':ai_provider' => $_REQUEST['ai_provider'] ?? 'gemini',
+                    ':ai_model' => $_REQUEST['ai_model'] ?? 'gemini-1.5-pro',
+                    ':raw_ai_json' => json_encode($extractedData),
+                    ':extracted_json' => json_encode($extractedData),
+                    ':match_status' => $matchStatus,
+                    ':total_amount' => $totalAmount,
+                    ':discrepancy_notes' => $discrepancyNotes ?: null,
+                    ':approval_status' => $approvalStatus,
+                    ':created_by' => $_SESSION['user_id']
+                ]);
+
+                $extractionId = pg_fetch_result($stmt, 0, 'id');
+
+                // Insert matched items
+                foreach ($matchedItems as $item) {
+                    $itemSql = "
+                        INSERT INTO grn_ai_extraction_items
+                            (extraction_id, po_item_id, item_code,
+                             item_name_extracted, item_name_matched,
+                             qty_po, qty_extracted, qty_received,
+                             uom, unit_price,
+                             match_flag, confidence_score)
+                        VALUES
+                            (:extraction_id, :po_item_id, :item_code,
+                             :item_name_extracted, :item_name_matched,
+                             :qty_po, :qty_extracted, :qty_received,
+                             :uom, :unit_price,
+                             :match_flag, :confidence_score)
+                    ";
+                    $itemStmt = $db->prepare($itemSql);
+                    $itemStmt->execute([
+                        ':extraction_id' => $extractionId,
+                        ':po_item_id' => $item['po_item_id'],
+                        ':item_code' => $item['item_code'],
+                        ':item_name_extracted' => $item['item_name_extracted'],
+                        ':item_name_matched' => $item['item_name_matched'],
+                        ':qty_po' => $item['po_qty'],
+                        ':qty_extracted' => $item['extracted_qty'],
+                        ':qty_received' => $item['qty_received'] ?? 0,
+                        ':uom' => $item['uom'],
+                        ':unit_price' => (float)$item['unit_price'],
+                        ':match_flag' => $item['match_flag'],
+                        ':confidence_score' => $item['confidence_score']
+                    ]);
+                }
+
+                $db->commit();
+
+                // Create approval queue entry if needed
+                $queueEntry = null;
+                if ($approvalStatus === 'PENDING_APPROVAL') {
+                    $seqSql = "
+                        INSERT INTO approval_queue
+                            (module_code, ref_table, ref_id, payload_json,
+                             status, current_level, required_max_level, requested_by)
+                        VALUES
+                            ('GRN_AI', 'grn_ai_extractions', :ref_id, :payload,
+                             'PENDING', 1, 1, :requested_by)
+                        RETURNING id
+                    ";
+                    $seqStmt = $db->prepare($seqSql);
+                    $seqStmt->execute([
+                        ':ref_id' => $extractionId,
+                        ':payload' => json_encode([
+                            'grn_no' => $grnNo,
+                            'supplier_name' => $supplierName,
+                            'total_amount' => $totalAmount,
+                            'match_status' => $matchStatus,
+                            'discrepancies' => $discrepancies
+                        ]),
+                        ':requested_by' => $_SESSION['user_id']
+                    ]);
+                    $queueEntry = pg_fetch_result($seqStmt, 0, 'id');
+
+                    // Update extraction with queue_id
+                    $db->query("
+                        UPDATE grn_ai_extractions
+                        SET approval_queue_id = $queueEntry
+                        WHERE id = $extractionId
+                    ");
+                }
+
+                $msg = "GRN AI extraction disimpan (status: $approvalStatus)";
+                if ($matchStatus !== 'MATCHED') {
+                    $msg .= '. Item tidak cocok: ' . count($discrepancies) . ' item perlu verifikasi.';
+                }
+
+                echo json_encode([
+                    'success' => true,
+                    'message' => $msg,
+                    'id' => (int)$extractionId,
+                    'grn_no' => $grnNo,
+                    'match_status' => $matchStatus,
+                    'approval_status' => $approvalStatus,
+                    'total_amount' => $totalAmount,
+                    'discrepancies_count' => count($discrepancies),
+                    'approval_queue_id' => $queueEntry
+                ]);
+
+            } catch (Exception $e) {
+                $db->rollback();
+                throw $e;
+            }
+
+            break;
+
+        // RUN AI EXTRACTION: Process file and save
+        case 'run_extraction':
+            $filePath = $_REQUEST['file_path'] ?? '';
+            $poId = (int)($_REQUEST['po_id'] ?? 0);
+
+            if (empty($filePath)) {
+                echo json_encode(['success' => false, 'message' => 'File path tidak diberikan']);
+                exit;
+            }
+
+            // Run AI extraction
+            $fullPath = dirname(__DIR__) . '/' . $filePath;
+            if (!file_exists($fullPath)) {
+                echo json_encode(['success' => false, 'message' => 'File tidak ditemukan: ' . $filePath]);
+                exit;
+            }
+
+            $fileMime = mime_content_type($fullPath);
+            $prompt = str_replace('{file_info}', $filePath . ' (' . $fileMime . ')', GRN_EXTRACTION_PROMPT);
+            $aiResult = ai_vision_extract($db, $fullPath, $prompt);
+
+            if (!$aiResult['success']) {
+                $errorDetail = $aiResult['error'] ?? 'Unknown error';
+                $rawResponse = $aiResult['raw_response'] ?? '';
+                $responseSnippet = '';
+                if (!empty($rawResponse)) {
+                    $responseSnippet = ' | Response: ' . substr($rawResponse, 0, 200);
+                }
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'Ekstraksi AI gagal: ' . $errorDetail . $responseSnippet,
+                    'provider' => $aiResult['provider'] ?? '',
+                    'model' => $aiResult['model'] ?? '',
+                    'raw_response' => $rawResponse
+                ]);
+                exit;
+            }
+
+            // Parse extracted data
+            $extractedData = json_decode($aiResult['response'], true);
+            if (empty($extractedData) || json_last_error() !== JSON_ERROR_NONE) {
+                $rawResponse = $aiResult['response'] ?? '';
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'Response AI bukan JSON valid: ' . json_last_error_msg(),
+                    'raw_response' => $rawResponse,
+                    'response_snippet' => substr($rawResponse, 0, 500)
+                ]);
+                exit;
+            }
+
+            echo json_encode([
+                'success' => true,
+                'message' => 'Ekstraksi AI berhasil',
+                'data' => $extractedData,
+                'provider' => $aiResult['provider'] ?? '',
+                'model' => $aiResult['model'] ?? '',
+                'raw_response' => $aiResult['raw_response'] ?? ''
+            ]);
+            break;
+
+        // UPDATE: Manual correction/verification - only qty_received and discrepancy_notes
+        case 'update':
+            $id = (int)($_REQUEST['id'] ?? 0);
+            if ($id <= 0) {
+                echo json_encode(['success' => false, 'message' => 'ID tidak valid']);
+                exit;
+            }
+
+            // Verify extraction exists
+            $checkSql = "SELECT id FROM grn_ai_extractions WHERE id = $id";
+            $checkResult = $db->query($checkSql);
+            grnPgOrFail($checkResult);
+            if (pg_num_rows($checkResult) === 0) {
+                echo json_encode(['success' => false, 'message' => 'Data tidak ditemukan']);
+                exit;
+            }
+
+            // Update discrepancy_notes only - cannot update approval_status via client
+            $updateFields = [];
+            $updateParams = [];
+
+            if (isset($_REQUEST['discrepancy_notes'])) {
+                $updateFields[] = 'discrepancy_notes = :discrepancy_notes';
+                $updateParams[':discrepancy_notes'] = $_REQUEST['discrepancy_notes'];
+            }
+
+            // Note: Cannot update approval_status - only approval_queue workflow can change status
+
+            if (empty($updateFields)) {
+                echo json_encode(['success' => false, 'message' => 'Tidak ada field yang akan diupdate']);
+                exit;
+            }
+
+            $updateFields[] = 'updated_at = NOW()';
+            $updateSql = "UPDATE grn_ai_extractions SET " . implode(', ', $updateFields) . " WHERE id = $id";
+
+            $stmt = $db->prepare($updateSql);
+            $stmt->execute($updateParams);
+
+            echo json_encode(['success' => true, 'message' => 'Data berhasil diupdate']);
+            break;
+
+        // DELETE: Archive (soft delete) - only for PENDING_APPROVAL or REJECTED
+        case 'delete':
+            $id = (int)($_REQUEST['id'] ?? 0);
+            if ($id <= 0) {
+                echo json_encode(['success' => false, 'message' => 'ID tidak valid']);
+                exit;
+            }
+
+            // Check status - only allow delete for PENDING_APPROVAL or REJECTED
+            $statusSql = "SELECT approval_status, file_path, approval_queue_id FROM grn_ai_extractions WHERE id = $id";
+            $statusResult = $db->query($statusSql);
+            grnPgOrFail($statusResult);
+
+            if (pg_num_rows($statusResult) === 0) {
+                echo json_encode(['success' => false, 'message' => 'Data tidak ditemukan']);
+                exit;
+            }
+
+            $statusRow = pg_fetch_assoc($statusResult);
+            if (!in_array($statusRow['approval_status'], ['PENDING_APPROVAL', 'REJECTED'])) {
+                echo json_encode(['success' => false, 'message' => 'Hanya dapat menghapus data dengan status PENDING_APPROVAL atau REJECTED']);
+                exit;
+            }
+
+            $queueId = $statusRow['approval_queue_id'] ?? null;
+            $filePath = $statusRow['file_path'] ?? null;
+
+            // Start transaction
+            $db->beginTransaction();
+
+            try {
+                // Delete items first (CASCADE)
+                $db->query("DELETE FROM grn_ai_extraction_items WHERE extraction_id = $id");
+
+                // Cancel approval queue if exists
+                if ($queueId) {
+                    $db->query("UPDATE approval_queue SET status = 'CANCELLED', updated_at = NOW() WHERE id = $queueId");
+                }
+
+                // Delete file if exists
+                if ($filePath) {
+                    $fullPath = dirname(__DIR__) . '/' . $filePath;
+                    if (file_exists($fullPath)) {
+                        unlink($fullPath);
+                    }
+                }
+
+                // Delete extraction
+                $db->query("DELETE FROM grn_ai_extractions WHERE id = $id");
+
+                $db->commit();
+
+                echo json_encode(['success' => true, 'message' => 'Data berhasil dihapus']);
+            } catch (Exception $e) {
+                $db->rollback();
+                throw $e;
+            }
+
+            break;
+
+        // GET: Get single extraction detail
+        case 'get':
+            $id = (int)($_REQUEST['id'] ?? 0);
+            if ($id <= 0) {
+                echo json_encode(['success' => false, 'message' => 'ID tidak valid']);
+                exit;
+            }
+
+            // Get header
+            $headerSql = "
+                SELECT e.*
+                FROM grn_ai_extractions e
+                WHERE e.id = $id
+            ";
+            $headerResult = $db->query($headerSql);
+            grnPgOrFail($headerResult);
+            $header = pg_fetch_assoc($headerResult);
+
+            if (!$header) {
+                echo json_encode(['success' => false, 'message' => 'Data tidak ditemukan']);
+                exit;
+            }
+
+            // Get items as array (decode JSON from server)
+            $items = [];
+            $itemsSql = "
+                SELECT COALESCE(json_agg(
+                    json_build_object(
+                        'id', i.id,
+                        'po_item_id', i.po_item_id,
+                        'item_code', i.item_code,
+                        'item_name_extracted', i.item_name_extracted,
+                        'item_name_matched', i.item_name_matched,
+                        'qty_po', i.qty_po,
+                        'qty_extracted', i.qty_extracted,
+                        'qty_received', i.qty_received,
+                        'uom', i.uom,
+                        'unit_price', i.unit_price,
+                        'line_total', i.line_total,
+                        'match_flag', i.match_flag,
+                        'confidence_score', i.confidence_score
+                    )
+                ), '[]') AS items_json
+                FROM grn_ai_extraction_items i
+                WHERE i.extraction_id = $id
+            ";
+            $itemsResult = $db->query($itemsSql);
+            if ($itemsResult) {
+                $itemsJson = pg_fetch_result($itemsResult, 0, 'items_json');
+                $items = $itemsJson ? json_decode($itemsJson, true) : [];
+            }
+
+            // Build final response with decoded items array
+            $header['items'] = $items;
+
+            echo json_encode(['success' => true, 'data' => $header]);
+            break;
+
+        // PREVIEW: Stream file with RBAC check
+        case 'preview':
+            $filePath = $_REQUEST['file_path'] ?? '';
+            if (empty($filePath)) {
+                echo json_encode(['success' => false, 'message' => 'File path tidak diberikan']);
+                exit;
+            }
+
+            // Security: Reject path traversal attempts
+            if (strpos($filePath, '..') !== false || strpos($filePath, '//') !== false) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Path tidak valid']);
+                exit;
+            }
+
+            $fullPath = dirname(__DIR__) . '/' . $filePath;
+            if (!file_exists($fullPath)) {
+                echo json_encode(['success' => false, 'message' => 'File tidak ditemukan']);
+                exit;
+            }
+
+            $mimeType = mime_content_type($fullPath);
+            header('Content-Type: ' . $mimeType);
+            readfile($fullPath);
+            exit;
+
+        default:
+            echo json_encode(['success' => false, 'message' => 'Task tidak dikenali: ' . $task]);
+    }
+
+} catch (Exception $e) {
+    error_log('[smart_grnCRD] Error: ' . $e->getMessage());
+    $errorMessage = $e->getMessage();
+    if (strpos($errorMessage, 'password') !== false || strpos($errorMessage, 'API key') !== false) {
+        $errorMessage = 'Kesalahan database/internal. Lihat log server untuk detail.';
+    }
+    echo json_encode([
+        'success' => false,
+        'message' => $errorMessage,
+        'error_type' => get_class($e)
+    ]);
+}
+
+// ============================================================================
+// END OF SMART GRN CRD
+// ============================================================================
+?>
+
+
+
+================================================================================
+FOLDER    : /home/myadmin/proyekgmn-dev/php-crud
+NAMA FILE : smart_grnCRD.php
+PATH      : /home/myadmin/proyekgmn-dev/php-crud/smart_grnCRD.php
+================================================================================
+<?php
+/**
+ * Smart GRN Multimodal CRD - FINAL VERSION
+ * ============================================================
+ * Features: AI Vision, PO Auto-Match, 3-Way Match Display, Enhanced Validation
+ * Database: proyekGMN_test
+ * ============================================================
+ */
+
+require_once __DIR__ . '/../php-func/user.valid.php';
+require_once __DIR__ . '/../php-func/function.all.php';
+require_once __DIR__ . '/../php-func/smart_grn_parser.php';
+
+session_start();
+header('Content-Type: application/json');
+
+// Error handling
+$task = $_REQUEST['task'] ?? '';
+$db = new crud();
+
+// Security: Validate session
+if (empty($_SESSION['user_id']) || !is_numeric($_SESSION['user_id']) || (int)$_SESSION['user_id'] <= 0) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Sesi berakhir, silakan login kembali.']);
+    exit;
+}
+
+$grnAccess = (int)($_SESSION['FormAccess'] ?? 0);
+$requiredAccess = 1;
+if (in_array($task, ['create', 'update', 'delete'], true)) $requiredAccess = 2;
+if ($grnAccess < $requiredAccess) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Hak akses tidak mencukupi.']);
+    exit;
+}
+
+// Helper function for database errors
+function grnPgOrFail($result, $context = '') {
+    if ($result === false) {
+        $err = pg_last_error();
+        error_log('[smart_grnCRD] ' . $context . ': ' . $err);
+        throw new Exception('Terjadi kesalahan database. Silakan hubungi administrator.');
+    }
+    return $result;
+}
+
+// Helper hasil query: kompatibel PDOStatement maupun resource pg_*
+function grnFetchAssoc($result) {
+    if ($result instanceof PDOStatement) {
+        $r = $result->fetch(PDO::FETCH_ASSOC);
+        return $r === false ? false : $r;
+    }
+    return pg_fetch_assoc($result);
+}
+function grnNumRows($result) {
+    return ($result instanceof PDOStatement) ? $result->rowCount() : pg_num_rows($result);
+}
+
+// Pastikan po_id ter-resolve dari nomor PO hasil ekstraksi AI (semua variasi key/format) maupun pilihan manual
+function grnEnsurePoResolved($db, array $poResult, array $extractedData, ?int $manualPoId): array {
+    if (!empty($poResult['po_id']) && (int)$poResult['po_id'] > 0) {
+        return $poResult;
+    }
+
+    $candidates = [];
+    $keys = ['po_reference', 'po_no', 'po_number', 'po_ref', 'purchase_order', 'purchase_order_no', 'nomor_po', 'no_po'];
+    foreach ($keys as $k) {
+        if (!empty($extractedData[$k]) && is_string($extractedData[$k])) {
+            $candidates[] = trim($extractedData[$k]);
+        }
+        if (!empty($extractedData['header'][$k]) && is_string($extractedData['header'][$k])) {
+            $candidates[] = trim($extractedData['header'][$k]);
+        }
+    }
+    if (!empty($poResult['po_no'])) {
+        $candidates[] = trim((string)$poResult['po_no']);
+    }
+
+    // Scan seluruh JSON hasil AI untuk pola nomor PO (contoh: PO-2610-00001)
+    $rawJson = json_encode($extractedData);
+    if ($rawJson && preg_match_all('/\bPO[\-\x{2013}\x{2014}_\/]?[0-9]{2,6}[\-\x{2013}\x{2014}_\/]?[0-9A-Z]{2,10}\b/ui', $rawJson, $m)) {
+        foreach ($m[0] as $found) {
+            $candidates[] = trim($found);
+        }
+    }
+
+    $candidates = array_values(array_unique(array_filter($candidates)));
+
+    foreach ($candidates as $cand) {
+        $norm = str_replace(["\xE2\x80\x93", "\xE2\x80\x94", ' '], ['-', '-', ''], $cand);
+        $alnum = preg_replace('/[^A-Za-z0-9]/', '', $norm);
+
+        $st = $db->prepare("
+            SELECT po.id, po.po_number, po.supplier_id, sup.name AS supplier_name
+            FROM public.purchase_orders po
+            LEFT JOIN public.m_suppliers sup ON sup.id = po.supplier_id
+            WHERE UPPER(TRIM(po.po_number)) = UPPER(:exact)
+               OR UPPER(TRIM(po.po_number)) = UPPER(:norm)
+               OR REGEXP_REPLACE(UPPER(po.po_number), '[^A-Z0-9]', '', 'g') = UPPER(:alnum)
+            ORDER BY CASE WHEN po.status IN ('Disetujui','Approved','Selesai') THEN 0 ELSE 1 END, po.id DESC
+            LIMIT 1
+        ");
+        $st->execute([':exact' => $cand, ':norm' => $norm, ':alnum' => $alnum]);
+        if ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+            return [
+                'po_id'         => (int)$r['id'],
+                'po_no'         => $r['po_number'],
+                'supplier_id'   => $r['supplier_id'] ? (int)$r['supplier_id'] : null,
+                'supplier_name' => $r['supplier_name'] ?? null
+            ];
+        }
+    }
+
+    if ($manualPoId && $manualPoId > 0) {
+        $st = $db->prepare("
+            SELECT po.id, po.po_number, po.supplier_id, sup.name AS supplier_name
+            FROM public.purchase_orders po
+            LEFT JOIN public.m_suppliers sup ON sup.id = po.supplier_id
+            WHERE po.id = :id LIMIT 1
+        ");
+        $st->execute([':id' => $manualPoId]);
+        if ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+            return [
+                'po_id'         => (int)$r['id'],
+                'po_no'         => $r['po_number'],
+                'supplier_id'   => $r['supplier_id'] ? (int)$r['supplier_id'] : null,
+                'supplier_name' => $r['supplier_name'] ?? null
+            ];
+        }
+    }
+
+    return $poResult;
+}
+
+function grnMatchItemsToPo($db, ?int $poId, array $extractedItems): array {
+    $poItems = [];
+    if ($poId && $poId > 0) {
+        $sql = "
+            SELECT poi.id AS po_item_id, poi.qty AS po_qty, poi.unit_price,
+                   COALESCE(NULLIF(poi.unit,''), m.unit, '') AS uom,
+                   m.material_code, COALESCE(NULLIF(poi.description,''), m.material_name) AS material_name,
+                   COALESCE((SELECT SUM(gd.qty_received)
+                             FROM grn_dtl gd
+                             JOIN grn_hdr gh ON gh.id = gd.grn_hdr_id
+                             WHERE gd.po_item_id = poi.id AND gh.status != 'cancelled'), 0) AS received_qty
+            FROM po_items poi
+            JOIN materials m ON m.id = poi.material_id
+            WHERE poi.po_id = " . (int)$poId . "
+            ORDER BY poi.id ASC
+        ";
+        $res = $db->query($sql);
+        grnPgOrFail($res, 'grnMatchItemsToPo');
+        while ($r = grnFetchAssoc($res)) {
+            $poItems[] = $r;
+        }
+    }
+
+    $matched = [];
+    $discrepancies = [];
+
+    $norm = function ($s) {
+        $s = strtolower(trim((string)$s));
+        $s = preg_replace('/[^a-z0-9\s]/', ' ', $s);
+        $words = array_values(array_unique(array_filter(explode(' ', $s))));
+        return implode(' ', $words);
+    };
+
+    foreach ($extractedItems as $ext) {
+        $extCode = strtoupper(trim((string)($ext['item_code'] ?? $ext['material_code'] ?? '')));
+        $extName = trim((string)($ext['item_name'] ?? $ext['material_name'] ?? $ext['description'] ?? ''));
+        $extQty  = (float)($ext['qty'] ?? $ext['quantity'] ?? $ext['qty_received'] ?? 0);
+        $extUom  = trim((string)($ext['uom'] ?? $ext['unit'] ?? ''));
+
+        $best = null;
+        $bestScore = 0.0;
+
+        if ($extCode !== '') {
+            foreach ($poItems as $pi) {
+                if (strtoupper(trim((string)$pi['material_code'])) === $extCode) {
+                    $best = $pi;
+                    $bestScore = 1.0;
+                    break;
+                }
+            }
+        }
+
+        if (!$best && $extName !== '') {
+            $nExt = $norm($extName);
+            foreach ($poItems as $pi) {
+                $nPo = $norm($pi['material_name']);
+                if ($nExt === $nPo) {
+                    $best = $pi;
+                    $bestScore = 0.98;
+                    break;
+                }
+                similar_text($nExt, $nPo, $pct);
+                if ($pct >= 65 && ($pct / 100) > $bestScore) {
+                    $best = $pi;
+                    $bestScore = round($pct / 100, 3);
+                }
+            }
+        }
+
+        if ($best) {
+            $sisa = max(0.0, (float)$b

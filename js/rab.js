@@ -226,7 +226,7 @@ Ext.onReady(function () {
             { header: 'Klien', dataIndex: 'client_name', width: 150, renderer: function (v) { return CellWrap(v || '-'); } },
             { header: 'Status', dataIndex: 'status', width: 100, align: 'center' },
             { header: 'Mata Uang', dataIndex: 'currency_code', width: 70, align: 'center' },
-            { header: 'Material', dataIndex: 'material_count', width: 70, align: 'center' },
+            { header: 'ITEM RAB', dataIndex: 'material_count', width: 70, align: 'center' },
             { header: 'Budget Material', dataIndex: 'total_budget_cost', width: 120, align: 'right', renderer: function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); } },
             { header: 'Budget Biaya', dataIndex: 'expense_budget', width: 120, align: 'right', renderer: function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); } },
             { header: 'Terpakai Biaya', dataIndex: 'expense_actual', width: 120, align: 'right', renderer: function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); } },
@@ -237,7 +237,26 @@ Ext.onReady(function () {
         listeners: {
             rowclick: function (grid, rowIndex) {
                 var rec = grid.getStore().getAt(rowIndex);
-                if (rec) { dataRecord = rec.data; mainBtnEnable('#editData'); loadRabDetailPanel(dataRecord.id, dataRecord.name); }
+                
+                var status = rec.get('rab_status');
+                var isClosed = (status === 'CLOSED' || status === 'LOCKED');
+                if (isClosed) {
+                    document.getElementById('editData').disabled = true;
+                    // Tampilkan banner
+                    var banner = document.getElementById('statusBanner');
+                    if (!banner) {
+                        banner = document.createElement('div');
+                        banner.id = 'statusBanner';
+                        banner.style.cssText = 'padding:10px; background:#f87171; color:#fff; text-align:center; font-weight:bold; margin-bottom:10px;';
+                        document.getElementById('divMainGrid').parentNode.insertBefore(banner, document.getElementById('divMainGrid'));
+                    }
+                    banner.innerHTML = 'Status RAB: ' + status + ' (Mode Baca Saja)';
+                } else {
+                    if (document.getElementById('statusBanner')) document.getElementById('statusBanner').style.display = 'none';
+                    document.getElementById('editData').disabled = false;
+                }
+                if (rec) { dataRecord = rec.data;
+         mainBtnEnable('#editData'); loadRabDetailPanel(dataRecord.id, dataRecord.name); }
             }
         }
     });
@@ -248,7 +267,7 @@ Ext.onReady(function () {
         store: rabItemDs, renderTo: 'editorFormGrid', viewConfig: { forceFit: true, scrollOffset: 0 }, height: 300,
         columns: [
             {
-                header: 'Kategori', dataIndex: 'category', width: 100,
+                header: 'KATEGORI', dataIndex: 'category', width: 100,
                 editor: new myComboField({
                     store: new Ext.data.ArrayStore({ fields: ['v'], data: CATEGORIES.map(function(c) { return [c]; }) }),
                     displayField: 'v', valueField: 'v', mode: 'local', triggerAction: 'all', forceSelection: true,
@@ -258,13 +277,13 @@ Ext.onReady(function () {
                             row.set('category', record.get('v'));
                             row.set('expense_id', null);
                             row.set('master_min', 0); row.set('master_max', 0);      // [AI-BOQ] rentang harga ikut master item terpilih
-                            if (record.get('v') !== 'Material') { 
-                                row.set('material_id', null); 
-                                row.set('material_name', ''); 
-                                row.set('material_code', ''); 
-                                row.set('item_name', ''); 
-                            } else { 
-                                row.set('item_name', ''); 
+                            if (record.get('v') !== 'Material') {
+                                row.set('material_id', null);
+                                row.set('material_name', '');
+                                row.set('material_code', '');
+                                row.set('item_name', '');
+                            } else {
+                                row.set('item_name', '');
                             }
                             updateRabTotalLabel();
                         }
@@ -273,7 +292,7 @@ Ext.onReady(function () {
                 renderer: function (v) { return (CATEGORY_ICONS[v] || '') + ' ' + Ext.util.Format.htmlEncode(v || '-'); }
             },
             {
-                header: 'Material / Item', dataIndex: 'material_id', width: 200,
+                header: 'MATERIAL / ITEM', dataIndex: 'material_id', width: 200,
                 editor: new myComboField({
                     store: materialDs, displayField: 'material_name', valueField: 'id', mode: 'local', triggerAction: 'all', forceSelection: true,
                     listeners: {
@@ -318,7 +337,7 @@ Ext.onReady(function () {
             // COMPANY = dibeli perusahaan (default); CLIENT_SUPPLIED = titipan klien -> qty_to_buy 0,
             // harga beli Rp 0, fisik tetap tercatat di gudang tanpa jurnal rupiah.
             {
-                header: 'Sumber', dataIndex: 'material_source', width: 150, align: 'center',
+                header: 'SUMBER', dataIndex: 'material_source', width: 150, align: 'center',
                 editor: new myComboField({
                     store: srcDs, displayField: 'name', valueField: 'id', mode: 'local', triggerAction: 'all', forceSelection: true,
                     listeners: {
@@ -336,23 +355,20 @@ Ext.onReady(function () {
                         : Ext.util.Format.htmlEncode(lbl);
                 }
             },
-            { header: 'Satuan', dataIndex: 'unit', width: 60, align: 'center', editor: new myTextField() },
-            { header: 'Qty / Amount', dataIndex: 'budget_qty', width: 100, align: 'right', editor: new myNumberField({ decimalPrecision: 4 }), renderer: function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); } },
+            { header: 'SATUAN', dataIndex: 'unit', width: 60, align: 'center', editor: new myTextField() },
+            { header: 'QTY', dataIndex: 'budget_qty', width: 100, align: 'right', editor: new myNumberField({ decimalPrecision: 4, allowNegative: false, minValue: 0 }), renderer: function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); } },
             // [AI-BOQ] Rentang harga dari MASTER (read-only). Harga Satuan = default MAX; boleh diubah selama di antara Min dan Max.
-            { header: 'Harga Min (master)', dataIndex: 'master_min', width: 105, align: 'right', renderer: function (v, meta, record) {
+            { id: 'rabColMin', header: 'HARGA MIN (IDR)', dataIndex: 'master_min', width: 105, align: 'right', renderer: function (v, meta, record) {
                 var l = rabLimits(record); return l ? '<span >' + Ext.util.Format.number(l.min / curRate(), '0,000.00') + '</span>' : '<span >-</span>';
             } },
-            { header: 'Harga Max (master)', dataIndex: 'master_max', width: 105, align: 'right', renderer: function (v, meta, record) {
-                var l = rabLimits(record); return l ? '<span >' + Ext.util.Format.number(l.max / curRate(), '0,000.00') + '</span>' : '<span >-</span>';
-            } },
-            { header: 'Harga Satuan', dataIndex: 'unit_price', width: 110, align: 'right', editor: new myNumberField({ decimalPrecision: 2 }), renderer: function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); } },
-            { header: 'Total', dataIndex: 'budget_qty', width: 120, align: 'right', renderer: function (v, meta, record) { var total = (parseFloat(record.get('budget_qty')) || 0) * (parseFloat(record.get('unit_price')) || 0); return '<b>' + Ext.util.Format.number(total, '0,000.00') + '</b>'; } },
-            { header: 'Status', dataIndex: 'status', width: 90, align: 'center', renderer: function (v) { return '<span style="font-weight:bold">' + Ext.util.Format.htmlEncode(v || '-') + '</span>'; } },
+            { id: 'rabColPrice', header: 'HARGA MAX / SATUAN (IDR)', dataIndex: 'unit_price', width: 110, align: 'right', editor: new myNumberField({ decimalPrecision: 2, allowNegative: false, minValue: 0 }), renderer: function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); } },
+            { id: 'rabColTotal', header: 'TOTAL (IDR)', dataIndex: 'budget_qty', width: 120, align: 'right', renderer: function (v, meta, record) { var total = (parseFloat(record.get('budget_qty')) || 0) * (parseFloat(record.get('unit_price')) || 0); return '<b>' + Ext.util.Format.number(total, '0,000.00') + '</b>'; } },
+            { header: 'STATUS', dataIndex: 'status', width: 90, align: 'center', renderer: function (v) { return '<span style="font-weight:bold">' + Ext.util.Format.htmlEncode(v || '-') + '</span>'; } },
            {
                 id: 'rabDeleteCol',
-                header: '<span title="Hapus Baris" style="display:inline-block;vertical-align:middle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e05353" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg></span>',
+                header: 'Aksi',
                 dataIndex: 'material_id',
-                width: 42,
+                width: 52,
                 align: 'center',
                 fixed: true,
                 renderer: function () {
@@ -481,8 +497,10 @@ Ext.onReady(function () {
     
     function applyCurrencyHeaders() {
         var cm = itemGrid.getColumnModel();
-        cm.setColumnHeader(4, 'Harga Satuan (' + rabCur.code + ')');
-        cm.setColumnHeader(5, 'Total (' + rabCur.code + ')');
+        var setHdr = function (id, text) { cm.setColumnHeader(cm.getIndexById(id), text + ' (' + rabCur.code + ')'); };
+        setHdr('rabColMin', 'Harga Min');
+        setHdr('rabColPrice', 'Harga Max / Satuan');
+        setHdr('rabColTotal', 'Total');
     }
     
     function ensureHdrForm() {
@@ -573,6 +591,21 @@ Ext.onReady(function () {
     document.getElementById('saveEdit').onclick = function () {
         if (!dataRecord) return;
         var arrItems = [], flagged = [], total = 0, hasInvalidRow = false, duplicateFound = false, materialSet = {};
+        
+            var hasInvalidValue = false;
+            rabItemDs.each(function (r) {
+                var qty = parseFloat(r.get('budget_qty')) || 0;
+                var price = parseFloat(r.get('unit_price')) || 0;
+                var src = r.get('material_source') || 'COMPANY';
+                // Jika bukan Client Supplied, harga harus >= 0. Jika Client Supplied, harga bisa 0.
+                if (qty <= 0 || (price < 0 && src !== 'CLIENT_SUPPLIED')) {
+                    hasInvalidValue = true;
+                }
+            });
+            if (hasInvalidValue) {
+                Ext.Msg.alert('Peringatan', 'QTY harus > 0 dan Harga Satuan tidak boleh negatif (kecuali Client-Supplied).');
+                return;
+            }
         rabItemDs.each(function (r) {
             var cat = r.get('category') || 'Lain-lain';
             var materialId = r.get('material_id');

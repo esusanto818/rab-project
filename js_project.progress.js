@@ -1,5 +1,5 @@
 /*
-  Document      : project.progress.js
+  Document      : project.progress.js?v=20261222c
   Description   : Entry Progress Proyek & Verifikasi Auditor Head Office (HO). ExtJS 3.4.1
                   Mengikuti struktur acuan purchase.return.js:
                   - Main Grid (#divMainGrid) + Panel Detail di bawah (#prgDtlContainer)
@@ -421,7 +421,7 @@ Ext.onReady(function () {
         fProjInfo = new Ext.form.DisplayField({ fieldLabel: 'Info Proyek', value: '-', anchor: '95%' });
 
         var col = function (w, items) {
-            return { columnWidth: w, layout: 'form', border: false, labelWidth: 110, , items: items };
+            return { columnWidth: w, layout: 'form', border: false, labelWidth: 110, items: items };
         };
 
         hdrForm = new Ext.form.FormPanel({
@@ -433,10 +433,10 @@ Ext.onReady(function () {
                 col(0.5, [fProject, fPeriodDate]),
                 col(0.5, [
                     {
-                        layout: 'column', border: false, ,
+                        layout: 'column', border: false,
                         items: [
-                            { columnWidth: 0.8, layout: 'form', border: false, labelWidth: 110, , items: [fBaDoc] },
-                            { columnWidth: 0.2, layout: 'form', border: false, , items: [
+                            { columnWidth: 0.8, layout: 'form', border: false, labelWidth: 110, items: [fBaDoc] },
+                            { columnWidth: 0.2, layout: 'form', border: false, items: [
                                 { xtype: 'button', text: 'Upload...', handler: openBaUploadWin }
                             ]}
                         ]

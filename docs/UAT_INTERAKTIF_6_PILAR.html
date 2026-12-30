@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <title>UAT Formal 6 Pilar ERP</title>
+    <style>
+        :root { --bg-deep: #060b16; --bg-card: #0c1426; --bg-inner: #111c33; --accent: #0284c7; --accent-2: #38bdf8; --text-main: #f8fafc; --text-sub: #94a3b8; --border: rgba(56, 189, 248, 0.3); --pass: #10b981; --fail: #ef4444; }
+        [data-theme="light"] { --bg-deep: #f1f5f9; --bg-card: #ffffff; --bg-inner: #f8fafc; --text-main: #0f172a; --text-sub: #475569; }
+        body { font-family: sans-serif; background: var(--bg-deep); color: var(--text-main); padding: 20px; }
+        .container { max-width: 1600px; margin: auto; }
+        header { background: var(--bg-card); padding: 20px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 20px; }
+        .meta-form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-top: 15px; }
+        input, select, textarea { background: var(--bg-inner); border: 1px solid var(--border); color: var(--text-main); padding: 8px; border-radius: 4px; width: 90%; }
+        table { width: 100%; border-collapse: collapse; background: var(--bg-card); border: 1px solid var(--border); }
+        th, td { padding: 12px; border: 1px solid var(--border); vertical-align: top; }
+        .chaos { color: var(--fail); font-weight: bold; }
+        .data-box { background: #000; color: #0f0; font-family: monospace; padding: 5px; font-size: 12px; white-space: pre-wrap; }
+        .stats { display: flex; gap: 10px; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>DOKUMEN USER ACCEPTANCE TESTING (UAT)</h1>
+        <p>Sistem ERP Konstruksi & Monitoring RAB (rab-project) • 6 Pilar Inti • 24 Skenario Uji (Positif & Chaos/Negatif)</p>
+        <div class="meta-form">
+            <input type="text" placeholder="Nama Proyek / Klien" id="meta-project">
+            <input type="text" placeholder="Nama Penguji" id="meta-tester">
+            <input type="date" id="meta-date">
+            <input type="text" value="proyekgmn-dev / Staging" id="meta-env">
+        </div>
+        <div style="margin-top: 15px;">
+            <button onclick="window.print()">Cetak / PDF</button>
+            <button onclick="resetAll()">Reset Semua</button>
+        </div>
+    </header>
+    <div class="stats" id="stats"></div>
+    <table id="uat-table">
+        <thead>
+            <tr><th>Cek</th><th>ID</th><th>Skenario</th><th>Data Uji</th><th>Ekspektasi</th><th>Status</th><th>Catatan</th></tr>
+        </thead>
+        <tbody id="uat-tbody"></tbody>
+    </table>
+    <div class="meta-form" style="margin-top:20px">
+        <div><h4>Diuji Oleh (QA/User)</h4><input type="text" placeholder="Nama & TTD"></div>
+        <div><h4>Diperiksa Oleh (PM/Lead)</h4><input type="text" placeholder="Nama & TTD"></div>
+        <div><h4>Disetujui Oleh (Dir/Owner)</h4><input type="text" placeholder="Nama & TTD"></div>
+    </div>
+</div>
+<script>
+const scenarios = [
+    {id: "UAT-01", pillar: "1. Proyek & RAB", desc: "Master Proyek & Task Breakdown", data: "Nama: Ruko 2 Lt Sidoarjo | Klien: PT Maju Bersama\nKontrak: Rp 500jt | Pagu: Rp 350jt | Retensi: 5% | DP: 10%\nTask: Pondasi(30%), Beton(45%), Finishing(25%)", exp: "Bobot tepat 100%, Pagu RAB Rp 350jt terkunci, 0 jurnal."},
+    {id: "UAT-02", pillar: "1. Proyek & RAB", desc: "Susun Item RAB", data: "Mat: Semen PCC 40kg (100 sak @65rb = 6.5jt)\nMat: Besi 12mm (200 btg @115rb = 23jt)\nSubkon: Bekisting (15jt)", exp: "Total RAB terpakai: Rp 44.5jt, Sisa Pagu RAB: Rp 305.5jt."},
+    {id: "UAT-03", pillar: "1. Proyek & RAB", desc: "[CHAOS] Edit RAB CLOSED", data: "Status: CLOSED | Action: Tambah Pasir 10 Rit / Harga -50rb", exp: "Tombol simpan/edit DITOLAK (Status RAB CLOSED / Nilai < 0)."},
+    {id: "UAT-04", pillar: "1. Proyek & RAB", desc: "Client-Supplied Material", data: "Mat: Baja WF 200 (10 btg) | Type: CLIENT_SUPPLIED | Harga: 0", exp: "Masuk list kebutuhan, Sisa Pagu RAB tetap Rp 305.5jt."},
+    {id: "UAT-05", pillar: "1. Proyek & RAB", desc: "[CHAOS] PO > Pagu RAB", data: "Item: Semen PCC (150 sak @65rb) | RAB Limit: 100 sak", exp: "Simpan/Release DITOLAK (Pesan: Melebihi kuota RAB)."},
+    {id: "UAT-06", pillar: "2. Proc", desc: "PR & PO Direct Released", data: "PR: 100 sak Semen + 200 btg Besi\nVendor: TB Jaya Abadi | PPN: 11%", exp: "PO Status: RELEASED, kuota RAB ter-commit 100%."},
+    {id: "UAT-07", pillar: "2. Proc", desc: "GRN & AI 3-Way Match", data: "SJ: SJ-2026-001 | Terima: 100 sak Semen + 200 btg Besi", exp: "AI OCR cocok, Debit 1500 (29.5jt), Kredit 2100 (29.5jt)."},
+    {id: "UAT-08", pillar: "2. Proc", desc: "GRN Client-Supplied", data: "Item: 10 Baja WF 200 + 1 Stamper Kodok | Type: CLIENT_SUPPLIED", exp: "Stok titipan bertambah, 0 Jurnal."},
+    {id: "UAT-09", pillar: "2. Proc", desc: "[CHAOS] GRN > Qty PO", data: "PO: 100 sak | Terima: 110 sak", exp: "Transaksi DITOLAK (Qty GRN > Sisa Qty PO)."},
+    {id: "UAT-10", pillar: "3. Inv", desc: "Warehouse Issuing", data: "Keluar: 40 sak Semen (2.6jt) + 80 btg Besi (9.2jt)", exp: "Jurnal: Debit 5100 (11.8jt), Kredit 1500 (11.8jt)."},
+    {id: "UAT-11", pillar: "3. Inv", desc: "Leftover Reuse & Buy-back", data: "Sisa 10 sak Semen: 5 sak Reuse ke PRJ-002, 5 sak Sell (@60rb = 300rb)", exp: "WIP asal berkurang, Persediaan 1500 disesuaikan, Jurnal 0 selisih."},
+    {id: "UAT-12", pillar: "3. Inv", desc: "Return Client-Supplied", data: "Item: 2 btg Baja WF 200 (CLIENT_SUPPLIED)", exp: "Stok titipan berkurang, 0 Jurnal."},
+    {id: "UAT-13", pillar: "4. Subkon", desc: "SPK & Progress 60%", data: "SPK: Mandor Budi | Nilai: 15jt (Retensi 5%)\nProgress: 60% (9jt)", exp: "Bruto 9jt, Retensi 450rb, Net 8.55jt, Jurnal OK."},
+    {id: "UAT-14", pillar: "4. Subkon", desc: "[CHAOS] Progress > 100%", data: "Prev: 60% | Input: 45% (Total 105%)", exp: "Simpan DITOLAK (Total kumulatif > 100%)."},
+    {id: "UAT-15", pillar: "4. Subkon", desc: "Progress 100% & Contra-Charge", data: "Progress: 40% (6jt) | Contra: 1jt (rusak mat)", exp: "Neto 4.7jt (potong 5% retensi & 1jt contra-charge), Jurnal seimbang."},
+    {id: "UAT-16", pillar: "5. Pay", desc: "Top-up Reusable Deposit", data: "Vendor: TB Jaya Abadi | Amount: 50jt | Bank: BCA (1120)", exp: "Saldo Deposit bertambah 50jt, Jurnal: Debit 1410 / Kredit 1120."},
+    {id: "UAT-17", pillar: "5. Pay", desc: "Pemakaian Deposit 2 Tagihan", data: "T1: 20jt, T2: 20jt (Total 40jt)", exp: "Kedua tagihan lunas, Sisa Deposit 10jt, Tanpa Kas keluar."},
+    {id: "UAT-18", pillar: "5. Pay", desc: "[CHAOS] Over-Deposit", data: "Sisa: 10jt | Pakai: 15jt", exp: "Simpan DITOLAK (Nominal > Sisa Deposit)."},
+    {id: "UAT-19", pillar: "5. Pay", desc: "[CHAOS] Double Payment", data: "Invoice: PAID | Action: Re-pay", exp: "DITOLAK (Invoice sudah PAID), no Jurnal ganda."},
+    {id: "UAT-20", pillar: "6. GL", desc: "Rekonsiliasi & Trial Balance", data: "Periode: Des 2026", exp: "Debet = Kredit, Selisih Neraca 0.00."},
+    {id: "UAT-21", pillar: "6. GL", desc: "Drill-Down GL", data: "Click: 1500 (Persediaan) / 5100 (Biaya Proyek)", exp: "Navigasi ke ledgerCRD dengan filter & periode tepat."},
+    {id: "UAT-22", pillar: "6. GL", desc: "[CHAOS] Jurnal Manual Akun Kontrol", data: "Akun: 1200 / 1500 | Jurnal Manual", exp: "Simpan DITOLAK (Akun kontrol wajib otomatis)."},
+    {id: "UAT-23", pillar: "6. GL", desc: "[CHAOS] Transaksi Periode Closed", data: "Period: Nov 2026 (CLOSED) | Transaksi: GRN/Iss/Jurnal tgl 25 Nov", exp: "Simpan DITOLAK (Periode sudah ditutup)."},
+    {id: "UAT-24", pillar: "6. GL", desc: "Konsistensi UI/UX Dashboard", data: "Modul: RAB, PO, GRN, Subkon, Laporan", exp: "Palet hex frozen, ukuran/warna tombol seragam, layout utuh."}
+];
+const tbody = document.getElementById("uat-tbody");
+scenarios.forEach(s => {
+    tbody.innerHTML += `<tr>
+        <td><input type="checkbox"></td>
+        <td>${s.id}</td>
+        <td>${s.desc}</td>
+        <td><div class="data-box">${s.data}</div></td>
+        <td>${s.exp}</td>
+        <td><select><option>PENDING</option><option>PASS</option><option>FAIL</option><option>N/A</option></select></td>
+        <td><textarea style="width:100%"></textarea></td>
+    </tr>`;
+});
+function resetAll() { location.reload(); }
+</script>
+</body>
+</html>

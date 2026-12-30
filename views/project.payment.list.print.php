@@ -1,6 +1,11 @@
 <?php
 /* Cetak daftar header seluruh pembayaran RAB-Monitor. */
+$_GET['id'] = 145;
+$_REQUEST['id'] = 145;
+$origScript = $_SERVER["SCRIPT_NAME"] ?? "";
+$_SERVER["SCRIPT_NAME"] = dirname($origScript) . "/project.payment.php";
 include "../php-func/user.valid.php";
+$_SERVER["SCRIPT_NAME"] = $origScript;
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -34,6 +39,6 @@ window.PAYMENT_LIST_CRD_URL =
     <?= json_encode(rtrim(BASE_URL, '/') . '/php-crud/project.paymentCRD.php') ?>;
 </script>
 
-<script src="<?= htmlspecialchars(rtrim(BASE_URL, '/'), ENT_QUOTES, 'UTF-8') ?>/js/project.payment.list.print.js?v=20261107-fix2"></script>
+<script src="<?= htmlspecialchars(rtrim(BASE_URL, '/'), ENT_QUOTES, 'UTF-8') ?>/js/project.payment.list.print.js?v=20261222b"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
     /*
     Document        : Purchase GRN (Goods Receipt Note)
     Description     : Form penerimaan barang dari supplier, link ke PO (CRUD Lengkap).
-    File related    : - m.grn.js
+    File related    : - m.grn.js?v=20261229g?v=20261229g
                       - grnCRD.php (CRUD)
     */
     include "../php-func/user.valid.php";
@@ -21,7 +21,7 @@
     <body>
     </body>
     <script type="text/javascript" src="../js-ext/ux/CheckColumn.js"></script>
-    <script type="text/javascript" src="/rab-project/dev/js/grn.js"></script>
+    <script type="text/javascript" src="/rab-project/dev/js/grn.js?v=20261229h"></script>
     <script type="text/javascript">
         document.getElementById('menu').innerHTML = <?php echo json_encode($_SESSION["linkMenu"] ?? ''); ?>;
         document.getElementById("mainHeaderText").innerHTML = "Purchase <em>GRN</em>";

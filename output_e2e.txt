@@ -1,0 +1,10 @@
+
+=== [AC-01 Saldo Awal] JURNAL ===
+  JE-2612-00027  | manual_entry#0     | 1111  Bank BCA (IDR)               | D=100,000,000.00 | K=          0.00
+  JE-2612-00027  | manual_entry#0     | 3100  Modal Pemilik                | D=          0.00 | K=100,000,000.00
+  [SALDO AC-01] Akun 1111  -> Actual=100,000,000.00 | Expected=100,000,000.00 | Diff=0.00
+  [SALDO AC-01] Akun 3100  -> Actual=-100,000,000.00 | Expected=-100,000,000.00 | Diff=0.00
+  [SALDO AC-02 (PO Non-Jurnal)] Akun 1500  -> Actual=          0.00 | Expected=          0.00 | Diff=0.00
+
+[AUDIT BERHENTI] AC-03 GRN: 
+Cleanup CHAOS-AC selesai.

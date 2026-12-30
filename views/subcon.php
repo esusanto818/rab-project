@@ -21,7 +21,7 @@
     <script type="text/javascript">
         window.formAccess = <?php echo json_encode(intval($_SESSION["FormAccess"] ?? 0)); ?>;
     </script>
-    <script type="text/javascript" src="../js/subcon.js"></script>
+    <script type="text/javascript" src="../js/subcon.js?v=<?php echo @filemtime(__DIR__ . "/../js/subcon.js") ?: time(); ?>"></script>
     <script type="text/javascript">
         if (document.getElementById('menu')) {
             document.getElementById('menu').innerHTML = <?php echo json_encode($_SESSION["linkMenu"] ?? ''); ?>;

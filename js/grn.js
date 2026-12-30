@@ -204,6 +204,22 @@ Ext.onReady(function () {
                 var tx = document.getElementById('txtGrnSjInput'); if (tx) tx.value = '';
                 var pnl = document.getElementById('ai3WayResultPanel'); if (pnl) pnl.style.display = 'none';
             };
+            document.getElementById("chkClientSupplied").onclick = function() {
+                var isChecked = this.checked;
+                if (isChecked) {
+                    fldPoHdr.disable();
+                    fldPoHdr.setValue("");
+                    itemGridDs.load({
+                        params: {
+                            task: 'read_client_supplied_items',
+                            grn_id: (task === 'update' && dataRecord) ? dataRecord.id : 0
+                        }
+                    });
+                } else {
+                    fldPoHdr.enable();
+                    itemGridDs.removeAll();
+                }
+            };
             document.getElementById('btnAi3WayMatch').onclick = function () {
                 var poId = fldPoHdr ? (fldPoHdr.getValue() || 0) : 0;
                 var sjFile = (inpFile && inpFile.files && inpFile.files[0]) ? inpFile.files[0] : null;

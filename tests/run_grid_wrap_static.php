@@ -26,7 +26,7 @@ function ok($id, $cond, $msg) {
 /* ---------- TC-GW-01: tidak ada kurawal ganda di DALAM literal string (CSS) file JS ---------- */
 $jsFiles = [
     'js/bin.location.js', 'js/stock.opname.js', 'js/stock.card.js',
-    'js/purchase.order.js', 'js/warehouse.issuing.js', 'js/whrcv.js',
+    'js/purchase.order.js', 'js/warehouse.issuing.js?v=20261222g', 'js/whrcv.js',
     'js/po.js', 'js/project.payment.js', 'js/project.invoice.js',
 ];
 foreach ($jsFiles as $f) {
@@ -65,7 +65,7 @@ $ffChecks = [
     'js/bin.location.js' => 'viewConfig: { forceFit: false',
     'js/stock.opname.js' => 'forceFit: false',
     'js/stock.card.js'   => 'forceFit: false',
-    'js/warehouse.issuing.js' => 'forceFit: false',
+    'js/warehouse.issuing.js?v=20261222g' => 'forceFit: false',
     'js/whrcv.js'        => 'forceFit: false',
     'js/purchase.order.js' => 'forceFit: false',
     'js/po.js'           => 'forceFit: false',

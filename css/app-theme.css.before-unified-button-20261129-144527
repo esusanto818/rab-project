@@ -5678,7 +5678,7 @@ section h2 { font-size: 1.25rem !important; }
 .ai-recommendations li{margin-bottom:6px}
 .ai-project{margin:12px 0;padding:10px 0;border-bottom:1px solid #d8e0e3}
 
-/* --- Extracted from js/project.progress.js --- */
+/* --- Extracted from js/project.progress.js?v=20261222c
 )) { return; }
 .whDarkWin .x-window-body, .whDarkWin .x-panel-body { background:#0d2233 !important; color:#e6f1f5 !important; }
 .whDarkWin .x-form-item label { color:#9fc3d1 !important; }
@@ -5690,7 +5690,7 @@ section h2 { font-size: 1.25rem !important; }
 .whDarkWin .x-btn-over .x-btn-mc{background-color:#4695e6 !important;}
 .whDarkWin .x-btn-mc button{padding:7px 18px !important;height:auto !important;line-height:18px !important;font-size:13px !important;}
 
-/* --- Extracted from js/project.progress.js --- */
+/* --- Extracted from js/project.progress.js?v=20261222c
 )) { return; }
 .btn-act-icon svg { display: block; }
 .btn-verify { background-color: #03615e !important; color: #ffffff !important; }
@@ -5779,7 +5779,7 @@ img.x-grid3-sort-icon{display:none !important;}
 .x-window-header { background: #0d2137 !important; }
 .scInvActBtn { font-weight: bold !important; }
 
-/* --- Extracted from js/warehouse.issuing.js --- */
+/* --- Extracted from js/warehouse.issuing.js?v=20261222g
 )) { return; }
 .whDarkWin .x-window-body, .whDarkWin .x-panel-body { background:#0d2233 !important; color:#e6f1f5 !important; }
 .whDarkWin .x-form-item label { color:#9fc3d1 !important; }
@@ -5791,7 +5791,7 @@ img.x-grid3-sort-icon{display:none !important;}
 .whDarkWin .x-btn-over .x-btn-mc{background-color:#4695e6 !important;}
 .whDarkWin .x-btn-mc button{padding:7px 18px !important;height:auto !important;line-height:18px !important;font-size:13px !important;}
 
-/* --- Extracted from js/warehouse.issuing.js --- */
+/* --- Extracted from js/warehouse.issuing.js?v=20261222g
 #divMainGrid .x-grid3-hd, #editorFormGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
 #divMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
 #divMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset { height:auto !important; }
@@ -6644,7 +6644,7 @@ html, body.dashboard-scope {
 .ai-recommendations li{margin-bottom:6px}
 .ai-project{margin:12px 0;padding:10px 0;border-bottom:1px solid #d8e0e3}
 
-/* --- From js/project.progress.js --- */
+/* --- From js/project.progress.js?v=20261222c
 )) { return; }
         var st = document.createElement(
 .whDarkWin .x-window-body, .whDarkWin .x-panel-body { background:#0d2233 !important; color:#e6f1f5 !important; }
@@ -6657,7 +6657,7 @@ html, body.dashboard-scope {
 .whDarkWin .x-btn-over .x-btn-mc{background-color:#4695e6 !important;}
 .whDarkWin .x-btn-mc button{padding:7px 18px !important;height:auto !important;line-height:18px !important;font-size:13px !important;}
 
-/* --- From js/project.progress.js --- */
+/* --- From js/project.progress.js?v=20261222c
 )) { return; }
         var st = document.createElement(
 .btn-act-icon svg { display: block; }
@@ -6695,7 +6695,7 @@ img.x-grid3-sort-icon{display:none !important;}
 #divMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
 #divMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset { height:auto !important; }
 
-/* --- From js/warehouse.issuing.js --- */
+/* --- From js/warehouse.issuing.js?v=20261222g
 )) { return; }
         var st = document.createElement(
 .whDarkWin .x-window-body, .whDarkWin .x-panel-body { background:#0d2233 !important; color:#e6f1f5 !important; }
@@ -6708,7 +6708,7 @@ img.x-grid3-sort-icon{display:none !important;}
 .whDarkWin .x-btn-over .x-btn-mc{background-color:#4695e6 !important;}
 .whDarkWin .x-btn-mc button{padding:7px 18px !important;height:auto !important;line-height:18px !important;font-size:13px !important;}
 
-/* --- From js/warehouse.issuing.js --- */
+/* --- From js/warehouse.issuing.js?v=20261222g
 #divMainGrid .x-grid3-hd, #editorFormGrid .x-grid3-hd { padding:0 !important; vertical-align:middle !important; height:auto !important; }
 #divMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
 #divMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset { height:auto !important; }

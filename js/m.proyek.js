@@ -1045,6 +1045,7 @@ Ext.onReady(function () {
                                             if (planWin) planWin.close();            // jendela baru ditutup bila sukses; bila gagal draft tetap bisa diperbaiki
                                             editorTaskStore.load({ params: { project_id: projId } });
                                             loadMainDetailPanel(projId);
+                                            Ext.getCmp('editorTaskGrid').getStore().reload();
                                         }
                                     },
                                     failure: function () {
@@ -1068,12 +1069,20 @@ Ext.onReady(function () {
 
                 document.getElementById('customAiBtn').onclick = function() {
                     var projId = Ext.getCmp('id').getValue();
+                    var scope = Ext.getCmp('project_scope') ? Ext.getCmp('project_scope').getValue() : '';
+                    if (!scope || scope.trim() === '') {
+                        Ext.Msg.alert('Peringatan', 'Mohon isi "Definisi / Lingkup Proyek" terlebih dahulu sebelum melakukan analisis AI.');
+                        if (Ext.getCmp('project_scope')) Ext.getCmp('project_scope').focus();
+                        return;
+                    }
                     if (!projId) {                                     // [FORM-LIVE] proyek baru: simpan otomatis dari isian form, lalu lanjut analisis (tanpa keluar-masuk form)
                         ensureProjectSaved(function () { document.getElementById('customAiBtn').onclick(); });
                         return;
                     }
                     if (aiBusy || aiPlanOpen) return;                  // [DEDUP] abaikan klik berikutnya selama analisis berjalan / hasil belum ditutup
                     aiBusy = true; setAiBtn(true);
+
+                    // [UI-BUTTON] Pastikan style button standar RAB (jika menggunakan custom button, pastikan class CSS diterapkan)
                     Ext.MessageBox.wait('AI sedang menyusun Task, daftar material (BoQ) dan perkiraan harga... (bisa 1-2 menit)', 'Mohon Tunggu');
                     Ext.Ajax.request({
                         url: CRD, method: 'POST',
@@ -1162,7 +1171,16 @@ Ext.onReady(function () {
         }
     });
 
-    // 5. Form Editor Input/Edit
+    // [CACHE-BUSTING] Memastikan tombol menggunakan class button app-theme.css secara seragam
+    (function unifyCustomButtons() {
+        var btns = ['customAiBtn', 'customEditBtn', 'customInvBtn'];
+        for (var i = 0; i < btns.length; i++) {
+            var b = document.getElementById(btns[i]);
+            if (b && !b.className) {
+                b.className = 'ai-btn ai-btn-teal';
+            }
+        }
+    })();
     var fldId = new myTextField({ name: 'id', id: 'id', hidden: true });
     var fldName = new myTextField({ fieldLabel: 'Nama Proyek', id: 'name', name: 'name', allowBlank: false, width: 220 });
     var fldClient = new myComboField({ fieldLabel: 'Klien', id: 'client_id', name: 'client_id', hiddenName: 'client_id', store: clientDs, displayField: 'name', valueField: 'id', mode: 'local', triggerAction: 'all', forceSelection: true, width: 220 });

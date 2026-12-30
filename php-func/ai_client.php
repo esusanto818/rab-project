@@ -67,10 +67,13 @@ if (!function_exists('ai_decrypt_api_key')) {
         // Try to decode from base64
         $decoded = base64_decode($encryptedKey, true);
 
+        // Jika hasil base64_decode diawali prefix API key standar (AIza, gsk_, nvapi-, sk-), kembalikan hasil decode
+        if ($decoded !== false && preg_match('/^(AIza|gsk_|nvapi-|sk-|or-)/', $decoded)) {
+            return trim($decoded);
+        }
         // Check if this looks like encrypted data (contains IV + ciphertext)
         if ($decoded === false || strlen($decoded) < 48) {
-            // Assume it's a regular key (not encrypted)
-            return $encryptedKey;
+            return trim($encryptedKey);
         }
 
         // Get cipher configuration
@@ -314,8 +317,9 @@ if (!function_exists('ai_call_gemini')) {
 }
 
 if (!function_exists('ai_call_openai')) {
-    function ai_call_openai(string $apiKey, string $model, string $prompt, float $temperature = 0.3, int $maxTokens = 4096, int $timeout = 45): array {
-        $apiUrl = "https://api.openai.com/v1/chat/completions";
+    function ai_call_openai(string $apiKey, string $model, string $prompt, float $temperature = 0.3, int $maxTokens = 4096, int $timeout = 45, string $baseUrl = ""): array {
+        $base = rtrim(trim($baseUrl), "/");
+        $apiUrl = $base !== "" ? (preg_match("#/chat/completions$#i", $base) ? $base : $base . "/chat/completions") : "https://openai.com";
 
         $ch = curl_init($apiUrl);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -588,10 +592,12 @@ if (!function_exists('mpCallGemini')) {
             }
             throw new Exception('GOOGLE_API_KEY tidak tersedia dan database tidak terhubung');
         }
-        $result = ai_request($db, 'M_PROYEK', (string)$prompt, ['timeout' => $timeout], $_SESSION['user_id'] ?? 0);
-        if (!$result['success']) {
-            throw new Exception($result['error']);
+        $opts = ['timeout' => max(120, (int)$timeout), 'max_tokens' => 32768];
+        $result = ai_request_with_failover($db, 'M_PROYEK', (string)$prompt, $opts, (int)($_SESSION['user_id'] ?? 0));
+        if (empty($result['success'])) {
+            throw new Exception($result['error'] ?: 'Semua provider AI gagal dihubungi.');
         }
+        $GLOBALS['mp_last_ai_meta'] = $result;
         return $result['response'];
     }
 }
@@ -1039,4 +1045,44 @@ if (!function_exists('get_open_po_items_for_matching')) {
 // ============================================================================
 // END OF AI CLIENT - Extended for Vision API
 // ============================================================================
+
+if (!function_exists("ai_request_with_failover")) {
+    function ai_request_with_failover($db, string $module_code, string $prompt, array $options = [], int $user_id = 0): array {
+        $st = $db->query("SELECT * FROM ai_provider_config WHERE is_active = true ORDER BY CASE provider_code WHEN 'gemini' THEN 1 WHEN 'groq' THEN 2 WHEN 'openai' THEN 3 ELSE 4 END, updated_at DESC");
+        $providers = $st ? $st->fetchAll(PDO::FETCH_ASSOC) : [];
+        if (!$providers) {
+            return ["success" => false, "response" => "", "provider" => "", "model" => "", "error" => "Tidak ada provider AI yang aktif di menu Konfigurasi AI (router?id=173)."];
+        }
+        $errors = [];
+        foreach ($providers as $cfg) {
+            $pCode = $cfg["provider_code"];
+            $model = $options["model"] ?? $cfg["default_model"] ?? "";
+            $temp = (float)($options["temperature"] ?? $cfg["temperature"] ?? 0.3);
+            $maxTok = max((int)($options["max_tokens"] ?? 0), (int)($cfg["max_tokens"] ?? 4096));
+            if ($pCode === "gemini" && $maxTok < 32768) $maxTok = 32768;
+            if ($pCode !== "gemini" && $maxTok < 8192) $maxTok = 8192;
+            $tout = max((int)($options["timeout"] ?? 0), (int)($cfg["timeout_sec"] ?? 45));
+            $encKey = $cfg["api_key_encrypted"] ?? "";
+            $apiKey = !empty($encKey) ? ai_decrypt_api_key($encKey) : "";
+            if (empty($apiKey)) {
+                $envMap = ["gemini" => "GOOGLE_API_KEY", "openai" => "OPENAI_API_KEY", "groq" => "GROQ_API_KEY", "openrouter" => "OPENROUTER_API_KEY"];
+                $apiKey = getenv($envMap[$pCode] ?? (strtoupper($pCode) . "_API_KEY")) ?: "";
+            }
+            if (empty($apiKey)) { $errors[] = "{$pCode}: API key kosong"; continue; }
+            $t0 = microtime(true);
+            if ($pCode === "gemini") $res = ai_call_gemini($apiKey, $model, $prompt, $temp, $maxTok, $tout);
+            elseif ($pCode === "openai") $res = ai_call_openai($apiKey, $model, $prompt, $temp, $maxTok, $tout, (string)($cfg["base_url"] ?? ""));
+            elseif ($pCode === "groq") $res = ai_call_groq($apiKey, $model, $prompt, $temp, $maxTok, $tout);
+            elseif ($pCode === "ollama") $res = ai_call_ollama($apiKey, $model, $prompt, $temp, $maxTok, $tout);
+            else $res = ai_call_openai($apiKey, $model, $prompt, $temp, $maxTok, $tout, (string)($cfg["base_url"] ?? ""));
+            $lat = (int)((microtime(true) - $t0) * 1000);
+            ai_log_request($db, ["module_code" => $module_code, "provider_code" => $pCode, "model_used" => $model, "status" => !empty($res["success"]) ? "SUCCESS" : "ERROR", "latency_ms" => $lat, "error_message" => $res["error"] ?? "", "created_by" => $user_id]);
+            if (!empty($res["success"]) && trim((string)($res["response"] ?? "")) !== "") {
+                return ["success" => true, "response" => clean_ai_response((string)$res["response"]), "provider" => $pCode, "model" => $model, "error" => null, "fallback_notes" => $errors];
+            }
+            $errors[] = "{$pCode} ({$model}): " . ($res["error"] ?? "Respons kosong");
+        }
+        return ["success" => false, "response" => "", "provider" => "", "model" => "", "error" => "Semua provider AI gagal merespons:\n- " . implode("\n- ", $errors)];
+    }
+}
 ?>

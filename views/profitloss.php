@@ -18,7 +18,7 @@
     <script type="text/javascript">
         window.formAccess = <?php echo json_encode(intval($_SESSION["FormAccess"] ?? 0)); ?>;
     </script>
-    <script type="text/javascript" src="/rab-project/dev/js/profitloss.js"></script>
+    <script type="text/javascript" src="/rab-project/dev/js/profitloss.js?v=20261228142003"></script>
     <script type="text/javascript">
         document.getElementById('menu').innerHTML = <?php echo json_encode($_SESSION["linkMenu"] ?? ''); ?>;
         document.getElementById("mainHeaderText").innerHTML = "Profit & <em>Loss</em>";

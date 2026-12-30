@@ -33,6 +33,10 @@ WHERE j.reference_type IS NOT NULL
       FROM public.journal_entries
       WHERE reference_type IS NOT NULL AND reference_id IS NOT NULL AND status::text = 'posted'
       GROUP BY reference_type, reference_id
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM public.migration_audit_removed_journals ar 
+      WHERE ar.journal_id = j.id
   );
 
 -- Delete journal lines for the duplicate entries

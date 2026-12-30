@@ -81,22 +81,35 @@ function SpkMaterialQuota($projectId, $excludeSpkId = 0) {
         $stock[(int)$sr['material_id']] = max(0, (float)$sr['onhand']);
     }
 
+    $allocMap = array();
+    foreach (WhRows("SELECT material_id, COALESCE(SUM(GREATEST(qty_allocated - qty_issued, 0)), 0) AS rem_alloc
+                     FROM project_material_allocations
+                     WHERE project_id=$1 AND status IN ('ACTIVE','PARTIAL_ISSUED')
+                     GROUP BY material_id", array($projectId)) as $alr) {
+        $allocMap[(int)$alr['material_id']] = (float)$alr['rem_alloc'];
+    }
+
     $out = array();
     foreach ($rab as $r) {
         $mid = (int)$r['material_id']; $rq = (float)$r['rab_qty'];
         $cap = round($rq * $pay['allowed_pct'] / 100.0, 4);
         $a = isset($act[$mid]) ? $act[$mid] : 0.0; $o = isset($oth[$mid]) ? $oth[$mid] : 0.0;
         $quotaAvailable = max(0, round($cap - $a - $o, 4));
+        $remRab = max(0, round($rq - $a - $o, 4));
+        $remAlloc = isset($allocMap[$mid]) ? max(0, round($allocMap[$mid] - $a, 4)) : $remRab;
         $stockOnHand = isset($stock[$mid]) ? (float)$stock[$mid] : 0.0;
         $reservedStock = isset($stockReserved[$mid]) ? (float)$stockReserved[$mid] : 0.0;
         $stockAvailable = max(0, round($stockOnHand - $reservedStock, 4));
+        $ceilQuota = ($quotaAvailable > 0) ? (float)ceil($quotaAvailable - 0.00005) : 0.0;
+        $maxAllowed = min($ceilQuota, $remRab, $remAlloc, $stockAvailable);
         $out[$mid] = array('material_id' => $mid, 'material_code' => $r['material_code'], 'material_name' => $r['material_name'],
                            'unit' => $r['unit'], 'rab_qty' => round($rq, 4), 'cap_qty' => $cap,
                            'spk_active' => round($a, 4), 'issued_other' => round($o, 4),
                            'stock_onhand' => round($stockOnHand, 4), 'stock_reserved' => round($reservedStock, 4),
                            'stock_available' => $stockAvailable,
                            'quota_available' => $quotaAvailable,
-                           'available' => min($quotaAvailable, $stockAvailable));
+                           'alloc_available' => $remAlloc,
+                           'available' => round(max(0, $maxAllowed), 4));
     }
     return array('pay' => $pay, 'materials' => $out);
 }

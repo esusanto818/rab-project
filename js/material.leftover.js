@@ -72,7 +72,7 @@ Ext.onReady(function () {
     html += '</div><div class="lo-filter" id="loFilter" style="display:flex;align-items:center;gap:10px;padding:8px 10px;min-height:42px;box-sizing:border-box;">' +
             '<label style="font-weight:600;">Proyek</label>' +
             '<select id="loProject" style="height:30px;padding:4px 8px;border-radius:4px;"><option value="0">(Semua proyek)</option></select>' +
-            '<button type="button" class="btn" id="loGo" style="height:30px;padding:0 16px;background:#066b78;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer;">Tampilkan</button></div>';
+            '<button type="button" class="btn" id="loGo" class="app-btn app-btn-primary" style="height:30px;">Tampilkan</button></div>';
     Ext.each(TABS, function (t) {
         html += '<div class="lo-panel" id="loPanel_' + t.key + '" style="display:none"><div id="loGrid_' + t.key + '"></div>' +
                 (t.key === 'docs' ? '<div id="loDtl" class="detail-panel-container" style="display:none;overflow-y:auto;margin-top:8px"></div>' : '') + '</div>';

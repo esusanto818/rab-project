@@ -393,7 +393,6 @@ Ext.onReady(function () {
             }
         });
   
-    });
         fRate = new myNumberField({
             fieldLabel: 'Kurs ke Mata Uang Dasar', decimalPrecision: 4, value: 1, width: 130,
             listeners: { change: function () { rateManual = true; rabCur.rate = fRate.getValue() || 1; updateRabTotalLabel(); } }

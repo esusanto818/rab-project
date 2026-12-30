@@ -1,5 +1,5 @@
 /*
-  Document      : m.generalledger.js
+  Document      : generalledger.js
   Description   : General Ledger - Laporan read-only, filter Akun & Periode
                    OPSIONAL. Kalau tidak dipilih, tampilkan semua akun /
                    semua periode, dikelompokkan per akun (GroupingView).
@@ -95,19 +95,26 @@ Ext.onReady(function () {
         ]
     });
 
-    function loadLedger() {
-        var accId = fldAccount.getValue() || 0;
-        var perId = fldPeriod.getValue() || 0;
+    function loadLedger(overrideAccId, overridePerId, overrideCode) {
+        var accId = (overrideAccId !== undefined) ? overrideAccId : (fldAccount.getValue() || 0);
+        var perId = (overridePerId !== undefined) ? overridePerId : (fldPeriod.getValue() || 0);
+        var accCode = (overrideCode !== undefined) ? overrideCode : '';
 
-        ledgerDs.load({ params: { task: 'read_ledger', account_id: accId, period_id: perId } });
+        var reqParams = { task: 'read_ledger', account_id: accId, period_id: perId };
+        if (accCode) { reqParams.account_code = accCode; }
+
+        ledgerDs.load({ params: reqParams });
 
         Ext.Ajax.request({
             url: CRD,
             method: 'POST',
-            params: { task: 'read_ledger', account_id: accId, period_id: perId },
+            params: reqParams,
             success: function (response) {
                 var res = Ext.util.JSON.decode(response.responseText);
                 if (!res.success) { summaryDiv.innerHTML = ''; return; }
+                if (res.period_fallback && typeof fldPeriod !== 'undefined') {
+                    fldPeriod.clearValue();
+                }
                 summaryDiv.innerHTML =
                     '<b>Akun:</b> ' + res.account_label +
                     ' &nbsp;|&nbsp; <b>Periode:</b> ' + res.period_name +
@@ -116,7 +123,7 @@ Ext.onReady(function () {
         });
     }
 
-    btnShow.on('click', loadLedger);
+    btnShow.on('click', function () { loadLedger(); });
     btnClearFilter.on('click', function () {
         fldAccount.clearValue();
         fldPeriod.clearValue();
@@ -172,12 +179,58 @@ Ext.onReady(function () {
     };
 
     // ============================================================
-    // 4. Auto-load semua data saat halaman pertama kali dibuka
-    //    (tanpa filter -- sesuai permintaan: tampilkan semua)
+    // 3b. Dukungan Drill-Down dari Balance Sheet / Profit & Loss (?account_code=&period_id=)
     // ============================================================
-    loadLedger();
-    document.getElementById('popOK').onclick = function () {
-        document.getElementById('popWdw').style.display = 'none';
+    var hasDrillParams = (function () {
+        var qs = window.location.search || "";
+        var mCode = qs.match(/[?&]account_code=([^&]+)/);
+        var mAccId = qs.match(/[?&]account_id=([^&]+)/);
+        var mPerId = qs.match(/[?&]period_id=([^&]+)/);
+        if (!mCode && !mAccId && !mPerId) return false;
 
+        var targetCode = mCode ? decodeURIComponent(mCode[1]).trim() : "";
+        var targetAccId = mAccId ? decodeURIComponent(mAccId[1]).trim() : "";
+        var targetPerId = mPerId ? decodeURIComponent(mPerId[1]).trim() : "";
+
+        // Langsung muat grid & summary berdasarkan parameter URL (backend resolve account_code)
+        loadLedger(targetAccId ? parseInt(targetAccId, 10) : 0, targetPerId ? parseInt(targetPerId, 10) : 0, targetCode);
+
+        // Sinkronkan tampilan ComboBox Akun setelah accountDs selesai load
+        function syncAccountCombo() {
+            var idx = accountDs.findBy(function (r) {
+                if (targetAccId) return String(r.get("id")).trim() === targetAccId;
+                return String(r.get("account_code")).trim() === targetCode;
+            });
+            if (idx >= 0) {
+                fldAccount.setValue(accountDs.getAt(idx).get("id"));
+            }
+        }
+        if (accountDs.getCount() > 0) { syncAccountCombo(); }
+        else { accountDs.on("load", syncAccountCombo); }
+
+        // Sinkronkan tampilan ComboBox Periode setelah periodDs selesai load
+        function syncPeriodCombo() {
+            if (!targetPerId) return;
+            var pIdx = periodDs.findBy(function (r) {
+                return String(r.get("id")).trim() === targetPerId;
+            });
+            if (pIdx >= 0) {
+                fldPeriod.setValue(periodDs.getAt(pIdx).get("id"));
+            }
+        }
+        if (periodDs.getCount() > 0) { syncPeriodCombo(); }
+        else { periodDs.on("load", syncPeriodCombo); }
+
+        return true;
+    })();
+
+    // ============================================================
+    // 4. Auto-load semua data saat halaman dibuka tanpa parameter drill-down
+    // ============================================================
+    if (!hasDrillParams) { loadLedger(); }
+    if (document.getElementById('popOK')) {
+        document.getElementById('popOK').onclick = function () {
+            document.getElementById('popWdw').style.display = 'none';
+        };
     }
 });

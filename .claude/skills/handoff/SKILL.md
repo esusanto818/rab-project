@@ -20,7 +20,8 @@ terbawa ke sesi berikutnya. Satu-satunya jembatan adalah dua file:
    atau STATUS.md bertentangan dengan kode: PERCAYA KODE, lalu catat selisihnya
    di bagian 6 (Blokir & pertanyaan terbuka).
 3. Tulis ke pengguna ringkasan 3 baris: (a) tugas aktif terakhir, (b) apa yang
-   berikutnya, (c) hal yang perlu hati-hati. Baru setelah itu bekerja.
+   berikutnya, (c) hal yang perlu hati-hati. Lalu TUNGGU instruksi pengguna. JANGAN memulai
+   tugas dari bagian 4 (Berikutnya) atau tugas apa pun tanpa diminta.
 4. Klaim tugasmu: isi bagian 2 (Tugas aktif) dengan tugas, waktu mulai, dan
    nama model/sesi. Kalau file yang akan kamu ubah sudah diklaim sesi lain,
    BERHENTI dan tanya pengguna.

@@ -26,7 +26,7 @@ Ext.onReady(function () {
 
     var reportDiv = document.createElement('div');
     reportDiv.id = 'plReportContainer';
-    reportDiv.style.cssText = 'padding:15px; background:rgba(255,255,255,0.03); color:#fff; margin:0 10px 10px 10px; border-radius:4px; border:1px solid rgba(255,255,255,0.1); font-size:13px; overflow-y:auto; overflow-x:hidden;';
+    reportDiv.className = 'report-shell';
 
     if (gridContainer && gridContainer.parentNode) {
         gridContainer.parentNode.insertBefore(filterBarDiv, gridContainer);
@@ -133,9 +133,11 @@ Ext.onReady(function () {
                     '<td align="right" style="' + hdrCell + '" width="170">Periode Ini</td>' +
                     '<td align="right" style="' + hdrCell + '" width="190">Kumulatif s/d Periode</td></tr>';
             Ext.each(items, function (a, i) {
-                h += '<tr style="' + zebra(i) + '">' +
-                     '<td style="' + cellPad + '">' + enc(a.account_code) + '</td>' +
-                     '<td style="' + cellPad + '">' + enc(a.account_name) + '</td>' +
+                var perParam = fldPeriod.getValue() ? '&period_id=' + encodeURIComponent(fldPeriod.getValue()) : '';
+                var glHref = 'router?id=125&account_code=' + encodeURIComponent(a.account_code) + perParam;
+                h += '<tr class="rpt-drill-row" style="' + zebra(i) + '">' +
+                     '<td style="' + cellPad + '"><a class="gl-drill-link" href="' + glHref + '" target="_blank" title="Lihat mutasi di General Ledger">' + enc(a.account_code) + '</a></td>' +
+                     '<td style="' + cellPad + '"><a class="gl-drill-link" href="' + glHref + '" target="_blank" title="Klik untuk melihat mutasi akun di General Ledger">' + enc(a.account_name) + ' <span class="gl-drill-icon">↗</span></a></td>' +
                      '<td align="right" style="' + cellPad + '">' + fmt(a.amount) + '</td>' +
                      '<td align="right" style="' + cellPad + '">' + fmt(a.amount_cum) + '</td></tr>';
             });

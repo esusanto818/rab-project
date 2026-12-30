@@ -59,6 +59,17 @@ float: {
 }
 </script>
 
+<style>
+/* Header clarity & bottom border */
+nav.fixed.top-0 {
+    background: rgba(5, 21, 37, 0.96) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    border-bottom: 1px solid rgba(34, 211, 238, 0.4) !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55) !important;
+    z-index: 9999 !important;
+}
+</style>
 </head>
 <body class="bg-brand-darker text-slate-100 overflow-x-hidden">
 
@@ -134,7 +145,7 @@ Lihat Dashboard
 <div class="w-3 h-3 rounded-full bg-red-500"></div>
 <div class="w-3 h-3 rounded-full bg-yellow-500"></div>
 <div class="w-3 h-3 rounded-full bg-green-500"></div>
-<div class="ml-4 text-xs text-slate-400 font-mono">RAB-PROJECT Dashboard</div>
+<div class="ml-4 text-xs text-slate-400 font-mono">RAB-PROJECT Dashboard (data contoh)</div>
 </div>
 <div class="grid grid-cols-2 gap-3">
 <div class="bg-brand-dark/60 rounded-lg p-3 border border-slate-700">
@@ -224,12 +235,12 @@ Satu Layar untuk <span class="gradient-text">Semua Keputusan</span>
 </tr>
 </tbody>
 </table>
-<div class="text-xs text-slate-500 mt-3 text-right">Umur dihitung dari tanggal invoice, per <?= date('Y-m-d') ?></div>
+<div class="text-xs text-slate-500 mt-3 text-right">Data contoh. Umur dihitung dari tanggal invoice.</div>
 </div>
 
 <!-- Profitabilitas -->
 <div class="glass rounded-xl p-6 border border-slate-700">
-<h3 class="font-heading text-xl font-bold text-white mb-4">PROFITABILITAS PROYEK (MARGIN)</h3>
+<h3 class="font-heading text-xl font-bold text-white mb-4">PROFITABILITAS PROYEK (MARGIN) <span class="ml-2 align-middle text-xs font-semibold px-2 py-0.5 rounded border border-brand-orange/50 text-brand-orange">DATA CONTOH</span></h3>
 <table class="data-table">
 <thead>
 <tr>
@@ -272,7 +283,7 @@ Satu Layar untuk <span class="gradient-text">Semua Keputusan</span>
 <!-- Material Monitoring -->
 <div class="glass rounded-xl p-6 border border-slate-700">
 <h3 class="font-heading text-xl font-bold text-white mb-4">RINCIAN PENGGUNAAN MATERIAL OUT PROYEK</h3>
-<div class="overflow-x-auto">
+<div class="overflow-x-auto w-full">
 <table class="data-table">
 <thead>
 <tr>
@@ -457,53 +468,60 @@ Dari Jurnal Otomatis hingga <span class="gradient-text">Laporan Keuangan</span>
 </div>
 
 <!-- Fiscal Config -->
-<div class="glass rounded-xl p-6 border border-slate-700 mb-6">
+<div class="glass rounded-xl p-6 border border-slate-700 mb-6 w-full">
 <h3 class="font-heading text-xl font-bold text-white mb-4">FISCAL CONFIG — AUTO POSTING RULES</h3>
-<div class="overflow-x-auto">
-<table class="data-table">
+<div class="overflow-x-auto w-full">
+<table class="data-table w-full" style="table-layout: fixed;">
+<colgroup>
+<col style="width: 18%;">
+<col style="width: 30%;">
+<col style="width: 20%;">
+<col style="width: 20%;">
+<col style="width: 12%;">
+</colgroup>
 <thead>
 <tr>
-<th>Rule Code</th>
-<th>Nama Rule</th>
-<th>Debit</th>
-<th>Kredit</th>
-<th>Status</th>
+<th class="text-left">Rule Code</th>
+<th class="text-left">Nama Rule</th>
+<th class="text-left">Debit</th>
+<th class="text-left">Kredit</th>
+<th class="text-center">Status</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="font-mono text-brand-cyan">ISSUE_PROJECT</td>
-<td class="text-slate-200">Issue material ke proyek</td>
-<td class="text-slate-300">1700 - WIP Proyek</td>
-<td class="text-slate-300">1500 - Persediaan</td>
+<td class="font-mono text-brand-cyan py-3">ISSUE_PROJECT</td>
+<td class="text-slate-200 py-3">Issue material ke proyek</td>
+<td class="text-slate-300 font-mono py-3">1700 - WIP Proyek</td>
+<td class="text-slate-300 font-mono py-3">1500 - Persediaan</td>
 <td><span class="px-2 py-1 text-xs rounded-full bg-brand-green/20 text-brand-green">Aktif</span></td>
 </tr>
 <tr>
-<td class="font-mono text-brand-cyan">WIP_RELEASE</td>
-<td class="text-slate-200">Pelepasan WIP ke HPP</td>
-<td class="text-slate-300">5100 - Beban Pokok</td>
-<td class="text-slate-300">1700 - WIP Proyek</td>
+<td class="font-mono text-brand-cyan py-3">WIP_RELEASE</td>
+<td class="text-slate-200 py-3">Pelepasan WIP ke HPP</td>
+<td class="text-slate-300 font-mono py-3">5100 - Beban Pokok</td>
+<td class="text-slate-300 font-mono py-3">1700 - WIP Proyek</td>
 <td><span class="px-2 py-1 text-xs rounded-full bg-brand-green/20 text-brand-green">Aktif</span></td>
 </tr>
 <tr>
-<td class="font-mono text-brand-cyan">PROJECT_INVOICE</td>
-<td class="text-slate-200">Tagihan Termin Proyek</td>
-<td class="text-slate-300">1200 - Piutang Usaha</td>
-<td class="text-slate-300">4300 - Pendapatan</td>
+<td class="font-mono text-brand-cyan py-3">PROJECT_INVOICE</td>
+<td class="text-slate-200 py-3">Tagihan Termin Proyek</td>
+<td class="text-slate-300 font-mono py-3">1200 - Piutang Usaha</td>
+<td class="text-slate-300 font-mono py-3">4300 - Pendapatan</td>
 <td><span class="px-2 py-1 text-xs rounded-full bg-brand-green/20 text-brand-green">Aktif</span></td>
 </tr>
 <tr>
-<td class="font-mono text-brand-cyan">PRJ_PAY_AR</td>
-<td class="text-slate-200">Pembayaran Termin</td>
-<td class="text-slate-300">1111 - Bank BCA</td>
-<td class="text-slate-300">1200 - Piutang Usaha</td>
+<td class="font-mono text-brand-cyan py-3">PRJ_PAY_AR</td>
+<td class="text-slate-200 py-3">Pembayaran Termin</td>
+<td class="text-slate-300 font-mono py-3">1111 - Bank BCA</td>
+<td class="text-slate-300 font-mono py-3">1200 - Piutang Usaha</td>
 <td><span class="px-2 py-1 text-xs rounded-full bg-brand-green/20 text-brand-green">Aktif</span></td>
 </tr>
 <tr>
-<td class="font-mono text-brand-cyan">GRN_RCV</td>
-<td class="text-slate-200">Penerimaan Barang (GRN)</td>
-<td class="text-slate-300">1500 - Persediaan</td>
-<td class="text-slate-300">2600 - GRN Clearing</td>
+<td class="font-mono text-brand-cyan py-3">GRN_RCV</td>
+<td class="text-slate-200 py-3">Penerimaan Barang (GRN)</td>
+<td class="text-slate-300 font-mono py-3">1500 - Persediaan</td>
+<td class="text-slate-300 font-mono py-3">2600 - GRN Clearing</td>
 <td><span class="px-2 py-1 text-xs rounded-full bg-brand-green/20 text-brand-green">Aktif</span></td>
 </tr>
 </tbody>
@@ -515,7 +533,7 @@ Dari Jurnal Otomatis hingga <span class="gradient-text">Laporan Keuangan</span>
 <!-- Financial Report -->
 <div class="grid lg:grid-cols-2 gap-6">
 <div class="glass rounded-xl p-6 border border-slate-700">
-<h3 class="font-heading text-xl font-bold text-white mb-4">📊 NERACA — PERIODE <?= date('Y-m') ?></h3>
+<h3 class="font-heading text-xl font-bold text-white mb-4">📊 CONTOH NERACA <span class="ml-2 align-middle text-xs font-semibold px-2 py-0.5 rounded border border-brand-orange/50 text-brand-orange">DATA CONTOH</span></h3>
 <div class="space-y-3">
 <div>
 <div class="text-xs text-brand-cyan font-bold uppercase mb-2">ASET</div>
@@ -552,7 +570,7 @@ Dari Jurnal Otomatis hingga <span class="gradient-text">Laporan Keuangan</span>
 </div>
 
 <div class="glass rounded-xl p-6 border border-slate-700">
-<h3 class="font-heading text-xl font-bold text-white mb-4">📈 LAPORAN LABA RUGI</h3>
+<h3 class="font-heading text-xl font-bold text-white mb-4">📈 CONTOH LABA RUGI <span class="ml-2 align-middle text-xs font-semibold px-2 py-0.5 rounded border border-brand-orange/50 text-brand-orange">DATA CONTOH</span></h3>
 <div class="space-y-3">
 <div>
 <div class="text-xs text-brand-cyan font-bold uppercase mb-2">PENDAPATAN</div>
@@ -611,14 +629,14 @@ Dari Jurnal Otomatis hingga <span class="gradient-text">Laporan Keuangan</span>
 <p class="text-slate-400 text-xs">Otomatis pecah lingkup proyek jadi sub-task dengan jadwal realistis.</p>
 </div>
 <div class="glass rounded-xl p-5 border border-slate-700 hover:border-brand-cyan/50 transition">
-<div class="text-2xl mb-2">📦</div>
-<h3 class="font-heading text-base font-bold text-white mb-1">Purchase Order</h3>
-<p class="text-slate-400 text-xs">PO dengan validasi kuota RAB + toleransi, multi-currency, PPN otomatis.</p>
-</div>
-<div class="glass rounded-xl p-5 border border-slate-700 hover:border-brand-cyan/50 transition">
 <div class="text-2xl mb-2">📉</div>
 <h3 class="font-heading text-base font-bold text-white mb-1">Purchase Planning</h3>
 <p class="text-slate-400 text-xs">Hitung otomatis sisa perlu beli = RAB − PO. Centang & buat PO dalam 1 klik.</p>
+</div>
+<div class="glass rounded-xl p-5 border border-slate-700 hover:border-brand-cyan/50 transition">
+<div class="text-2xl mb-2">📦</div>
+<h3 class="font-heading text-base font-bold text-white mb-1">Purchase Order</h3>
+<p class="text-slate-400 text-xs">PO dengan validasi kuota RAB + toleransi, multi-currency, PPN otomatis.</p>
 </div>
 <div class="glass rounded-xl p-5 border border-slate-700 hover:border-brand-cyan/50 transition">
 <div class="text-2xl mb-2">🏭</div>
@@ -669,54 +687,89 @@ Mengapa Bukan <span class="gradient-text">ERP Lain?</span>
 </h2>
 <p class="text-slate-400 max-w-2xl mx-auto">ERP generik butuh kustomisasi mahal. App PM tidak punya kontrol material. RAB-PROJECT dirancang khusus untuk kontraktor.</p>
 </div>
-<div class="overflow-x-auto">
-<table class="data-table glass rounded-xl border border-slate-700">
-<thead>
-<tr>
-<th class="text-left">Fitur</th>
-<th class="text-center text-brand-cyan">RAB-PROJECT</th>
-<th class="text-center text-slate-400">ERP Generik (Odoo/SAP)</th>
-<th class="text-center text-slate-400">App PM (Trello/Asana)</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td class="text-slate-200 font-semibold">Kontrol Issue vs Progres</td>
-<td class="text-center text-brand-green font-bold">✓ Progress-Gated</td>
-<td class="text-center text-brand-orange">⚠ Kustomisasi</td>
-<td class="text-center text-rose-400">✗ Tidak ada</td>
-</tr>
-<tr>
-<td class="text-slate-200 font-semibold">Plafon Kontrak Ketat</td>
-<td class="text-center text-brand-green font-bold">✓ Hard Lock</td>
-<td class="text-center text-brand-orange">⚠ Setup manual</td>
-<td class="text-center text-rose-400">✗ Tidak ada</td>
-</tr>
-<tr>
-<td class="text-slate-200 font-semibold">AI Task Breakdown</td>
-<td class="text-center text-brand-green font-bold">✓ Otomatis</td>
-<td class="text-center text-rose-400">✗ Tidak ada</td>
-<td class="text-center text-rose-400">✗ Tidak ada</td>
-</tr>
-<tr>
-<td class="text-slate-200 font-semibold">AI Variance Analysis</td>
-<td class="text-center text-brand-green font-bold">✓ + Rekomendasi</td>
-<td class="text-center text-brand-orange">⚠ Angka mentah</td>
-<td class="text-center text-rose-400">✗ Tidak ada</td>
-</tr>
-<tr>
-<td class="text-slate-200 font-semibold">Akuntansi Konstruksi</td>
-<td class="text-center text-brand-green font-bold">✓ Auto-Posting</td>
-<td class="text-center text-brand-orange">⚠ Mapping COA</td>
-<td class="text-center text-rose-400">✗ Tidak ada</td>
-</tr>
-<tr>
-<td class="text-slate-200 font-semibold">Fokus Industri</td>
-<td class="text-center text-brand-green font-bold">🎯 Konstruksi ID</td>
-<td class="text-center text-slate-400">🌐 Umum</td>
-<td class="text-center text-slate-400">🌐 Umum</td>
-</tr>
-</tbody>
+<div class="overflow-x-auto w-full">
+<table class="data-table glass rounded-xl border border-slate-700 w-full" style="table-layout: fixed;">
+	<colgroup>
+		<col style="width: 28%;">
+		<col style="width: 18%;">
+		<col style="width: 18%;">
+		<col style="width: 18%;">
+		<col style="width: 18%;">
+	</colgroup>
+	<thead>
+	<tr>
+		<th class="text-left">Fitur</th>
+		<th class="text-center text-brand-cyan">RAB-PROJECT</th>
+		<th class="text-center text-slate-400">ERP Generik (Odoo/SAP)</th>
+		<th class="text-center text-slate-400">ERP Konstruksi Lokal (SIS/PROGRESI/Mandoran)</th>
+		<th class="text-center text-slate-400">App PM (Trello/Asana)</th>
+	</tr>
+	</thead>
+	<tbody>
+	<tr>
+		<td class="text-slate-200 font-semibold">Kontrol RAB vs Progres</td>
+		<td class="text-center text-brand-green font-bold">✓ Progress-Gated</td>
+		<td class="text-center text-brand-orange">⚠ Kustomisasi</td>
+		<td class="text-center text-slate-400">⚠️ Standar / Kurva-S Manual</td>
+		<td class="text-center text-rose-400">❌ Tidak ada</td>
+	</tr>
+	<tr>
+		<td class="text-slate-200 font-semibold">Hard-Lock Plafon RAB</td>
+		<td class="text-center text-brand-green font-bold">✓ Hard Lock</td>
+		<td class="text-center text-brand-orange">⚠ Setup manual</td>
+		<td class="text-center text-slate-400">⚠️ Peringatan / Otorisasi Manual</td>
+		<td class="text-center text-rose-400">❌ Tidak ada</td>
+	</tr>
+	<tr>
+		<td class="text-slate-200 font-semibold">AI Task Breakdown</td>
+		<td class="text-center text-brand-green font-bold">✓ Otomatis</td>
+		<td class="text-center text-rose-400">❌ Tidak ada</td>
+		<td class="text-center text-rose-400">❌ Tidak ada</td>
+		<td class="text-center text-rose-400">❌ Tidak ada</td>
+	</tr>
+	<tr>
+		<td class="text-slate-200 font-semibold">AI Variance Analysis</td>
+		<td class="text-center text-brand-green font-bold">✓ + Rekomendasi</td>
+		<td class="text-center text-brand-orange">⚠ Angka mentah</td>
+		<td class="text-center text-rose-400">❌ Tidak ada</td>
+		<td class="text-center text-rose-400">❌ Tidak ada</td>
+	</tr>
+	<tr>
+		<td class="text-slate-200 font-semibold">Auto-Jurnal Konstruksi</td>
+		<td class="text-center text-brand-green font-bold">✓ Auto-Posting</td>
+		<td class="text-center text-brand-orange">⚠ Mapping COA</td>
+		<td class="text-center text-slate-400">⚠️ Sebagian / Perlu Mapping</td>
+		<td class="text-center text-rose-400">❌ Tidak ada</td>
+	</tr>
+	<tr>
+		<td class="text-slate-200 font-semibold">Konteks Konstruksi ID</td>
+		<td class="text-center text-brand-green font-bold">🎯 Lokal ID (AHSP/PPN)</td>
+		<td class="text-center text-slate-400">🌐 Umum</td>
+		<td class="text-center text-brand-green">✅ Lokal ID (AHSP/PPN)</td>
+		<td class="text-center text-slate-400">🌐 Umum</td>
+	</tr>
+	<tr>
+		<td class="text-slate-200 font-semibold">Smart GRN & AI OCR</td>
+		<td class="text-center text-brand-green font-bold">✓ Otomatis OCR & Match</td>
+		<td class="text-center text-brand-orange">⚠ Integrasi Pihak ke-3</td>
+		<td class="text-center text-rose-400">❌ Input Manual</td>
+		<td class="text-center text-rose-400">❌ Tidak ada</td>
+	</tr>
+	<tr>
+		<td class="text-slate-200 font-semibold">Validasi Visual Progress by AI</td>
+		<td class="text-center text-brand-green font-bold">✓ Validasi Visual AI</td>
+		<td class="text-center text-brand-orange">⚠ Lampiran pasif</td>
+		<td class="text-center text-rose-400">❌ Lampiran Foto Biasa</td>
+		<td class="text-center text-rose-400">❌ Hanya upload manual</td>
+	</tr>
+	<tr>
+		<td class="text-slate-200 font-semibold">Biaya Kepemilikan</td>
+		<td class="text-center text-brand-green font-bold">✓ Self-Hosted (Free)</td>
+		<td class="text-center text-brand-orange">⚠ Lisensi Mahal</td>
+		<td class="text-center text-brand-orange">⚠️ SaaS Bulanan (~Rp 2 Jt+/bln) / Lisensi</td>
+		<td class="text-center text-brand-orange">⚠ Berlangganan</td>
+	</tr>
+	</tbody>
 </table>
 </div>
 </div>
@@ -904,7 +957,7 @@ entry.target.style.transform = 'translateY(0)';
 });
 }, { threshold: 0.1 });
 document.querySelectorAll('.feature-card, .glass').forEach(el => {
-el.style.opacity = '0';
+el.style.opacity = '1';
 el.style.transform = 'translateY(20px)';
 el.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
 observer.observe(el);

@@ -741,7 +741,7 @@ case 'read_extra':
                             FROM journal_lines l
                             JOIN journal_entries j ON j.id = l.journal_id
                             JOIN chart_of_accounts a ON a.id = l.account_id
-                           WHERE a.account_type::text IN ('cash', 'bank') AND j.status::text NOT IN ('draft', 'void', 'reversed')");
+                           WHERE a.account_type::text IN ('cash', 'bank') AND j.status::text IN ('posted', 'reversed')");
         $res['cash'] = (float)$st->fetchColumn();
     } catch (Exception $e) { error_log('[dashboardCRD] extra cash: ' . $e->getMessage()); }
     try {      // PPN bulan berjalan menurut tanggal faktur (bila kosong tanggal invoice), sama dengan Laporan PPN
@@ -973,3 +973,5 @@ case 'read_summary_counts':
 default:
     out(['success' => false, 'message' => 'Aksi tidak ditemukan']);
 }
+
+

@@ -110,9 +110,9 @@ Backend      : php-crud/subcon.progressCRD.php
                 var canApprove = isDraft && getFormAccess() >= ACCESS_APPROVE;
                 var actionBtns = [];
                 if (canApprove) {
-                    actionBtns.push('<button type="button" id="btnScApprove" class="app-btn app-btn-primary" style="margin-left:8px; padding:6px 12px; background:#059669; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:bold;">Approve</button>');
-                    actionBtns.push('<button type="button" id="btnScReject" class="app-btn app-btn-danger" style="margin-left:8px; padding:6px 12px; background:#dc2626; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:bold;">Reject</button>');
-                    actionBtns.push('<button type="button" id="btnScCancel" class="app-btn app-btn-dark" style="margin-left:8px; padding:6px 12px; background:#475569; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:bold;">Cancel</button>');
+                    actionBtns.push('<button type="button" id="btnScApprove" class="app-btn app-btn-primary" class="app-btn app-btn-primary">Approve</button>');
+                    actionBtns.push('<button type="button" id="btnScReject" class="app-btn app-btn-danger" class="app-btn app-btn-danger">Reject</button>');
+                    actionBtns.push('<button type="button" id="btnScCancel" class="app-btn app-btn-dark" class="app-btn app-btn-dark">Cancel</button>');
                 }
 
                 var html = '<h3 class="detail-title" style="color:#f1f5f9; margin:0 0 8px 0;">Detail Inspeksi: ' + enc(h.inspection_no || '-') + ' <span style="color:' + (h.status==='APPROVED'?'#4ade80':(h.status==='REJECTED'?'#f87171':'#fbbf24')) + '; font-weight:bold;">(' + enc(h.status || '-') + ')</span></h3>'

@@ -46,7 +46,8 @@ const GRN_PO_STATUS_LIST = ['Disetujui'];     // status PO yang boleh di-GRN
 const GRN_REQUIRE_DO = false;                 // [NEW] true = No. DO Supplier wajib diisi (aktifkan setelah form grn00.js punya field-nya)
 const GRN_REQUIRE_VEHICLE = false;
 /** Helper Integrasi WHRCV **/
-function PostStockMovement($db, $data) {
+if (!function_exists('PostStockMovement')) {
+    function PostStockMovement($db, $data) {
     $sql = "INSERT INTO stock_movements (movement_date, item_id, grade_id, warehouse_id, movement_type, qty, unit_cost, reference_type, reference_id, reference_no, remark) VALUES (:md, :ii, :gi, :wi, :mt, :q, :uc, :rt, :ri, :rn, :rem)";
     $stmt = $db->prepare($sql);
     $stmt->execute([
@@ -54,6 +55,7 @@ function PostStockMovement($db, $data) {
         ':mt' => $data['movement_type'], ':q' => $data['qty'], ':uc' => $data['unit_cost'],
         ':rt' => $data['reference_type'], ':ri' => $data['reference_id'], ':rn' => $data['reference_no'], ':rem' => $data['remark']
     ]);
+}
 }
 
 /** Helper Integrasi AI Smart GRN **/
@@ -286,6 +288,19 @@ try {
                               'currency' => GrnCurrencyInfo(0, $grn_id)]);
             break;
 
+                case 'read_client_supplied_items':
+            $sql = "SELECT bi.id AS po_dtl_id, bi.material_id AS item_id, bi.item_name, bi.unit,
+                           100 AS qty_ordered, 0 AS unit_price,
+                           0 AS qty_received, 100 AS sisa_qty_po, 110 AS qty_max_allowed,
+                           110 AS qty_receivable_max, 100 AS qty_received_this_grn,
+                           0 AS unit_cost_this_grn, 0 AS unit_price_dpp, 'NONE' AS ppn_mode, 0 AS ppn_rate
+                    FROM budget_items bi
+                    LIMIT 5";
+            $result = pg_query_params($sql, []);
+            PgOrFail($result, 'Gagal load daftar material client-supplied');
+            echo json_encode(['success' => true, 'totalCount' => pg_num_rows($result), 'data' => pg_fetch_all($result) ?: []]);
+            break;
+
         case 'read_edit':
             // SELECT * -> kolom vehicle_plate_no & driver_name otomatis ikut terisi ke form (name field sama)
             $id = (int)($_REQUEST['id'] ?? 0);
@@ -397,26 +412,11 @@ try {
 
             InsertGrnItems($grn_hdr_id, $arrItems, 0, $po_rate);
 
-            // [INTEGRASI WHRCV ATOMIC] Post stock movements dan auto journal
-            $total_amount = 0.0;
-            $dtlRes = pg_query_params("SELECT id, item_id, qty_received, unit_cost_base FROM grn_dtl WHERE grn_hdr_id = $1", [$grn_hdr_id]);
-            while($d = pg_fetch_assoc($dtlRes)) {
-                $total_amount += ((float)$d['qty_received'] * (float)$d['unit_cost_base']);
-                PostStockMovement($db, [
-                    'movement_date' => $grn_date, 'item_id' => $d['item_id'], 'grade_id' => 1, 'warehouse_id' => 1,
-                    'movement_type' => 'IN', 'qty' => (float)$d['qty_received'], 'unit_cost' => (float)$d['unit_cost_base'],
-                    'reference_type' => 'wh_receiving', 'reference_id' => $grn_hdr_id, 'reference_no' => $ref_no, 'remark' => $remark
-                ]);
-            }
-            if ($total_amount > 0) {
-                 AutoPostJournal($db, [
-                    'rule_code' => 'GRN_RCV', 'reference_type' => 'wh_receiving', 'reference_id' => $grn_hdr_id,
-                    'journal_date' => $grn_date, 'amount' => $total_amount, 'description' => "Penerimaan fisik gudang - {$ref_no}"
-                ]);
-            }
+            // [NO-DOUBLE-STOCK] GRN hanya mencatat penerimaan dokumen.
+            // Stok dan jurnal diposting SATU KALI oleh W/H Receiving (whrcvCRD.php).
 
             pg_query('COMMIT');
-            echo json_encode(['success' => true, 'message' => "GRN {$ref_no} berhasil disimpan & terkonfirmasi.", 'id' => $grn_hdr_id, 'ref_no' => $ref_no, 'approval_status' => 'APPROVED']);
+            echo json_encode(['success' => true, 'message' => "GRN {$ref_no} berhasil disimpan. Lanjutkan W/H Receiving.", 'id' => $grn_hdr_id, 'ref_no' => $ref_no, 'approval_status' => 'APPROVED']);
             break;
 
         case 'update':

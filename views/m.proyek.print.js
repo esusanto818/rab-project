@@ -37,11 +37,12 @@ document.getElementById('btnPrint').onclick=function(){window.print();};
 document.getElementById('btnClose').onclick=function(){window.close();};
 if (mode === 'tasks') {
  if (!projectId) {content.innerHTML='<p>ID proyek tidak valid.</p>';return;}
- Promise.all([request({task:'read_one',id:projectId}),request({task:'read_tasks',project_id:projectId})]).then(function(res){
-  var p=res[0].data||{}, tasks=res[1].data||[];
-  document.getElementById('title').textContent='Rincian Task Proyek';
-  document.getElementById('subtitle').textContent=p.name||'Proyek';
-  content.innerHTML='<h2>'+esc(p.name)+'</h2><div class="meta"><div><b>Klien:</b> '+esc(p.client_name)+'</div><div><b>PIC / PM:</b> '+esc(p.pic_name)+'</div><div><b>Lokasi:</b> '+esc(p.location_name||p.location)+'</div><div><b>Status:</b> '+esc(p.status)+'</div><div><b>Tanggal Mulai:</b> '+date(p.start_date)+'</div><div><b>Tanggal Selesai:</b> '+date(p.end_date)+'</div></div><h2>Daftar Task</h2>'+taskRows(tasks);
+ Promise.all([request({task:'read'}),request({task:'read_tasks',project_id:projectId})]).then(function(res){
+  var list=res[0].data||[], p={}, tasks=res[1].data||[];
+  for (var i=0; i<list.length; i++) { if (parseInt(list[i].id,10)===projectId) { p=list[i]; break; } }
+  document.getElementById('title').textContent='Rincian Task Proyek: '+(p.name||'Proyek');
+  document.getElementById('subtitle').textContent='Nilai Kontrak: Rp '+money(p.contract_value)+' | Budget: '+esc(p.budget_currency_code||'IDR')+' '+money(p.budget);
+  content.innerHTML='<div class="meta"><div><b>Nama Proyek:</b> '+esc(p.name)+'</div><div><b>Klien:</b> '+esc(p.client_name)+'</div><div><b>PIC / PM:</b> '+esc(p.pic_name)+'</div><div><b>Lokasi:</b> '+esc(p.location_name||p.location)+'</div><div><b>Tanggal Mulai:</b> '+date(p.start_date)+'</div><div><b>Tanggal Selesai:</b> '+date(p.end_date)+'</div><div><b>Status:</b> '+esc(p.status)+'</div><div><b>Progress:</b> '+esc(p.progress||0)+'%</div></div><h2>Daftar Task</h2>'+taskRows(tasks);
  }).catch(function(e){content.innerHTML='<p>Gagal memuat data: '+esc(e.message)+'</p>';});
 } else {
  request({task:'read'}).then(function(res){var rows=res.data||[];document.getElementById('title').textContent='Daftar Seluruh Proyek';document.getElementById('subtitle').textContent='Jumlah proyek: '+rows.length;content.innerHTML=projectRows(rows);}).catch(function(e){content.innerHTML='<p>Gagal memuat data: '+esc(e.message)+'</p>';});

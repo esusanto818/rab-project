@@ -1,0 +1,2103 @@
+     }
+            }
+
+            SpRecalcInvoicePaid($db, array_merge($oldInvoiceIds, array_keys($alloc)));
+
+            PostSupplierPaymentJournal($db, $id, $oldPayNo, $payDate, $accountId, $allocatedTotal, $excessAmount, $depositApplied);
+
+            SpAssertDepositNotNegative($db, $before);
+
+            $db->commit();
+            echo json_encode(['success' => true, 'message' => "Pembayaran {$oldPayNo} berhasil diperbarui."]);
+
+        } catch (Exception $e) {
+            if ($db->inTransaction()) {
+                try { $db->rollBack(); } catch (Exception $ex) {}
+            }
+            // [ERROR-001 PATCH] Detail exception hanya ke log server; klien menerima pesan generik.
+            error_log('[supplier.paymentCRD][update] ' . $e->getMessage());
+            echo json_encode(['success' => false, 'message' => 'Terjadi kesalahan saat memperbarui pembayaran. Detail sudah dicatat di log server.']);
+            exit;
+        }
+        break;
+
+    // ------------------------------------------------------------
+    // 6. DELETE
+    // ------------------------------------------------------------
+    case 'delete':
+        $access = intval($_SESSION['FormAccess'] ?? 0);
+        if ($access < 4) {
+            echo json_encode(['success' => false, 'message' => 'Akses ditolak.']);
+            exit;
+        }
+
+        $id = intval($_POST['id'] ?? 0);
+        if ($id <= 0) {
+            echo json_encode(['success' => false, 'message' => 'ID data tidak valid.']);
+            exit;
+        }
+
+        if ($db->inTransaction()) {
+            try { $db->rollBack(); } catch (Exception $ex) {}
+        }
+
+        try {
+            $db->beginTransaction();
+
+            $stmtOldPay = $db->prepare("SELECT payment_no, supplier_id FROM supplier_payments WHERE id = :id FOR UPDATE");
+            $stmtOldPay->execute(['id' => $id]);
+            $oldPay = $stmtOldPay->fetch(PDO::FETCH_ASSOC);
+            if (!$oldPay) {
+                throw new Exception("Data pembayaran tidak ditemukan.");
+            }
+            $oldPayNo = $oldPay['payment_no'];
+            $delSupplierId = intval($oldPay['supplier_id']);
+
+            SpLockSupplier($db, $delSupplierId);
+            $before = [$delSupplierId => GetSupplierDepositBalance($db, $delSupplierId)];
+
+            $stmtOldItems = $db->prepare("SELECT invoice_id FROM supplier_payment_items WHERE supplier_payment_id = :id");
+            $stmtOldItems->execute(['id' => $id]);
+            $oldInvoiceIds = array_map('intval', $stmtOldItems->fetchAll(PDO::FETCH_COLUMN));
+            SpLockInvoices($db, $oldInvoiceIds);
+
+            ReverseSupplierPaymentJournal($db, $id);
+
+            $stmtDelItems = $db->prepare("DELETE FROM supplier_payment_items WHERE supplier_payment_id = :id");
+            $stmtDelItems->execute(['id' => $id]);
+
+            $stmtDelHeader = $db->prepare("DELETE FROM supplier_payments WHERE id = :id");
+            $stmtDelHeader->execute(['id' => $id]);
+
+            SpRecalcInvoicePaid($db, $oldInvoiceIds);
+
+            // uang muka dari pembayaran ini mungkin sudah dipakai pembayaran lain
+            SpAssertDepositNotNegative($db, $before);
+
+            $db->commit();
+            echo json_encode(['success' => true, 'message' => "Pembayaran {$oldPayNo} berhasil dihapus & jurnal dibatalkan."]);
+
+        } catch (Exception $e) {
+            if ($db->inTransaction()) {
+                try { $db->rollBack(); } catch (Exception $ex) {}
+            }
+            // [ERROR-001 PATCH] Detail exception hanya ke log server; klien menerima pesan generik.
+            error_log('[supplier.paymentCRD][delete] ' . $e->getMessage());
+            echo json_encode(['success' => false, 'message' => 'Terjadi kesalahan saat menghapus pembayaran. Detail sudah dicatat di log server.']);
+            exit;
+        }
+        break;
+
+    default:
+        echo json_encode(['success' => false, 'message' => 'Task tidak dikenali.']);
+}
+
+// ==================================================================
+// HELPER LOKAL
+// ==================================================================
+function PostSupplierPaymentJournal($db, $paymentId, $paymentNo, $payDate, $cashAccountId, $allocatedTotal, $excessAmount, $depositApplied = 0) {
+    $cashPortionAp = round($allocatedTotal - $depositApplied, 2);
+
+    // (0) Porsi yang dilunasi pakai saldo deposit di supplier -> Debit
+    //     Hutang Usaha (2100, fixed) / Kredit Uang Muka Pembelian (1400,
+    //     fixed). Tidak ada akun yang perlu di-override di sini.
+    if ($depositApplied > 0) {
+        $resultDep = AutoPostJournal($db, [
+            'rule_code'      => 'SUP_PAY_DEP',
+            'reference_type' => 'supplier_payment',
+            'reference_id'   => $paymentId,
+            'journal_date'   => $payDate,
+            'amount'         => $depositApplied,
+            'description'    => 'Pelunasan Hutang Pakai Deposit ' . $paymentNo,
+        ]);
+        if (!$resultDep['success']) {
+            throw new Exception($resultDep['message']);
+        }
+    }
+
+    // (1) Porsi yang mengurangi Hutang Usaha pakai kas/bank -> Debit Hutang Usaha (fixed) / Kredit Kas-Bank (override)
+    if ($cashPortionAp > 0) {
+        $resultAp = AutoPostJournal($db, [
+            'rule_code'         => 'SUP_PAY_AP',
+            'reference_type'    => 'supplier_payment',
+            'reference_id'      => $paymentId,
+            'journal_date'      => $payDate,
+            'amount'            => $cashPortionAp,
+            'description'       => 'Pembayaran Hutang ' . $paymentNo,
+            'credit_account_id' => $cashAccountId, // akun Kas/Bank pilihan user
+        ]);
+        if (!$resultAp['success']) {
+            throw new Exception($resultAp['message']);
+        }
+    }
+
+    // (2) Porsi lebih bayar -> Debit Uang Muka Pembelian (fixed) / Kredit Kas-Bank (override)
+    if ($excessAmount > 0) {
+        $resultAdv = AutoPostJournal($db, [
+            'rule_code'         => 'SUP_PAY_ADV',
+            'reference_type'    => 'supplier_payment',
+            'reference_id'      => $paymentId,
+            'journal_date'      => $payDate,
+            'amount'            => $excessAmount,
+            'description'       => 'Uang Muka Pembelian dari Pembayaran ' . $paymentNo,
+            'credit_account_id' => $cashAccountId, // akun Kas/Bank pilihan user
+        ]);
+        if (!$resultAdv['success']) {
+            throw new Exception($resultAdv['message']);
+        }
+    }
+
+    if ($allocatedTotal <= 0 && $excessAmount <= 0 && $depositApplied <= 0) {
+        throw new Exception('Tidak ada nominal untuk diposting ke jurnal.');
+    }
+}
+
+function ReverseSupplierPaymentJournal($db, $paymentId) {
+    // Kedua rule (AP & Advance) sama-sama pakai reference_type
+    // 'supplier_payment' -- satu panggilan ini menghapus keduanya sekaligus.
+    ReverseJournalByReference($db, 'supplier_payment', $paymentId);
+}
+
+/*
+  Hitung saldo deposit tersedia di seorang supplier, langsung dari
+  journal_lines (net debit-kredit akun 1400 Uang Muka Pembelian), dilacak
+  lewat reference_type='supplier_payment' + reference_id = id di
+  supplier_payments milik supplier ini.
+*/
+function GetSupplierDepositBalance($db, $supplierId) {
+    $sql = "
+        SELECT COALESCE(SUM(jl.debit - jl.credit), 0) AS balance
+        FROM journal_lines jl
+        JOIN journal_entries je ON je.id = jl.journal_id
+        JOIN chart_of_accounts coa ON coa.id = jl.account_id AND coa.account_code = '1400'
+        WHERE je.reference_type = 'supplier_payment'
+          AND je.reference_id IN (
+              SELECT id FROM supplier_payments WHERE supplier_id = :supplier_id
+          )
+    ";
+    $stmt = $db->prepare($sql);
+    $stmt->execute(['supplier_id' => $supplierId]);
+    $balance = floatval($stmt->fetchColumn());
+    return round($balance, 2);
+}
+
+
+// ==================================================================
+// HELPER TAMBAHAN (validasi server, penguncian, hitung ulang paid_amount)
+// ==================================================================
+
+/** Placeholder :p0,:p1,... untuk klausa IN. */
+function SpInList(array $ids, $prefix, array &$params) {
+    $ph = [];
+    foreach (array_values($ids) as $i => $v) {
+        $ph[] = ':' . $prefix . $i;
+        $params[$prefix . $i] = (int)$v;
+    }
+    return implode(',', $ph);
+}
+
+/** Nomor referensi satu-transaksi (lihat CreateRefNoDb di function.all.php); fallback ke CreateRefNo. */
+function SpNextRefNo($db, $table, $column, $prefix) {
+    $no = function_exists('CreateRefNoDb')
+        ? CreateRefNoDb($db, $table, $column, $prefix)
+        : CreateRefNo($table, $column, $prefix);
+    if ($no === '' || $no === null) {
+        throw new Exception('Gagal generate nomor dokumen (' . $prefix . ').');
+    }
+    return $no;
+}
+
+/** Kunci per supplier selama transaksi (advisory lock, lepas otomatis saat COMMIT/ROLLBACK). */
+function SpLockSupplier($db, $supplierId) {
+    $supplierId = intval($supplierId);
+    if ($supplierId <= 0) { return; }
+    $st = $db->prepare("SELECT pg_advisory_xact_lock(7101, CAST(:sid AS integer))");
+    $st->execute(['sid' => $supplierId]);
+}
+
+/** Baris items dari browser -> [invoice_id => nominal]. Baris kosong dilewati; invoice dobel ditolak. */
+function SpNormalizeItems($items) {
+    $alloc = [];
+    // [MASS-001/002 PATCH] Validasi struktur ketat: elemen harus array dengan kunci
+    // invoice_id & amount_paid numerik; tipe/skema lain ditolak sebelum dipakai.
+    if (!is_array($items)) {
+        throw new Exception('Format data alokasi invoice (arrItems) tidak valid.');
+    }
+    foreach ($items as $n => $it) {
+        if (!is_array($it)
+            || !isset($it['invoice_id']) || !is_numeric($it['invoice_id'])
+            || !isset($it['amount_paid']) || !is_numeric($it['amount_paid'])) {
+            throw new Exception('Baris ' . ((int)$n + 1) . ': struktur alokasi tidak valid (invoice_id & amount_paid wajib numerik).');
+        }
+        $invId = intval($it['invoice_id']);
+        $amt   = round(floatval($it['amount_paid']), 2);
+        if ($invId <= 0 || $amt <= 0) { continue; }
+        if (isset($alloc[$invId])) {
+            throw new Exception('Invoice yang sama tidak boleh muncul dua kali dalam satu pembayaran.');
+        }
+        $alloc[$invId] = $amt;
+    }
+    return $alloc;
+}
+
+/** Kunci baris invoice (urut id). Bila $supplierId > 0, hanya invoice milik supplier tsb yang dikunci (anti-IDOR). */
+function SpLockInvoices($db, array $ids, $supplierId = 0) {
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+    if (empty($ids)) { return; }
+    sort($ids);
+    $params = [];
+    $in = SpInList($ids, 'l', $params);
+    $sql = "SELECT id FROM purchase_invoice_hdr WHERE id IN ($in)";
+    if (intval($supplierId) > 0) {
+        $sql .= " AND supplier_id = :lsid";
+        $params['lsid'] = intval($supplierId);
+    }
+    $sql .= " ORDER BY id FOR UPDATE";
+    $st = $db->prepare($sql);
+    $st->execute($params);
+}
+
+/**
+ * Invoice harus ada, milik supplier yang dipilih, dan nominal <= sisa tagihan.
+ * Sisa = total - SUM(item pembayaran yang ada di DB saat ini); pada update, item lama
+ * pembayaran ini sudah dihapus lebih dulu, jadi hanya pembayaran LAIN yang dihitung.
+ */
+function SpValidateAllocations($db, $supplierId, array $alloc) {
+    if (empty($alloc)) { return; }
+    $supplierId = intval($supplierId);
+    $ids = array_keys($alloc);
+    // Kunci HANYA invoice milik supplier yang dipilih agar user tidak bisa
+    // mengunci/mengalokasikan invoice milik supplier lain (anti-IDOR).
+    SpLockInvoices($db, $ids, $supplierId);
+
+    $params = [];
+    $in = SpInList($ids, 'v', $params);
+    $params['vsid'] = $supplierId;
+    $st = $db->prepare("
+        SELECT inv.id, inv.inv_no, inv.supplier_id,
+               COALESCE(inv.total_amount, 0) AS total_amount,
+               COALESCE((SELECT SUM(i.amount_paid) FROM supplier_payment_items i WHERE i.invoice_id = inv.id), 0) AS paid_now
+        FROM purchase_invoice_hdr inv
+        WHERE inv.id IN ($in) AND inv.supplier_id = :vsid
+    ");
+    $st->execute($params);
+    $map = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) { $map[intval($r['id'])] = $r; }
+
+    foreach ($alloc as $invId => $amt) {
+        if (!isset($map[$invId])) {
+            throw new Exception("Invoice (id {$invId}) tidak ditemukan untuk supplier yang dipilih.");
+        }
+        $r = $map[$invId];
+        if (intval($r['supplier_id']) !== intval($supplierId)) {
+            throw new Exception("Invoice {$r['inv_no']} milik supplier yang berbeda dengan pembayaran ini.");
+        }
+        $outstanding = round((float)$r['total_amount'] - (float)$r['paid_now'], 2);
+        if ($amt > $outstanding + 0.01) {
+            throw new Exception("Pembayaran untuk invoice {$r['inv_no']} (Rp " . number_format($amt, 2) . ") melebihi sisa tagihan (Rp " . number_format($outstanding, 2) . ").");
+        }
+    }
+}
+
+/** paid_amount = SUM(item pembayaran). Idempotent, tidak ada GREATEST(0, ...) yang menyembunyikan selisih. */
+function SpRecalcInvoicePaid($db, array $ids) {
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+    if (empty($ids)) { return; }
+    sort($ids);
+    $params = [];
+    $in = SpInList($ids, 'r', $params);
+    $st = $db->prepare("
+        UPDATE purchase_invoice_hdr AS h
+           SET paid_amount = COALESCE((SELECT SUM(i.amount_paid) FROM supplier_payment_items i WHERE i.invoice_id = h.id), 0)
+         WHERE h.id IN ($in)
+    ");
+    $st->execute($params);
+}
+
+/**
+ * Saldo deposit supplier tidak boleh menjadi negatif akibat operasi ini.
+ * $before = [supplier_id => saldo sebelum operasi]. Bila saldo sudah negatif sebelumnya dan
+ * tidak bertambah buruk, operasi tetap diizinkan.
+ */
+function SpAssertDepositNotNegative($db, array $before) {
+    foreach ($before as $sid => $b) {
+        $after = GetSupplierDepositBalance($db, $sid);
+        if ($after < -0.01 && $after < $b - 0.01) {
+            throw new Exception("Saldo deposit supplier akan menjadi negatif (Rp " . number_format($after, 2) . "). Uang muka dari pembayaran ini sudah dipakai pembayaran lain -- batalkan/ubah pembayaran yang memakainya terlebih dahulu.");
+        }
+    }
+}
+
+
+================================================================================
+FOLDER    : /home/myadmin/proyekgmn-dev/php-crud
+NAMA FILE : whrcvCRD.php
+PATH      : /home/myadmin/proyekgmn-dev/php-crud/whrcvCRD.php
+================================================================================
+<?php
+require_once __DIR__ . '/../php-func/user.valid.php';
+/**
+ * whrcvCRD.php
+ * ============================================================
+ * Backend Controller untuk WH Receiving (Penerimaan Fisik Gudang)
+ * Mengontrol alur penerimaan barang berdasarkan GRN, pencatatan
+ * ke stock_movements, serta integrasi Auto Journal.
+ *
+ * PERBAIKAN (dari versi sebelumnya):
+ * - [FIX UTAMA] Versi lama memakai DUA KONEKSI/TRANSAKSI SEKALIGUS: pg_query
+ *   native (BEGIN/COMMIT) untuk header+detail, dan $db PDO (beginTransaction/
+ *   commit) untuk PostStockMovement()/AutoPostJournal(). Kalau salah satu sisi
+ *   gagal commit SETELAH sisi lain sudah berhasil, hasilnya header WH Rcv
+ *   tersimpan "posted" tapi detail/stok/jurnalnya hilang -- persis gejala
+ *   "total nilai 0.00, tidak ada item detail" yang muncul di produksi.
+ *   Sekarang SEMUA query (termasuk yang tadinya pg_query_params) memakai satu
+ *   koneksi PDO ($db) yang sama, satu transaksi tunggal.
+ * - m_bin_location -> bin_locations (perbaikan sebelumnya, dipertahankan).
+ * - Validasi "total qty diterima harus lebih dari 0" sekarang dicek SEBELUM
+ *   ada INSERT apa pun (dari total qty, bukan dari qty*unit_cost) -- supaya
+ *   item dengan unit_cost=0 (data GRN yang belum diisi harga) tetap valid
+ *   tersimpan, tidak keliru dianggap "tidak ada yang diterima".
+ *
+ * [CLIENT-SUPPLIED 2026-11-15 F-4.1] GRN untuk PO titipan klien (budget_items.material_source =
+ * 'CLIENT_SUPPLIED'): unit_cost DIPAKSA 0 server-side (dari grn_dtl.unit_cost_base yang sudah 0),
+ * stock_movements IN tetap ditulis (fisik masuk, terlacak), dan AutoPostJournal GRN_RCV DI-SKIP
+ * bila total_amount = 0 (bukan lempar exception).
+ *
+ * [FIX] Versi sebelumnya memuat BLOK TEMPELAN dari Master Proyek CRD (switch ($action) ... case 'read','save',
+ *   'delete' milik m_proyek) tepat sebelum kode ini. Untuk request ber-'task' blok itu mencetak
+ *   {"success":false,"message":"Aksi tidak valid!"} LALU kode WH Rcv mencetak respons asli -> dua JSON
+ *   tersambung, ExtJS gagal decode. Blok tempelan sudah dibuang.
+ *
+ * MULTI CURRENCY (sql/2026-10-01.grn_currency.sql):
+ *  - wh_receiving_dtl.unit_cost = harga per unit dalam MATA UANG DASAR, diambil dari grn_dtl.unit_cost_base
+ *    (server yang menentukan; unit_cost kiriman klien diabaikan). Inilah dasar layer FIFO, stock_movements,
+ *    dan jurnal GRN_RCV.
+ *  - unit_cost_txn / currency_id / exch_rate menyimpan harga & kurs asal sebagai jejak audit.
+ * ============================================================
+ */
+
+require_once __DIR__ . '/../php-func/function.all.php';
+require_once __DIR__ . '/../php-class/crudClass.php';
+
+if (session_status() === PHP_SESSION_NONE) { session_start(); }
+header('Content-Type: application/json');
+
+$task = $_REQUEST['task'] ?? '';
+if (empty($_SESSION['user_id']) || !is_numeric($_SESSION['user_id']) || (int)$_SESSION['user_id'] <= 0) { http_response_code(401); echo json_encode(['success'=>false,'message'=>'Sesi berakhir, silakan login ulang.']); exit; }
+$whrcvRequiredAccess = 1;
+if ($task === 'create') $whrcvRequiredAccess = 2;
+if ($task === 'reverse') $whrcvRequiredAccess = 4;
+if ((int)($_SESSION['FormAccess'] ?? 0) < $whrcvRequiredAccess) { http_response_code(403); echo json_encode(['success'=>false,'message'=>'Hak akses tidak mencukupi untuk penerimaan gudang.']); exit; }
+if (in_array($task, ['create', 'reverse'], true) && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'message' => 'Metode harus POST untuk transaksi penerimaan gudang.']);
+    exit;
+}
+$db   = new crud(); // PDO Connection (satu-satunya koneksi yang dipakai file ini)
+
+function PrepOrFail($stmt, $context = '') {
+    if ($stmt === false) {
+        throw new Exception(($context ? "[{$context}] " : '') . 'Query gagal dijalankan.');
+    }
+    return $stmt;
+}
+
+/** SELECT dan fetchAll dalam satu langkah. */
+function fetchAll($db, $sql, array $params = [], $ctx = '') {
+    $stmt = $db->prepare($sql);
+    PrepOrFail($stmt, $ctx);
+    $stmt->execute($params);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/** SELECT dan fetch satu baris. */
+function fetchOne($db, $sql, array $params = [], $ctx = '') {
+    $stmt = $db->prepare($sql);
+    PrepOrFail($stmt, $ctx);
+    $stmt->execute($params);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $row === false ? null : $row;
+}
+
+/** INSERT/UPDATE/DELETE biasa (tanpa perlu baris kembalian). */
+function execSql($db, $sql, array $params = [], $ctx = '') {
+    $stmt = $db->prepare($sql);
+    PrepOrFail($stmt, $ctx);
+    $stmt->execute($params);
+    return $stmt;
+}
+
+try {
+    switch ($task) {
+
+        case 'list_grn_receivable':
+            $sql = "SELECT g.id, g.ref_no, g.grn_date, g.status,
+                           g.approval_status,  -- [GAP #7] GRN Approval Gate
+                           s.name AS supplier_name,
+                           UPPER(TRIM(cur.init)) AS currency_code, COALESCE(NULLIF(g.exch_rate,0),1) AS exch_rate
+                    FROM grn_hdr g
+                    LEFT JOIN m_suppliers s ON s.id = g.supplier_id
+                    LEFT JOIN m_currency cur ON cur.id = g.currency_id
+                    JOIN grn_dtl gd ON gd.grn_hdr_id = g.id
+                    LEFT JOIN (
+                        SELECT d.grn_dtl_id, SUM(d.qty_received) AS qty_wh_sum
+                        FROM wh_receiving_dtl d
+                        JOIN wh_receiving_hdr h ON h.id = d.wh_receiving_hdr_id AND h.status = 'posted'
+                        GROUP BY d.grn_dtl_id
+                    ) wd ON wd.grn_dtl_id = gd.id
+                    WHERE g.status IN ('open','partial')
+                      AND g.approval_status = 'APPROVED'  -- [GAP #7] Hanya GRN yang sudah disetujui
+                    GROUP BY g.id, g.ref_no, g.grn_date, g.status, g.approval_status, s.name, cur.init, g.exch_rate
+                    HAVING SUM(gd.qty_received) - COALESCE(SUM(wd.qty_wh_sum), 0) > 0.0001
+                    ORDER BY g.grn_date DESC";
+            echo json_encode(['success' => true, 'data' => fetchAll($db, $sql, [], 'list_grn_receivable')]);
+            break;
+
+        case 'load_grn_dtl':
+            $grn_hdr_id = (int)($_REQUEST['grn_hdr_id'] ?? 0);
+            $sql = "SELECT gd.id AS grn_dtl_id, gd.item_id, gd.item_name,
+                           gd.lot_no, gd.expiry_date, gd.qty_received AS qty_grn, gd.grade_id, gd.unit_cost,
+                           COALESCE(NULLIF(gd.unit_cost_base, 0), gd.unit_cost * COALESCE(NULLIF(g.exch_rate,0), 1)) AS unit_cost_base,
+                           COALESCE(wd.qty_wh_sum, 0) AS qty_wh_received,
+                           (gd.qty_received - COALESCE(wd.qty_wh_sum, 0)) AS qty_remaining
+                    FROM grn_dtl gd
+                    LEFT JOIN (
+                        SELECT d.grn_dtl_id, SUM(d.qty_received) AS qty_wh_sum
+                        FROM wh_receiving_dtl d
+                        JOIN wh_receiving_hdr h ON h.id = d.wh_receiving_hdr_id AND h.status = 'posted'
+                        GROUP BY d.grn_dtl_id
+                    ) wd ON wd.grn_dtl_id = gd.id
+                    JOIN grn_hdr g ON g.id = gd.grn_hdr_id
+                    WHERE gd.grn_hdr_id = :grn_hdr_id
+                      AND (gd.qty_received - COALESCE(wd.qty_wh_sum, 0)) > 0.0001
+                    ORDER BY gd.id";
+            $data = fetchAll($db, $sql, ['grn_hdr_id' => $grn_hdr_id], 'load_grn_dtl');
+            $curInfo = fetchOne($db,
+                "SELECT UPPER(TRIM(c.init)) AS code, COALESCE(NULLIF(g.exch_rate,0), 1) AS exch_rate
+                   FROM grn_hdr g LEFT JOIN m_currency c ON c.id = g.currency_id WHERE g.id = :id",
+                ['id' => $grn_hdr_id], 'load_grn_dtl currency');
+            $baseCode = 'IDR';
+            if (fetchOne($db, "SELECT to_regclass('public.finance_settings') AS t", [], 'cek finance_settings')['t']) {
+                $b = fetchOne($db, "SELECT UPPER(TRIM(c.init)) AS code FROM finance_settings f JOIN m_currency c ON c.id = f.base_currency_id WHERE f.id = 1", [], 'base currency');
+                if ($b && $b['code']) $baseCode = $b['code'];
+            }
+            echo json_encode(['success' => true, 'totalCount' => count($data), 'data' => $data,
+                              'currency' => ['code' => ($curInfo['code'] ?? null) ?: $baseCode, 'base_code' => $baseCode,
+                                             'exch_rate' => (float)($curInfo['exch_rate'] ?? 1)]]);
+            break;
+
+        case 'list_bin_locations':
+            $warehouse_id = (int)($_REQUEST['warehouse_id'] ?? 0);
+            $sql = "SELECT id, code, name, zone, rack, level
+                    FROM bin_locations
+                    WHERE warehouse_id = :warehouse_id AND active IS TRUE
+                    ORDER BY code";
+            echo json_encode(['success' => true, 'data' => fetchAll($db, $sql, ['warehouse_id' => $warehouse_id], 'list_bin_locations')]);
+            break;
+
+        case 'list_warehouses':
+            $sql = "SELECT id, code AS init, name
+                    FROM warehouses
+                    WHERE active IS TRUE AND id IN (SELECT warehouse_id FROM bin_locations WHERE active IS TRUE)
+                    ORDER BY name";
+            echo json_encode(['success' => true, 'data' => fetchAll($db, $sql, [], 'list_warehouses')]);
+            break;
+
+        case 'list':
+            $sql = "SELECT w.id, w.ref_no, w.received_date, w.status,
+                           wh.name AS warehouse_name, g.ref_no AS grn_ref_no,
+                           g.supplier_do_no,      -- [NEW] No. DO Supplier (dari GRN, read-only)
+                           s.name AS supplier_name,
+                           (SELECT COALESCE(SUM(qty_received * unit_cost), 0)
+                            FROM wh_receiving_dtl d
+                            WHERE d.wh_receiving_hdr_id = w.id) AS total_amount,
+                           (SELECT COALESCE(SUM(qty_received * COALESCE(unit_cost_txn, unit_cost)), 0)
+                            FROM wh_receiving_dtl d
+                            WHERE d.wh_receiving_hdr_id = w.id) AS total_txn,
+                           UPPER(TRIM(cur.init)) AS currency_code
+                    FROM wh_receiving_hdr w
+                    JOIN grn_hdr g ON g.id = w.grn_hdr_id
+                    LEFT JOIN m_currency cur ON cur.id = g.currency_id
+                    LEFT JOIN m_suppliers s ON s.id = g.supplier_id
+                    LEFT JOIN warehouses wh ON wh.id = w.warehouse_id
+                    ORDER BY w.received_date DESC, w.id DESC";
+            $all = fetchAll($db, $sql, [], 'list');
+            echo json_encode(['success' => true, 'totalCount' => count($all), 'data' => $all]);
+            break;
+
+        case 'read_edit':
+            $id = (int)($_REQUEST['id'] ?? 0);
+            $hdr = fetchOne($db, "SELECT * FROM wh_receiving_hdr WHERE id = :id", ['id' => $id], 'read_edit hdr');
+            if (!$hdr) throw new Exception('Data tidak ditemukan');
+
+            $hdr['items'] = fetchAll($db,
+                "SELECT d.*, b.code AS bin_code, b.name AS bin_name
+                   FROM wh_receiving_dtl d
+                   LEFT JOIN bin_locations b ON b.id = d.bin_location_id
+                  WHERE d.wh_receiving_hdr_id = :id
+                  ORDER BY d.id",
+                ['id' => $id], 'read_edit dtl');
+
+            $curRow = fetchOne($db,
+                "SELECT UPPER(TRIM(c.init)) AS code FROM grn_hdr g LEFT JOIN m_currency c ON c.id = g.currency_id WHERE g.id = :id",
+                ['id' => $hdr['grn_hdr_id']], 'read_edit currency');
+            $hdr['currency_code'] = $curRow['code'] ?? null;
+
+            echo json_encode(['success' => true, 'data' => $hdr]);
+            break;
+
+        case 'create':
+            $grn_hdr_id    = (int)($_REQUEST['grn_hdr_id'] ?? 0);
+            $warehouse_id  = (int)($_REQUEST['warehouse_id'] ?? 0);
+            $default_bin_id = !empty($_REQUEST['default_bin_location_id']) ? (int)$_REQUEST['default_bin_location_id'] : null;
+            $received_date = $_REQUEST['received_date'] ?? date('Y-m-d');
+            $remark        = $_REQUEST['remark'] ?? null;
+            $received_by   = $_SESSION['user_id'] ?? null;
+            $items         = json_decode($_REQUEST['items'] ?? '[]', true);
+
+            if (!$grn_hdr_id) throw new Exception('GRN belum dipilih');
+            if (!$warehouse_id) throw new Exception('Gudang penerima belum dipilih');
+            if (empty($items)) throw new Exception('Minimal 1 item harus diisi qty diterima');
+
+            $totalQtyCheck = 0.0;
+            foreach ($items as &$itRef) {
+                $totalQtyCheck += (float)($itRef['qty_received'] ?? 0);
+                if (empty($itRef['bin_location_id']) && $default_bin_id) {
+                    $itRef['bin_location_id'] = $default_bin_id;
+                }
+            }
+            unset($itRef);
+            if ($totalQtyCheck <= 0) {
+                throw new Exception('Total qty diterima harus lebih dari 0');
+            }
+
+            // [GAP #7] Check GRN approval status before allowing WH Receiving
+            $grnApproval = fetchOne($db,
+                "SELECT approval_status, ref_no FROM grn_hdr WHERE id = :id",
+                ['id' => $grn_hdr_id], 'check GRN approval for WH Receiving');
+            if (!$grnApproval) throw new Exception('GRN tidak ditemukan');
+            if ($grnApproval['approval_status'] !== 'APPROVED') {
+                throw new Exception('GRN ' . $grnApproval['ref_no'] . ' belum disetujui (status approval: ' . $grnApproval['approval_status'] . '). Hanya GRN dengan status APPROVED yang dapat diterima ke gudang (WH Receiving).');
+            }
+
+            // Split bin: satu baris GRN boleh dipecah ke beberapa bin (beberapa baris dengan grn_dtl_id sama).
+            // Aturan: tiap baris hasil pecahan wajib punya bin, bin tidak boleh dobel pada item yang sama,
+            // dan bin harus milik gudang penerima. Total qty per baris GRN tetap dijaga oleh cek sisa di bawah.
+            $perDtl = []; $usedBins = [];
+            foreach ($items as $it) {
+                if ((float)($it['qty_received'] ?? 0) <= 0) continue;
+                $perDtl[(int)$it['grn_dtl_id']][] = $it;
+            }
+            foreach ($perDtl as $rowsOfDtl) {
+                if (count($rowsOfDtl) < 2) continue;
+                $seenBin = [];
+                foreach ($rowsOfDtl as $r) {
+                    $b = !empty($r['bin_location_id']) ? (int)$r['bin_location_id'] : 0;
+                    if (!$b) throw new Exception("Item {$r['item_name']} dipecah ke beberapa baris: Bin Location wajib diisi di setiap baris.");
+                    if (isset($seenBin[$b])) throw new Exception("Item {$r['item_name']}: bin yang sama dipakai dua kali. Gabungkan qty-nya ke satu baris.");
+                    $seenBin[$b] = true;
+                }
+            }
+            foreach ($items as $it) {
+                if ((float)($it['qty_received'] ?? 0) > 0 && !empty($it['bin_location_id'])) $usedBins[(int)$it['bin_location_id']] = true;
+            }
+            if ($usedBins) {
+                $ph = []; $binParams = ['wh' => $warehouse_id]; $bn = 0;
+                foreach (array_keys($usedBins) as $bId) { $ph[] = ':b' . $bn; $binParams['b' . $bn] = $bId; $bn++; }
+                $okBins = fetchAll($db, "SELECT id FROM bin_locations WHERE warehouse_id = :wh AND id IN (" . implode(',', $ph) . ")", $binParams, 'cek bin location');
+                if (count($okBins) !== count($usedBins)) throw new Exception('Ada Bin Location yang bukan milik gudang penerima.');
+            }
+
+            
+            // [G2-02] Validasi Periode Akuntansi
+            if (function_exists('po_period_open') && !po_period_open($db, $received_date)) {
+                throw new Exception('Periode akuntansi untuk tanggal ' . $received_date . ' sudah ditutup.');
+            }
+$db->beginTransaction();
+            try {
+                $ref_no = function_exists('CreateRefNoDb')
+                    ? CreateRefNoDb($db, 'wh_receiving_hdr', 'ref_no', 'WHR')
+                    : CreateRefNo('wh_receiving_hdr', 'ref_no', 'WHR');
+                if ($ref_no === '' || $ref_no === null) throw new Exception('Gagal generate No. Ref WH Rcv.');
+
+                $wh_receiving_hdr_id = (int)fetchOne($db,
+                    "INSERT INTO wh_receiving_hdr
+                        (ref_no, grn_hdr_id, warehouse_id, received_date, remark, received_by, status, created_at)
+                     VALUES (:ref_no, :grn_hdr_id, :warehouse_id, :received_date, :remark, :received_by, 'posted', NOW())
+                     RETURNING id",
+                    [
+                        'ref_no' => $ref_no, 'grn_hdr_id' => $grn_hdr_id, 'warehouse_id' => $warehouse_id,
+                        'received_date' => $received_date, 'remark' => $remark, 'received_by' => $received_by
+                    ],
+                    'insert wh_receiving_hdr')['id'];
+                execSql($db, "UPDATE wh_receiving_hdr SET owner_type = :ot WHERE id = :id", [":ot" => $ownerType, ":id" => $wh_receiving_hdr_id]);
+
+                $total_amount = 0.0;
+
+                foreach ($items as $it) {
+                    $qty = (float)($it['qty_received'] ?? 0);
+                    if ($qty <= 0) continue;
+
+                    $chk = fetchOne($db,
+                        "SELECT (gd.qty_received - COALESCE(wd.qty_wh_sum,0)) AS qty_remaining, gd.grade_id,
+                                gd.lot_no AS grn_lot_no, gd.expiry_date AS grn_expiry_date, gd.unit_cost AS unit_cost_txn,
+                                COALESCE(NULLIF(gd.unit_cost_base, 0), gd.unit_cost * COALESCE(NULLIF(g.exch_rate,0), 1)) AS unit_cost_base,
+                                g.currency_id, COALESCE(NULLIF(g.exch_rate,0), 1) AS exch_rate,
+                                COALESCE(bi.material_source, 'COMPANY') AS material_source
+                        FROM grn_dtl gd
+                        LEFT JOIN (
+                            SELECT d.grn_dtl_id, SUM(d.qty_received) AS qty_wh_sum
+                            FROM wh_receiving_dtl d
+                            JOIN wh_receiving_hdr h ON h.id = d.wh_receiving_hdr_id AND h.status = 'posted'
+                            WHERE d.grn_dtl_id = :grn_dtl_id_1
+                            GROUP BY d.grn_dtl_id
+                        ) wd ON wd.grn_dtl_id = gd.id
+                        LEFT JOIN grn_hdr g ON g.id = gd.grn_hdr_id
+                        LEFT JOIN public.po_items pi ON pi.id = gd.po_item_id
+                        LEFT JOIN public.budget_items bi ON bi.id = pi.budget_item_id
+                        WHERE gd.id = :grn_dtl_id_2 AND gd.grn_hdr_id = :grn_hdr_id
+                        FOR UPDATE OF gd",
+                        ['grn_dtl_id_1' => $it['grn_dtl_id'], 'grn_dtl_id_2' => $it['grn_dtl_id'], 'grn_hdr_id' => $grn_hdr_id], 'cek sisa qty GRN');
+                    if (!$chk) throw new Exception('Baris GRN tidak ditemukan (grn_dtl_id=' . $it['grn_dtl_id'] . ')');
+                    if ($qty > (float)$chk['qty_remaining'] + 0.0001) {
+                        throw new Exception("Qty WH Rcv untuk {$it['item_name']} ({$qty}) melebihi sisa GRN (" . round((float)$chk['qty_remaining'], 4) . ")");
+                    }
+
+                    // Biaya MATA UANG DASAR ditentukan server dari GRN (unit_cost kiriman klien diabaikan)
+                    // [CLIENT-SUPPLIED 2026-11-15 F-4.1] titipan klien: biaya DIPAKSA 0 (grn_dtl.unit_cost_base
+                    // sudah 0 karena InsertGrnItems memaksa unit_cost=0); stok fisik tetap masuk (IN).
+                    $isClientSupplied = strtoupper(trim((string)($chk['material_source'] ?? 'COMPANY'))) === 'CLIENT_SUPPLIED';
+                    $cost    = $isClientSupplied ? 0.0 : round((float)$chk['unit_cost_base'], 4);
+                    $ownerType = $isClientSupplied ? 'CLIENT_SUPPLIED' : 'OWNED';
+                    $total_amount += round($qty * $cost, 2);
+                    $costTxn = (float)$chk['unit_cost_txn'];
+                    $grade_id = !empty($it['grade_id']) ? $it['grade_id'] : $chk['grade_id'];
+
+                    execSql($db,
+                        "INSERT INTO wh_receiving_dtl
+                            (wh_receiving_hdr_id, grn_dtl_id, item_id, item_name, qty_received, unit_cost,
+                             unit_cost_txn, currency_id, exch_rate,
+                             bin_location_id, lot_no, expiry_date, grade_id, remark)
+                         VALUES (:hdr_id, :grn_dtl_id, :item_id, :item_name, :qty, :cost,
+                                 :cost_txn, :currency_id, :exch_rate,
+                                 :bin_location_id, :lot_no, :expiry_date, :grade_id, :remark)",
+                        [
+                            'hdr_id' => $wh_receiving_hdr_id, 'grn_dtl_id' => $it['grn_dtl_id'],
+                            'item_id' => $it['item_id'], 'item_name' => $it['item_name'],
+                            'qty' => $qty, 'cost' => $cost,
+                            'cost_txn' => $costTxn, 'currency_id' => $chk['currency_id'], 'exch_rate' => (float)$chk['exch_rate'],
+                            'bin_location_id' => $it['bin_location_id'] ?? null, 'lot_no' => !empty($chk['grn_lot_no']) ? $chk['grn_lot_no'] : ($it['lot_no'] ?? null), 'expiry_date' => !empty($chk['grn_expiry_date']) ? $chk['grn_expiry_date'] : ($it['expiry_date'] ?? null),
+                            'grade_id' => $grade_id, 'remark' => $it['remark'] ?? null
+                        ],
+                        'insert wh_receiving_dtl');
+
+                    PostStockMovement($db, [
+                        'movement_date'  => $received_date,
+                        'item_id'        => $it['item_id'],
+                        'grade_id'       => $grade_id,
+                        'warehouse_id'   => $warehouse_id,
+                        'movement_type'  => 'IN',
+                        'qty'            => $qty,
+                        'unit_cost'      => $cost,
+                        'reference_type' => 'wh_receiving',
+                        'reference_id'   => $wh_receiving_hdr_id,
+                        'reference_no'   => $ref_no,
+                        'remark'         => $it['remark'] ?? 'Terima Fisik Gudang'
+                    ]);
+                }
+
+                // [CLIENT-SUPPLIED 2026-11-15 F-4.1] jurnal rupiah GRN_RCV hanya untuk nilai > 0.
+                // Titipan klien (unit_cost dipaksa 0) -> total_amount = 0 -> jurnal DI-SKIP (bukan error),
+                // sesuai komentar baris 22 ("item dengan unit_cost=0 tetap valid tersimpan").
+                if ($total_amount > 0) {
+                    $journalResult = AutoPostJournal($db, [
+                        'rule_code'      => 'GRN_RCV',
+                        'reference_type' => 'wh_receiving',
+                        'reference_id'   => $wh_receiving_hdr_id,
+                        'journal_date'   => $received_date,
+                        'amount'         => round($total_amount, 2),
+                        'description'    => "Penerimaan fisik gudang - {$ref_no}"
+                    ]);
+                    if (empty($journalResult['success'])) {
+                        throw new Exception('Gagal posting jurnal: ' . ($journalResult['message'] ?? 'tanpa pesan'));
+                    }
+                }
+
+                $stActBooked = $db->prepare("UPDATE project_material_allocations a SET status = 'ACTIVE', warehouse_id = :wid, notes = COALESCE(a.notes, '') || ' | RCV: ' || :rno FROM public.wh_receiving_dtl wd JOIN public.grn_dtl gd ON gd.id = wd.grn_dtl_id JOIN public.po_items poi ON poi.id = gd.po_item_id JOIN public.purchase_orders po ON po.id = poi.po_id WHERE wd.wh_receiving_hdr_id = :wh_id AND a.project_id = po.project_id AND a.budget_item_id = poi.budget_item_id AND a.status IN ('PO', 'PENDING_PO')");
+                $stActBooked->execute([':wid' => $warehouse_id, ':rno' => $ref_no, ':wh_id' => $wh_receiving_hdr_id]);
+
+                $stAuto = $db->prepare("SELECT wd.item_id, wd.qty_received, po.project_id, poi.budget_item_id, bi.qty_plan, COALESCE(NULLIF(bi.unit, ''), m.unit, '') AS unit, COALESCE((SELECT SUM(a.qty_allocated) FROM project_material_allocations a WHERE a.budget_item_id = bi.id AND a.status IN ('ACTIVE', 'PENDING_APPROVAL')), 0) AS already_alloc FROM public.wh_receiving_dtl wd JOIN public.grn_dtl gd ON gd.id = wd.grn_dtl_id JOIN public.po_items poi ON poi.id = gd.po_item_id JOIN public.purchase_orders po ON po.id = poi.po_id JOIN public.budget_items bi ON bi.id = poi.budget_item_id JOIN public.materials m ON m.id = wd.item_id WHERE wd.wh_receiving_hdr_id = :wh_id AND po.project_id IS NOT NULL AND poi.budget_item_id IS NOT NULL");
+                $stAuto->execute([':wh_id' => $wh_receiving_hdr_id]);
+                foreach ($stAuto->fetchAll(PDO::FETCH_ASSOC) as $ar) {
+                    $qtyAuto = round(min((float)$ar['qty_received'], max(0.0, (float)$ar['qty_plan'] - (float)$ar['already_alloc'])), 3);
+                    if ($qtyAuto > 0.0001) {
+                        $alcNo = function_exists('CreateRefNoDb') ? CreateRefNoDb($db, 'project_material_allocations', 'allocation_no', 'ALC') : ('ALC-' . date('ym') . '-' . str_pad((string)rand(1, 99999), 5, '0', STR_PAD_LEFT));
+                        $db->prepare("INSERT INTO project_material_allocations (allocation_no, project_id, budget_item_id, material_id, warehouse_id, qty_rab, qty_allocated, qty_issued, unit, allocation_date, notes, status, created_by) VALUES (:no, :pid, :bid, :mid, :wid, :qr, :qa, 0, :u, CAST(:ad AS date), :notes, 'ACTIVE', :uid)")->execute([':no' => $alcNo, ':pid' => (int)$ar['project_id'], ':bid' => (int)$ar['budget_item_id'], ':mid' => (int)$ar['item_id'], ':wid' => $warehouse_id, ':qr' => (float)$ar['qty_plan'], ':qa' => $qtyAuto, ':u' => $ar['unit'], ':ad' => $received_date, ':notes' => "[Auto-Alloc WH Rcv: {$ref_no}] Otomatis teralokasi saat barang masuk gudang", ':uid' => (int)($_SESSION['user_id'] ?? 0)]);
+                    }
+                }
+                RecalcGrnStatus($grn_hdr_id, $db);
+
+                $db->commit();
+                echo json_encode(['success' => true, 'id' => $wh_receiving_hdr_id, 'ref_no' => $ref_no, 'message' => "Penerimaan gudang {$ref_no} berhasil disimpan."]);
+            } catch (Throwable $e) {
+                if ($db->inTransaction()) { $db->rollBack(); }
+                throw $e;
+            }
+            break;
+
+        case 'reverse':
+            $id = (int)($_REQUEST['id'] ?? 0);
+            if (!$id) throw new Exception('ID WH Receiving tidak valid');
+
+            $db->beginTransaction();
+            try {
+                $hdr = fetchOne($db,
+                    "SELECT * FROM wh_receiving_hdr WHERE id = :id AND status = 'posted' FOR UPDATE",
+                    ['id' => $id], 'reverse hdr check');
+                if (!$hdr) throw new Exception('Data tidak ditemukan atau sudah di-reverse');
+
+                // Check if stock from this receiving has already been used
+                $usedStock = fetchOne($db,
+                    "SELECT COUNT(*) AS used_count
+                    FROM stock_movements sm
+                    JOIN stock_movement_hdr smh ON smh.id = sm.stock_movement_hdr_id
+                    WHERE smh.reference_type = 'wh_receiving'
+                    AND smh.reference_id = $1 AND sm.qty > 0",
+                    [$id]);
+
+                if ($usedStock['used_count'] > 0) {
+                    throw new Exception('Pembatalan penerimaan gagal: stok barang dari penerimaan ini sudah terpakai');
+                }
+
+                ReverseStockMovementByReference($db, 'wh_receiving', $id);
+                ReverseJournalByReference($db, 'wh_receiving', $id);
+
+                execSql($db,
+                    "UPDATE wh_receiving_hdr SET status = 'reversed', reversed_at = NOW(), reversed_by = :uid WHERE id = :id",
+                    ['uid' => $_SESSION['user_id'] ?? null, 'id' => $id],
+                    'update status reversed');
+
+                RecalcGrnStatus($hdr['grn_hdr_id'], $db);
+
+                $db->commit();
+                echo json_encode(['success' => true, 'message' => 'Transaksi WH Receiving berhasil di-reverse.']);
+            } catch (Throwable $e) {
+                if ($db->inTransaction()) { $db->rollBack(); }
+                throw $e;
+            }
+            break;
+
+        default:
+            throw new Exception('Task tidak dikenali: ' . htmlspecialchars($task));
+    }
+} catch (Throwable $e) {
+    echo json_encode(['success' => false, 'message' => $e->getMessage() !== '' ? $e->getMessage() : 'Terjadi kesalahan pada server.']);
+}
+
+
+================================================================================
+FOLDER    : /home/myadmin/proyekgmn-dev/php-crud
+NAMA FILE : year.closingCRD.php
+PATH      : /home/myadmin/proyekgmn-dev/php-crud/year.closingCRD.php
+================================================================================
+<?php
+require_once __DIR__ . '/../php-func/user.valid.php';
+/**
+ * year.closingCRD.php
+ * ============================================================
+ * Backend Tutup Buku Tahunan (jurnal penutup) -- year.closing.js.
+ * Pola sama dengan poCRD.php / project.wipreleaseCRD.php: PDO (class crud), dispatch lewat $_REQUEST['task'],
+ * respons JSON {success, message, data, totalCount}.
+ *
+ * Konsep:
+ *   Akhir tahun, saldo akun Pendapatan & Beban tahun itu "dinolkan" dan selisihnya (laba/rugi) dipindah ke akun ekuitas
+ *   Laba Ditahan (default 3200). Dibuat SATU jurnal (reference_type 'closing_entry', reference_id = tahun buku),
+ *   tanggal 31 Desember, status posted:
+ *     - tiap akun pendapatan/beban bersaldo : Dr (pendapatan, saldo kredit) / Cr (beban, saldo debit) sebesar saldonya
+ *     - akun Laba Ditahan                    : Cr bila laba, Dr bila rugi
+ *   Saldo tahun dihitung dari jurnal posted/reversed bertanggal 1 Jan - 31 Des tahun itu, KECUALI jurnal 'closing_entry'.
+ *   [PILIH AKUN] Klien mengirim account_ids (JSON) = akun pendapatan/beban yang ikut ditutup (checklist; default semua).
+ *   Hanya akun terpilih yang dinolkan; laba/rugi yang dipindah ke Laba Ditahan = selisih akun terpilih saja.
+ *   Akun yang tidak dipilih tetap bersaldo (tidak ikut ditutup). Tanpa account_ids = semua akun.
+ *
+ * Aturan:
+ *   1. Satu tahun hanya bisa ditutup sekali (tabel year_closing, fiscal_year unik).
+ *   2. Tahun harus ditutup berurutan: semua tahun sebelumnya yang punya jurnal harus sudah ditutup.
+ *   3. Periode akuntansi yang memuat 31 Desember harus ada & masih terbuka saat jurnal dibuat.
+ *   4. Tahun yang belum berakhir hanya boleh ditutup dengan konfirmasi (force=1), untuk uji coba.
+ *   5. Opsi lock_periods: setelah jurnal dibuat, semua periode tahun itu dikunci (is_closed = true);
+ *      id yang dikunci disimpan agar bisa dibuka kembali.
+ *   6. Buka kembali (hapus penutupan): hanya tahun yang PALING AKHIR ditutup; periode yang tadi dikunci dibuka lagi
+ *      dan jurnal penutupnya dihapus (ReverseJournalByReference).
+ *   Laporan Laba Rugi (layar & cetak) mengabaikan jurnal 'closing_entry'; Neraca & Trial Balance memasukkannya.
+ * Akses: tutup / buka kembali >= 3 ($_SESSION['FormAccess']).
+ * Butuh migrasi: sql/2026-10-18.year_closing_and_recon.sql
+ * ============================================================
+ */
+
+ini_set('display_errors', '0');
+ob_start();
+
+require_once __DIR__ . '/../php-func/function.all.php';
+require_once __DIR__ . '/../php-class/crudClass.php';
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+header('Content-Type: application/json');
+
+$db = new crud();
+
+const YC_EPS = 0.005;
+const YC_REF = 'closing_entry';     // nilai enum journal_entries.reference_type
+const YC_ACCESS = 3;
+const YC_ACCESS_REOPEN = 4;
+
+class YcBusinessError extends Exception {}
+
+function sendJsonResponse($success, $data = [], $message = '', $extra = []) {
+    $response = array_merge(['success' => $success, 'message' => $message], $extra);
+    if ($success) {
+        if (is_array($data) && isset($data['data'])) {
+            $response['data'] = $data['data'];
+            if (isset($data['totalCount'])) $response['totalCount'] = $data['totalCount'];
+        } else {
+            $response['data'] = $data;
+        }
+    }
+    if (ob_get_length()) { ob_clean(); }
+    echo json_encode($response, JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+
+function yc_access(): int { return intval($_SESSION['FormAccess'] ?? 0); }
+function yc_bool($v): bool { return ($v === true || $v === 't' || $v === '1' || $v === 1); }
+
+/** Tahun yang punya jurnal (selain closing_entry), urut naik. */
+function yc_journal_years($db): array {
+    $st = $db->query("SELECT DISTINCT EXTRACT(YEAR FROM journal_date)::int AS y
+                        FROM public.journal_entries
+                       WHERE status::text IN ('posted', 'reversed') AND reference_type::text <> 'closing_entry'
+                       ORDER BY y");
+    return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+}
+
+/** Peta tahun -> nomor jurnal penutup untuk tahun yang sudah ditutup. */
+function yc_closed_map($db): array {
+    $map = [];
+    foreach ($db->query("SELECT fiscal_year, journal_no FROM public.year_closing")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $map[(int)$r['fiscal_year']] = $r['journal_no'];
+    }
+    return $map;
+}
+
+/** Cek syarat penutupan. Mengembalikan ['blockers'=>[], 'warnings'=>[], 'closing_date'=>, 'period'=>, 'not_ended'=>bool, 'periods'=>[]]. */
+function yc_state($db, int $year): array {
+    $blockers = []; $warnings = [];
+    $closingDate = sprintf('%04d-12-31', $year);
+    $yearStart = sprintf('%04d-01-01', $year);
+    $closed = yc_closed_map($db);
+
+    if (isset($closed[$year])) {
+        $blockers[] = "Tahun {$year} sudah ditutup (jurnal " . ($closed[$year] ?: '-') . ').';
+    }
+    foreach (yc_journal_years($db) as $y) {
+        if ($y < $year && !isset($closed[$y])) $blockers[] = "Tutup buku tahun {$y} terlebih dahulu (penutupan harus berurutan).";
+    }
+
+    $st = $db->prepare("SELECT id, period_name, is_closed FROM public.accounting_periods
+                         WHERE CAST(:d AS date) BETWEEN start_date AND end_date ORDER BY id DESC LIMIT 1");
+    $st->execute([':d' => $closingDate]);
+    $period = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$period) {
+        $blockers[] = "Tidak ada periode akuntansi yang memuat {$closingDate}. Buat periodenya dulu di menu Fiscal Period.";
+    } elseif (yc_bool($period['is_closed'])) {
+        $blockers[] = "Periode {$period['period_name']} (memuat {$closingDate}) sudah ditutup. Buka kembali periodenya dulu agar jurnal penutup bisa dibuat.";
+    }
+
+    $notEnded = ($closingDate > date('Y-m-d'));
+    if ($notEnded) $warnings[] = "Tahun {$year} belum berakhir (hari ini " . date('Y-m-d') . '). Penutupan sebelum akhir tahun hanya untuk uji coba.';
+
+    $st = $db->prepare("SELECT id, period_name, is_closed FROM public.accounting_periods
+                         WHERE start_date >= CAST(:s AS date) AND end_date <= CAST(:e AS date) ORDER BY start_date");
+    $st->execute([':s' => $yearStart, ':e' => $closingDate]);
+    $periods = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $p) {
+        $periods[] = ['id' => (int)$p['id'], 'period_name' => $p['period_name'], 'is_closed' => yc_bool($p['is_closed'])];
+    }
+
+    return ['blockers' => $blockers, 'warnings' => $warnings, 'closing_date' => $closingDate,
+            'period' => $period ?: null, 'not_ended' => $notEnded, 'periods' => $periods];
+}
+
+/** Hitung baris jurnal penutup untuk satu tahun. */
+function yc_calc($db, int $year): array {
+    $st = $db->prepare("
+        SELECT c.id, c.account_code, c.account_name, c.account_type::text AS account_type,
+               COALESCE(SUM(l.credit - l.debit), 0) AS net_credit
+          FROM public.chart_of_accounts c
+          JOIN public.journal_lines l ON l.account_id = c.id
+          JOIN public.journal_entries j ON j.id = l.journal_id
+               AND j.status::text IN ('posted', 'reversed')
+               AND j.reference_type::text <> 'closing_entry'
+               AND j.journal_date BETWEEN CAST(:s AS date) AND CAST(:e AS date)
+         WHERE c.account_type::text IN ('revenue', 'expense')
+         GROUP BY c.id, c.account_code, c.account_name, c.account_type
+         ORDER BY c.account_code ASC");
+    $st->execute([':s' => sprintf('%04d-01-01', $year), ':e' => sprintf('%04d-12-31', $year)]);
+
+    $revenue = []; $expense = []; $lines = [];
+    $revTotal = 0.0; $expTotal = 0.0; $net = 0.0;
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $nc = round((float)$r['net_credit'], 2);
+        if (abs($nc) < YC_EPS) continue;
+        $isRev = ($r['account_type'] === 'revenue');
+        $balance = $isRev ? $nc : -$nc;                     // saldo menurut sifat akun (pendapatan = kredit, beban = debit)
+        $debit  = $nc > 0 ? $nc : 0.0;                      // menolkan akun: saldo kredit -> didebit, saldo debit -> dikredit
+        $credit = $nc < 0 ? -$nc : 0.0;
+        $item = ['account_id' => (int)$r['id'], 'account_code' => $r['account_code'], 'account_name' => $r['account_name'],
+                 'type' => $isRev ? 'revenue' : 'expense', 'balance' => $balance, 'debit' => $debit, 'credit' => $credit];
+        if ($isRev) { $revenue[] = $item; $revTotal += $balance; } else { $expense[] = $item; $expTotal += $balance; }
+        $lines[] = $item;
+        $net += $nc;                                         // laba = jumlah (kredit - debit) seluruh akun pendapatan & beban
+    }
+    return ['revenue' => $revenue, 'expense' => $expense, 'lines' => $lines,
+            'revenue_total' => round($revTotal, 2), 'expense_total' => round($expTotal, 2), 'net_income' => round($net, 2)];
+}
+
+/**
+ * [PILIH AKUN] Saring hasil yc_calc ke akun terpilih saja dan hitung ulang total.
+ * Id yang tidak ada di hasil hitung (bukan akun pendapatan/beban bersaldo tahun itu) ditolak.
+ */
+function yc_filter(array $calc, array $ids): array {
+    $known = [];
+    foreach ($calc['lines'] as $ln) { $known[$ln['account_id']] = true; }
+    $set = [];
+    foreach ($ids as $id) {
+        $id = (int)$id;
+        if (!isset($known[$id])) throw new YcBusinessError('Akun terpilih tidak valid / tidak bersaldo pada tahun ini (ID ' . $id . ').');
+        $set[$id] = true;
+    }
+    $revenue = []; $expense = []; $lines = []; $rt = 0.0; $et = 0.0; $net = 0.0;
+    foreach ($calc['lines'] as $ln) {
+        if (!isset($set[$ln['account_id']])) continue;
+        $lines[] = $ln;
+        if ($ln['type'] === 'revenue') { $revenue[] = $ln; $rt += $ln['balance']; } else { $expense[] = $ln; $et += $ln['balance']; }
+        $net += $ln['debit'] - $ln['credit'];
+    }
+    return ['revenue' => $revenue, 'expense' => $expense, 'lines' => $lines,
+            'revenue_total' => round($rt, 2), 'expense_total' => round($et, 2), 'net_income' => round($net, 2),
+            'selected_count' => count($lines), 'total_count' => count($calc['lines'])];
+}
+
+function yc_retained($db, int $id): array {
+    $st = $db->prepare("SELECT id, account_code, account_name, account_type::text AS account_type, is_active
+                          FROM public.chart_of_accounts WHERE id = :id");
+    $st->execute([':id' => $id]);
+    $a = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$a) throw new YcBusinessError('Akun Laba Ditahan tidak ditemukan.');
+    if ($a['account_type'] !== 'equity') throw new YcBusinessError('Akun penampung laba harus bertipe ekuitas (equity).');
+    if (!yc_bool($a['is_active'])) throw new YcBusinessError('Akun penampung laba tidak aktif.');
+    return $a;
+}
+
+if (empty($_SESSION['user_id'])) {
+    http_response_code(401);
+    sendJsonResponse(false, [], 'Sesi berakhir, silakan login ulang.');
+}
+
+$task = $_REQUEST['task'] ?? '';
+if ((int)($_SESSION['FormAccess'] ?? 0) < 1) sendJsonResponse(false, [], 'Hak baca tutup buku tahunan tidak tersedia.');
+if (in_array($task, ['save_closing', 'delete_closing'], true) && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    sendJsonResponse(false, [], 'Metode harus POST untuk proses tutup / buka kembali buku.');
+}
+
+try {
+    switch ($task) {
+
+        /* Combo tahun: tahun yang punya jurnal + status penutupan */
+        case 'list_years':
+            $closed = yc_closed_map($db);
+            $years = yc_journal_years($db);
+            foreach (array_keys($closed) as $y) { if (!in_array($y, $years, true)) $years[] = $y; }
+            sort($years);
+            $rows = [];
+            foreach ($years as $y) {
+                $rows[] = ['year' => $y, 'closed' => isset($closed[$y]),
+                           'label' => $y . (isset($closed[$y]) ? ' (sudah ditutup)' : '')];
+            }
+            sendJsonResponse(true, array_reverse($rows));
+            break;
+
+        /* Combo akun ekuitas penampung laba; 3200 = default */
+        case 'list_accounts':
+            $rows = $db->query("SELECT id, account_code, account_name FROM public.chart_of_accounts
+                                 WHERE account_type::text = 'equity' AND is_active = true ORDER BY account_code")->fetchAll(PDO::FETCH_ASSOC);
+            $out = [];
+            foreach ($rows as $r) {
+                $out[] = ['id' => (int)$r['id'], 'label' => $r['account_code'] . ' - ' . $r['account_name'],
+                          'is_default' => ($r['account_code'] === '3200')];
+            }
+            sendJsonResponse(true, $out);
+            break;
+
+        /* Pratinjau jurnal penutup */
+        case 'preview':
+            $year = (int)($_REQUEST['year'] ?? 0);
+            $accId = (int)($_REQUEST['retained_account_id'] ?? 0);
+            try {
+                if ($year < 2000 || $year > 2100) throw new YcBusinessError('Tahun buku tidak valid.');
+                $state = yc_state($db, $year);
+                $calc = yc_calc($db, $year);
+                $ra = null;
+                if ($accId > 0) { $ra = yc_retained($db, $accId); }
+                else { $state['blockers'][] = 'Pilih akun Laba Ditahan.'; }
+                if (!count($calc['lines'])) $state['blockers'][] = "Tidak ada saldo pendapatan / beban pada tahun {$year}.";
+                sendJsonResponse(true, [
+                    'year' => $year, 'closing_date' => $state['closing_date'],
+                    'revenue' => $calc['revenue'], 'expense' => $calc['expense'],
+                    'revenue_total' => $calc['revenue_total'], 'expense_total' => $calc['expense_total'], 'net_income' => $calc['net_income'],
+                    'retained_account' => $ra ? ($ra['account_code'] . ' - ' . $ra['account_name']) : null,
+                    'blockers' => $state['blockers'], 'warnings' => $state['warnings'], 'not_ended' => $state['not_ended'],
+                    'periods' => $state['periods'],
+                ]);
+            } catch (YcBusinessError $e) {
+                sendJsonResponse(false, [], $e->getMessage());
+            }
+            break;
+
+        /* Daftar penutupan (grid utama) */
+        case 'list_closings':
+            $st = $db->query("
+                SELECT yc.id, yc.fiscal_year, yc.closing_date, yc.journal_no, yc.revenue_total, yc.expense_total, yc.net_income,
+                       yc.locked_periods, yc.remark, a.account_code || ' - ' || a.account_name AS retained_account,
+                       NOT EXISTS (SELECT 1 FROM public.year_closing x WHERE x.fiscal_year > yc.fiscal_year) AS is_latest
+                  FROM public.year_closing yc
+                  LEFT JOIN public.chart_of_accounts a ON a.id = yc.retained_account_id
+                 ORDER BY yc.fiscal_year DESC");
+            $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as &$r) {
+                $r['id'] = (int)$r['id'];
+                $r['fiscal_year'] = (int)$r['fiscal_year'];
+                $r['revenue_total'] = (float)$r['revenue_total'];
+                $r['expense_total'] = (float)$r['expense_total'];
+                $r['net_income'] = (float)$r['net_income'];
+                $r['locked_count'] = strlen(trim((string)$r['locked_periods'])) ? count(explode(',', $r['locked_periods'])) : 0;
+                $r['is_latest'] = yc_bool($r['is_latest']);
+            }
+            unset($r);
+            sendJsonResponse(true, ['data' => $rows, 'totalCount' => count($rows)]);
+            break;
+
+        /* Proses tutup buku: satu transaksi (jurnal + catatan + kunci periode) */
+        case 'save_closing':
+            if (yc_access() < YC_ACCESS) sendJsonResponse(false, [], 'Anda tidak memiliki hak akses untuk tutup buku.');
+            $year = (int)($_POST['year'] ?? 0);
+            $accId = (int)($_POST['retained_account_id'] ?? 0);
+            $lock = ((int)($_POST['lock_periods'] ?? 0) === 1);
+            $force = ((int)($_POST['force'] ?? 0) === 1);
+            $remark = trim((string)($_POST['remark'] ?? '')) ?: null;
+            $selIds = null;      // [PILIH AKUN] null = semua akun; array = hanya akun terpilih
+            if (isset($_POST['account_ids'])) {
+                $selIds = json_decode((string)$_POST['account_ids'], true);
+                if (!is_array($selIds)) $selIds = [];
+            }
+
+            try {
+                if ($year < 2000 || $year > 2100) throw new YcBusinessError('Tahun buku tidak valid.');
+                if ($selIds !== null && !count($selIds)) throw new YcBusinessError('Pilih minimal satu akun yang akan ditutup.');
+                $db->beginTransaction();
+                try {
+                    $db->query("SELECT pg_advisory_xact_lock(7002)");     // cegah dua proses tutup buku bersamaan
+
+                    $state = yc_state($db, $year);
+                    if (count($state['blockers'])) throw new YcBusinessError(implode(' ', $state['blockers']));
+                    if ($state['not_ended'] && !$force) throw new YcBusinessError("Tahun {$year} belum berakhir. Konfirmasi diperlukan untuk menutup lebih awal.");
+                    $ra = yc_retained($db, $accId);
+                    $calc = yc_calc($db, $year);
+                    if (!count($calc['lines'])) throw new YcBusinessError("Tidak ada saldo pendapatan / beban pada tahun {$year}.");
+                    $calc = yc_filter($calc, $selIds === null ? array_column($calc['lines'], 'account_id') : $selIds);    // [PILIH AKUN]
+                    if (!count($calc['lines'])) throw new YcBusinessError('Pilih minimal satu akun yang akan ditutup.');
+
+                    $net = $calc['net_income'];
+                    $desc = "Jurnal penutup tahun {$year} - " . ($net >= 0 ? 'laba' : 'rugi') . ' bersih ' . number_format(abs($net), 2, '.', ',') .
+                            ($calc['selected_count'] < $calc['total_count'] ? " [{$calc['selected_count']} dari {$calc['total_count']} akun]" : '');
+
+                    $refNo = function_exists('JournalNextRefNo') ? JournalNextRefNo($db) : CreateRefNo('journal_entries', 'ref_no', 'JV');
+                    $st = $db->prepare("
+                        INSERT INTO public.journal_entries
+                            (ref_no, journal_date, period_id, reference_type, reference_id, description, status, posted_by, posted_at)
+                        VALUES (:no, CAST(:d AS date), :p, 'closing_entry', :rid, :desc, 'posted', :u, now())
+                        RETURNING id");
+                    $st->execute([':no' => $refNo, ':d' => $state['closing_date'], ':p' => (int)$state['period']['id'],
+                                  ':rid' => $year, ':desc' => $desc, ':u' => (int)$_SESSION['user_id'] ?: null]);
+                    $jid = (int)$st->fetchColumn();
+
+                    $stL = $db->prepare("INSERT INTO public.journal_lines (journal_id, account_id, debit, credit, description)
+                                         VALUES (:j, :a, :d, :c, :t)");
+                    $sumD = 0.0; $sumC = 0.0;
+                    foreach ($calc['lines'] as $ln) {
+                        $stL->execute([':j' => $jid, ':a' => $ln['account_id'], ':d' => $ln['debit'], ':c' => $ln['credit'],
+                                       ':t' => "Penutupan {$ln['account_code']} tahun {$year}"]);
+                        $sumD += $ln['debit']; $sumC += $ln['credit'];
+                    }
+                    // baris Laba Ditahan: kredit bila laba, debit bila rugi
+                    $reD = $net < 0 ? -$net : 0.0; $reC = $net > 0 ? $net : 0.0;
+                    $stL->execute([':j' => $jid, ':a' => (int)$ra['id'], ':d' => $reD, ':c' => $reC,
+                                   ':t' => "Laba (rugi) tahun {$year} ke {$ra['account_code']}"]);
+                    $sumD += $reD; $sumC += $reC;
+                    if (abs($sumD - $sumC) > YC_EPS) throw new Exception('Jurnal penutup tidak seimbang (' . $sumD . ' vs ' . $sumC . ').');
+
+                    // kunci periode tahun ini (bila dipilih) -- simpan id agar bisa dibuka kembali
+                    $locked = [];
+                    if ($lock) {
+                        foreach ($state['periods'] as $p) {
+                            if (!$p['is_closed']) { $locked[] = (int)$p['id']; }
+                        }
+                        // periode Desember (dipakai jurnal ini) masih terbuka saat dicek -> ikut dikunci
+                        $stU = $db->prepare("UPDATE public.accounting_periods SET is_closed = true WHERE id = :id");
+                        foreach ($locked as $pid) { $stU->execute([':id' => $pid]); }
+                    }
+
+                    $st = $db->prepare("
+                        INSERT INTO public.year_closing
+                            (fiscal_year, closing_date, journal_id, journal_no, revenue_total, expense_total, net_income,
+                             retained_account_id, locked_periods, remark, created_by)
+                        VALUES (:y, CAST(:d AS date), :j, :no, :rt, :et, :ni, :ra, :lp, :r, :u)");
+                    $st->execute([':y' => $year, ':d' => $state['closing_date'], ':j' => $jid, ':no' => $refNo,
+                                  ':rt' => $calc['revenue_total'], ':et' => $calc['expense_total'], ':ni' => $net,
+                                  ':ra' => (int)$ra['id'], ':lp' => implode(',', $locked), ':r' => $remark,
+                                  ':u' => (int)$_SESSION['user_id'] ?: null]);
+
+                    $db->commit();
+                    sendJsonResponse(true, ['year' => $year, 'journal_no' => $refNo, 'net_income' => $net],
+                        "Tutup buku tahun {$year} berhasil. Jurnal {$refNo}, " . ($net >= 0 ? 'laba' : 'rugi') . ' bersih ' .
+                        number_format(abs($net), 2) . ($lock ? ', ' . count($locked) . ' periode dikunci.' : '.'));
+                } catch (Throwable $e) {
+                    if ($db->inTransaction()) { $db->rollBack(); }
+                    throw $e;
+                }
+            } catch (YcBusinessError $e) {
+                sendJsonResponse(false, [], $e->getMessage());
+            }
+            break;
+
+        /* Buka kembali: hapus penutupan TERAKHIR, buka kunci periode, hapus jurnal penutup */
+        case 'delete_closing':
+            if (yc_access() < YC_ACCESS_REOPEN) sendJsonResponse(false, [], 'Anda tidak memiliki hak akses untuk membuka kembali tutup buku.');
+            $id = (int)($_POST['id'] ?? 0);
+            $db->beginTransaction();
+            try {
+                $db->query("SELECT pg_advisory_xact_lock(7002)");
+                $st = $db->prepare("SELECT fiscal_year, journal_no, locked_periods FROM public.year_closing WHERE id = :id FOR UPDATE");
+                $st->execute([':id' => $id]);
+                $r = $st->fetch(PDO::FETCH_ASSOC);
+                if (!$r) throw new YcBusinessError('Data penutupan tidak ditemukan.');
+                $year = (int)$r['fiscal_year'];
+
+                $st = $db->prepare("SELECT COUNT(*) FROM public.year_closing WHERE fiscal_year > :y");
+                $st->execute([':y' => $year]);
+                if ((int)$st->fetchColumn() > 0) {
+                    throw new YcBusinessError("Hanya penutupan tahun terakhir yang dapat dibuka kembali. Buka kembali tahun yang lebih baru terlebih dahulu.");
+                }
+
+                // buka kunci periode yang dikunci oleh penutupan ini (supaya jurnal penutup di periode Desember bisa dihapus)
+                $ids = array_filter(array_map('intval', explode(',', (string)$r['locked_periods'])));
+                $stU = $db->prepare("UPDATE public.accounting_periods SET is_closed = false WHERE id = :id");
+                foreach ($ids as $pid) { $stU->execute([':id' => $pid]); }
+
+                ReverseJournalByReference($db, YC_REF, $year);
+                $db->prepare("DELETE FROM public.year_closing WHERE id = :id")->execute([':id' => $id]);
+                $db->commit();
+                sendJsonResponse(true, [], "Tutup buku tahun {$year} dibuka kembali; jurnal {$r['journal_no']} dihapus dan " . count($ids) . ' periode dibuka.');
+            } catch (YcBusinessError $e) {
+                if ($db->inTransaction()) { $db->rollBack(); }
+                sendJsonResponse(false, [], $e->getMessage());
+            } catch (Throwable $e) {
+                if ($db->inTransaction()) { $db->rollBack(); }
+                throw $e;
+            }
+            break;
+
+        default:
+            sendJsonResponse(false, [], 'Aksi/Task tidak dikenal.');
+            break;
+    }
+} catch (PDOException $e) {
+    error_log('[year.closingCRD] ' . $e->getMessage());
+    sendJsonResponse(false, [], 'Database Error: ' . $e->getMessage());
+} catch (Throwable $e) {
+    error_log('[year.closingCRD] ' . $e->getMessage());
+    sendJsonResponse(false, [], 'System Error: ' . $e->getMessage());
+}
+
+
+================================================================================
+FOLDER    : /home/myadmin/proyekgmn-dev/php-func
+NAMA FILE : ai_client.php
+PATH      : /home/myadmin/proyekgmn-dev/php-func/ai_client.php
+================================================================================
+<?php
+/**
+ * ai_client.php - AI Client Helper Terpusat
+ * ============================================================
+ * Helper untuk request AI yang dinamis dengan konfigurasi dari database.
+ * Mendukung: Gemini, OpenAI, Groq, Ollama, OpenRouter.
+ *
+ * Digunakan oleh:
+ * - php-func/project.analysis.php (dash_call_gemini)
+ * - php-crud/m.proyekCRD.php (mpCallGemini, mpCallChatGPT)
+ *
+ * Database: proyekGMN_test
+ * ============================================================
+ */
+
+if (!defined('AI_CLIENT_VERSION')) define('AI_CLIENT_VERSION', '1.0.0');
+
+/**
+ * Clean AI response - Remove markdown fences, extract valid JSON block
+ * Handles cases where AI outputs text before/after JSON block
+ * @param string $response Raw AI response
+ * @return string Cleaned JSON string
+ */
+if (!function_exists('clean_ai_response')) {
+    function clean_ai_response(string $response): string {
+        $raw = trim($response);
+
+        // Remove markdown code fences (```json, ```, json, etc.)
+        $raw = preg_replace('/^```[\w]*\s*/m', '', $raw);
+        $raw = preg_replace('/\s*```$/m', '', $raw);
+
+        // Remove common non-JSON prefixes/suffixes
+        $raw = preg_replace('/^["\']?[\s\S]*?["\']?\s*```[\w]*\s*/m', '', $raw);
+
+        // Extract JSON block: find first '{' and last '}'
+        $start = strpos($raw, '{');
+        $end = strrpos($raw, '}');
+
+        if ($start !== false && $end !== false && $end > $start) {
+            $raw = substr($raw, $start, $end - $start + 1);
+        }
+
+        return trim($raw);
+    }
+}
+
+/**
+ * Maskkan API key untuk tampilan (xxxx...)
+ */
+if (!function_exists('ai_mask_key')) {
+    function ai_mask_key(string $key): string {
+        if (empty($key)) return '****';
+        $len = strlen($key);
+        if ($len <= 4) return str_repeat('*', $len);
+        return substr($key, 0, 4) . str_repeat('****', $len - 4);
+    }
+}
+
+/**
+ * Decrypt API key from database (AES-256-CBC)
+ * Returns plain API key or empty string if decryption fails
+ */
+if (!function_exists('ai_decrypt_api_key')) {
+    function ai_decrypt_api_key(string $encryptedKey): string {
+        if (empty($encryptedKey)) return '';
+
+        // Try to decode from base64
+        $decoded = base64_decode($encryptedKey, true);
+
+        // Jika hasil base64_decode diawali prefix API key standar (AIza, gsk_, nvapi-, sk-), kembalikan hasil decode
+        if ($decoded !== false && preg_match('/^(AIza|gsk_|nvapi-|sk-|or-)/', $decoded)) {
+            return trim($decoded);
+        }
+        // Check if this looks like encrypted data (contains IV + ciphertext)
+        if ($decoded === false || strlen($decoded) < 48) {
+            return trim($encryptedKey);
+        }
+
+        // Get cipher configuration
+        $cipher = 'AES-256-CBC';
+        $key = hash('sha256', $encryptedKey ?: getenv('APP_SECRET_KEY') ?: 'default-secret-key-change-me', true);
+
+        // Extract IV (16 bytes) and ciphertext
+        $iv = substr($decoded, 0, 16);
+        $ciphertext = substr($decoded, 16);
+
+        // Decrypt
+        $decrypted = openssl_decrypt($ciphertext, $cipher, $key, OPENSSL_RAW_DATA, $iv);
+
+        return $decrypted ?: '';
+    }
+}
+
+/**
+ * Dapatkan provider AI aktif dari database
+ */
+if (!function_exists('ai_get_active_provider')) {
+    function ai_get_active_provider($db, string $preferred_code = null): ?array {
+        $sql = "SELECT * FROM ai_provider_config WHERE is_active = true";
+        $params = [];
+
+        if (!empty($preferred_code)) {
+            $sql .= " AND provider_code = :code";
+            $params[':code'] = $preferred_code;
+        }
+        $sql .= " ORDER BY is_active DESC, updated_at DESC LIMIT 1";
+
+        $stmt = $db->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ?: null;
+    }
+}
+
+/**
+ * Dapatkan provider berdasarkan module override
+ * Konfigurasi dapat di-override per module di tabel ai_provider_config
+ */
+if (!function_exists('ai_get_provider_for_module')) {
+    function ai_get_provider_for_module($db, string $module_code, string $default_provider = 'gemini'): ?array {
+        // Cek override di tabel (implementasi di masa depan)
+        // Untuk sekarang, gunakan provider aktif
+        return ai_get_active_provider($db, $default_provider) ?: ai_get_active_provider($db);
+    }
+}
+
+/**
+ * Request teks ke AI
+ *
+ * @param PDO $db Koneksi database
+ * @param string $module_code Module pemanggil (untuk logging)
+ * @param string $prompt Prompt teks
+ * @param array $options Opsi: model, temperature, max_tokens, timeout
+ * @param int $user_id User yang meminta (untuk logging)
+ * @return array ['success' => bool, 'response' => string, 'provider' => string, 'model' => string, 'error' => string|null]
+ */
+if (!function_exists('ai_request')) {
+    function ai_request($db, string $module_code, string $prompt, array $options = [], int $user_id = 0): array {
+        $config = ai_get_provider_for_module($db, $module_code);
+
+        if (!$config) {
+            return [
+                'success' => false,
+                'response' => '',
+                'provider' => '',
+                'model' => '',
+                'error' => 'Tidak ada provider AI yang aktif. Silakan konfigurasi di menu Konfigurasi AI.'
+            ];
+        }
+
+        $provider = $config['provider_code'];
+        $model = $options['model'] ?? $config['default_model'] ?? 'gemini-3.5-flash-lite';
+        $temperature = $options['temperature'] ?? $config['temperature'] ?? 0.3;
+        $maxTokens = $options['max_tokens'] ?? $config['max_tokens'] ?? 4096;
+        $timeout = $options['timeout'] ?? $config['timeout_sec'] ?? 45;
+
+        // Mendekripsi API key (asumsi sudah terenkripsi di DB)
+        $encryptedKey = $config['api_key_encrypted'] ?? '';
+        $apiKey = !empty($encryptedKey) ? ai_decrypt_api_key($encryptedKey) : '';
+
+        if (empty($apiKey)) {
+            // Provider-specific API key lookup (no cross-provider fallback)
+            switch ($provider) {
+                case 'gemini':
+                    $apiKey = getenv('GOOGLE_API_KEY') ?: getenv('GEMINI_API_KEY') ?: '';
+                    break;
+                case 'openai':
+                    $apiKey = getenv('OPENAI_API_KEY') ?: getenv('CHATGPT_API_KEY') ?: '';
+                    break;
+                case 'groq':
+                    $apiKey = getenv('GROQ_API_KEY') ?: '';
+                    break;
+                case 'openrouter':
+                    $apiKey = getenv('OPENROUTER_API_KEY') ?: '';
+                    break;
+                default:
+                    $apiKey = getenv(strtoupper($provider) . '_API_KEY') ?: '';
+            }
+            if (empty($apiKey)) {
+                error_log('[ai_request] Warning: API key not found for provider ' . $provider);
+            }
+        }
+
+        if (empty($apiKey)) {
+            return [
+                'success' => false,
+                'response' => '',
+                'provider' => $provider,
+                'model' => $model,
+                'error' => 'API key tidak dikonfigurasi. Periksa menu Konfigurasi AI.'
+            ];
+        }
+
+        $startTime = microtime(true);
+        $response = null;
+        $httpCode = 0;
+        $errorMsg = '';
+
+        try {
+            switch ($provider) {
+                case 'gemini':
+                    $result = ai_call_gemini($apiKey, $model, $prompt, $temperature, $maxTokens, $timeout);
+                    break;
+
+                case 'openai':
+                    $result = ai_call_openai($apiKey, $model, $prompt, $temperature, $maxTokens, $timeout);
+                    break;
+
+                case 'groq':
+                    $result = ai_call_groq($apiKey, $model, $prompt, $temperature, $maxTokens, $timeout);
+                    break;
+
+                case 'ollama':
+                    $result = ai_call_ollama($apiKey, $model, $prompt, $temperature, $maxTokens, $timeout);
+                    break;
+
+                default:
+                    $result = ai_call_gemini($apiKey, $model, $prompt, $temperature, $maxTokens, $timeout);
+            }
+
+            $latency = (int)((microtime(true) - $startTime) * 1000);
+
+            // Log request
+            ai_log_request($db, [
+                'module_code' => $module_code,
+                'provider_code' => $provider,
+                'model_used' => $model,
+                'status' => $result['success'] ? 'SUCCESS' : 'ERROR',
+                'latency_ms' => $latency,
+                'error_message' => $result['error'] ?? '',
+                'created_by' => $user_id,
+                'request_payload' => json_encode(['prompt' => substr($prompt, 0, 1000)], JSON_UNESCAPED_UNICODE),
+                'response_data' => $result['success'] ? json_encode(['response' => substr($result['response'], 0, 5000)], JSON_UNESCAPED_UNICODE) : null
+            ]);
+
+            return [
+                'success' => $result['success'],
+                'response' => $result['response'] ?? '',
+                'provider' => $provider,
+                'model' => $model,
+                'error' => $result['error'] ?? null
+            ];
+
+        } catch (Exception $e) {
+            $latency = (int)((microtime(true) - $startTime) * 1000);
+
+            ai_log_request($db, [
+                'module_code' => $module_code,
+                'provider_code' => $provider,
+                'model_used' => $model,
+                'status' => 'ERROR',
+                'latency_ms' => $latency,
+                'error_message' => $e->getMessage(),
+                'created_by' => $user_id
+            ]);
+
+            return [
+                'success' => false,
+                'response' => '',
+                'provider' => $provider,
+                'model' => $model,
+                'error' => 'Error komunikasi AI: ' . $e->getMessage()
+            ];
+        }
+    }
+}
+
+/**
+ * Helper koneksi ke masing-masing provider
+ */
+if (!function_exists('ai_call_gemini')) {
+    function ai_call_gemini(string $apiKey, string $model, string $prompt, float $temperature = 0.3, int $maxTokens = 4096, int $timeout = 45): array {
+        $apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
+
+        for ($attempt = 1; $attempt <= 2; $attempt++) {
+            $ch = curl_init($apiUrl);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
+                'contents' => [['parts' => [['text' => $prompt]]]],
+                'generationConfig' => [
+                    'responseMimeType' => 'application/json',
+                    'temperature' => $temperature,
+                    'maxOutputTokens' => $maxTokens
+                ]
+            ]));
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Content-Type: application/json',
+                'x-goog-api-key: ' . $apiKey
+            ]);
+            curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+
+            $response = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlError = curl_error($ch);
+            curl_close($ch);
+
+            if ($httpCode === 200) {
+                $apiResult = json_decode($response, true);
+                $raw = $apiResult['candidates'][0]['content']['parts'][0]['text'] ?? '';
+                return [
+                    'success' => true,
+                    'response' => trim(str_replace(['```json', '```'], '', $raw))
+                ];
+            }
+
+            $lastErrorMsg = "Model {$model} (HTTP {$httpCode}): " . ($response ?: $curlError);
+            if ($httpCode === 503 || $httpCode === 429) sleep(1); else break;
+        }
+
+        return [
+            'success' => false,
+            'error' => "Gagal terhubung ke Gemini API: {$lastErrorMsg}"
+        ];
+    }
+}
+
+if (!function_exists('ai_call_openai')) {
+    function ai_call_openai(string $apiKey, string $model, string $prompt, float $temperature = 0.3, int $maxTokens = 4096, int $timeout = 45, string $baseUrl = ""): array {
+        $base = rtrim(trim($baseUrl), "/");
+        $apiUrl = $base !== "" ? (preg_match("#/chat/completions$#i", $base) ? $base : $base . "/chat/completions") : "https://openai.com";
+
+        $ch = curl_init($apiUrl);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
+            'model' => $model,
+            'messages' => [
+                ['role' => 'system', 'content' => 'Anda adalah asisten AI Bahasa Indonesia. Berikan respons dalam Bahasa Indonesia yang baik dan benar.'],
+                ['role' => 'user', 'content' => $prompt]
+            ],
+            'temperature' => $temperature,
+            'max_tokens' => $maxTokens,
+            'response_format' => ['type' => 'json_object']
+        ]));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $apiKey
+        ]);
+        curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        curl_close($ch);
+
+        if ($httpCode === 200) {
+            $apiResult = json_decode($response, true);
+            $raw = $apiResult['choices'][0]['message']['content'] ?? '';
+            return [
+                'success' => true,
+                'response' => trim(str_replace(['```json', '```'], '', $raw))
+            ];
+        }
+
+        return [
+            'success' => false,
+            'error' => "Gagal terhubung ke OpenAI API (HTTP {$httpCode}): " . ($response ?: $curlError)
+        ];
+    }
+}
+
+if (!function_exists('ai_call_groq')) {
+    function ai_call_groq(string $apiKey, string $model, string $prompt, float $temperature = 0.3, int $maxTokens = 4096, int $timeout = 45): array {
+        $apiUrl = "https://api.groq.com/openai/v1/chat/completions";
+
+        $ch = curl_init($apiUrl);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
+            'model' => $model,
+            'messages' => [
+                ['role' => 'system', 'content' => 'Anda adalah asisten AI Bahasa Indonesia. Berikan respons dalam Bahasa Indonesia yang baik dan benar.'],
+                ['role' => 'user', 'content' => $prompt]
+            ],
+            'temperature' => $temperature,
+            'max_tokens' => $maxTokens
+        ]));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $apiKey
+        ]);
+        curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        curl_close($ch);
+
+        if ($httpCode === 200) {
+            $apiResult = json_decode($response, true);
+            $raw = $apiResult['choices'][0]['message']['content'] ?? '';
+            return [
+                'success' => true,
+                'response' => trim($raw)
+            ];
+        }
+
+        return [
+            'success' => false,
+            'error' => "Gagal terhubung ke Groq API (HTTP {$httpCode}): " . ($response ?: $curlError)
+        ];
+    }
+}
+
+if (!function_exists('ai_call_ollama')) {
+    function ai_call_ollama(string $apiKey, string $model, string $prompt, float $temperature = 0.3, int $maxTokens = 4096, int $timeout = 45): array {
+        $apiUrl = $apiKey; // Ollama biasanya pakai URL lokal seperti http://localhost:11434/api/generate
+
+        $ch = curl_init($apiUrl . '/api/generate');
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
+            'model' => $model,
+            'prompt' => $prompt,
+            'temperature' => $temperature,
+            'max_tokens' => $maxTokens,
+            'stream' => false
+        ]));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . ($apiKey ?: '')
+        ]);
+        curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        curl_close($ch);
+
+        if ($httpCode === 200) {
+            $apiResult = json_decode($response, true);
+            $raw = $apiResult['response'] ?? '';
+            return [
+                'success' => true,
+                'response' => trim($raw)
+            ];
+        }
+
+        return [
+            'success' => false,
+            'error' => "Gagal terhubung ke Ollama API (HTTP {$httpCode}): " . ($response ?: $curlError)
+        ];
+    }
+}
+
+/**
+ * Log request AI ke database
+ */
+if (!function_exists('ai_log_request')) {
+    function ai_log_request($db, array $params): int {
+        try {
+            $stmt = $db->prepare("
+                INSERT INTO ai_request_log
+                    (module_code, provider_code, model_used, status, latency_ms, error_message,
+                     created_by, request_payload, response_data, created_at)
+                VALUES
+                    (:module_code, :provider_code, :model_used, :status, :latency_ms, :error_message,
+                     :created_by, :request_payload, :response_data, :created_at)
+                RETURNING id
+            ");
+            $stmt->execute([
+                ':module_code' => $params['module_code'] ?? null,
+                ':provider_code' => $params['provider_code'] ?? '',
+                ':model_used' => $params['model_used'] ?? '',
+                ':status' => $params['status'] ?? 'SUCCESS',
+                ':latency_ms' => $params['latency_ms'] ?? 0,
+                ':error_message' => $params['error_message'] ?? null,
+                ':created_by' => $params['created_by'] ?? 0,
+                ':request_payload' => $params['request_payload'] ?? null,
+                ':response_data' => $params['response_data'] ?? null,
+                ':created_at' => date('Y-m-d H:i:s')
+            ]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            return $row ? (int)$row['id'] : 0;
+        } catch (Exception $e) {
+            error_log('[ai_log_request] Error: ' . $e->getMessage());
+            return 0;
+        }
+    }
+}
+
+/**
+ * Test koneksi ke provider AI
+ */
+if (!function_exists('ai_test_connection')) {
+    function ai_test_connection(array $config): array {
+        if (empty($config['api_key_encrypted'])) {
+            return ['success' => false, 'error' => 'API key tidak dikonfigurasi'];
+        }
+
+        // Test dengan prompt sederhana
+        $testPrompt = '{"test": true, "message": "Koneksi AI berhasil"}';
+        return ai_request(
+            $GLOBALS['db'] ?? null,
+            'TEST_CONNECTION',
+            $testPrompt,
+            ['model' => $config['default_model'], 'timeout' => 10],
+            0
+        );
+    }
+}
+
+/**
+ * Wrapper kompatibilitas untuk function existing yang sudah ada
+ * File-file yang sudah ada: project.analysis.php, m.proyekCRD.php, function.all.php
+ */
+
+// Wrapper untuk dash_call_gemini (digunakan di project.analysis.php)
+// Catatan: File project.analysis.php sudah DIMODIFIKASI untuk require ai_client.php
+if (!function_exists('dash_call_gemini')) {
+    function dash_call_gemini(string $prompt, int $timeout = 45): string {
+        // Lazy load database connection
+        $db = $GLOBALS['db'] ?? null;
+        if (!$db && function_exists('app_pg_conninfo_value')) {
+            // Try to create PDO connection
+            $dbHost = getenv('RAB_DB_HOST') ?: '127.0.0.1';
+            $dbPort = getenv('RAB_DB_PORT') ?: '5432';
+            $dbUser = getenv('RAB_DB_USER') ?: 'postgres';
+            $dbDatabase = getenv('RAB_DB_NAME') ?: 'proyekGMN';
+            $dbPass = getenv('DB_PASSWORD') ?: '';
+
+            $dsn = "pgsql:host={$dbHost};port={$dbPort};dbname={$dbDatabase}";
+            try {
+                $db = new PDO($dsn, $dbUser, $dbPass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            } catch (Exception $e) {
+                // Fallback ke environment variable tanpa DB dependency
+                $apiKey = getenv('GOOGLE_API_KEY');
+                if (!$apiKey) throw new Exception('GOOGLE_API_KEY belum diset di environment server.');
+                return ai_call_gemini_fallback($prompt, $timeout, $apiKey);
+            }
+            $GLOBALS['db'] = $db;
+        }
+
+        $result = ai_request($db, 'DASHBOARD_ANALYSIS', $prompt, ['timeout' => $timeout], $_SESSION['user_id'] ?? 0);
+        if (!$result['success']) {
+            throw new Exception($result['error']);
+        }
+        return $result['response'];
+    }
+}
+
+/**
+ * Fallback function untuk dash_call_gemini tanpa database
+ */
+function ai_call_gemini_fallback(string $prompt, int $timeout = 45, string $apiKey = ''): string {
+    if (empty($apiKey)) {
+        $apiKey = getenv('GOOGLE_API_KEY');
+    }
+    if (!$apiKey) throw new Exception('GOOGLE_API_KEY belum diset di environment server.');
+
+    $candidateModels = ['gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+    $response = null; $httpCode = 0; $lastErrorMsg = '';
+
+    foreach ($candidateModels as $model) {
+        $apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
+        for ($attempt = 1; $attempt <= 2; $attempt++) {
+            $ch = curl_init($apiUrl);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
+                'contents' => [['parts' => [['text' => $prompt]]]],
+                'generationConfig' => ['responseMimeType' => 'application/json', 'temperature' => 0.3]
+            ]));
+            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'x-goog-api-key: ' . $apiKey]);
+            curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+            $response = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if ($httpCode === 200) break 2;
+            $lastErrorMsg = "Model {$model} (HTTP {$httpCode})";
+            if ($httpCode === 503 || $httpCode === 429) sleep(1); else break;
+        }
+    }
+    if ($httpCode !== 200) throw new Exception("Gagal terhubung ke Gemini API: {$lastErrorMsg}");
+    $apiResult = json_decode($response, true);
+    $raw = $apiResult['candidates'][0]['content']['parts'][0]['text'] ?? '';
+    return trim(str_replace(['```json', '```'], '', $raw));
+}
+
+// Wrapper untuk mpCallGemini (digunakan di m.proyekCRD.php)
+// Catatan: File m.proyekCRD.php sudah DIMODIFIKASI untuk require ai_client.php
+if (!function_exists('mpCallGemini')) {
+    function mpCallGemini($prompt, $timeout = 20) {
+        global $db;
+        if (!$db) {
+            // Fallback ke environment variable
+            $apiKey = getenv('GOOGLE_API_KEY');
+            if ($apiKey) {
+                return ai_call_gemini_fallback((string)$prompt, $timeout, $apiKey);
+            }
+            throw new Exception('GOOGLE_API_KEY tidak tersedia dan database tidak terhubung');
+        }
+        $opts = ['timeout' => max(120, (int)$timeout), 'max_tokens' => 32768];
+        $result = ai_request_with_failover($db, 'M_PROYEK', (string)$prompt, $opts, (int)($_SESSION['user_id'] ?? 0));
+        if (empty($result['success'])) {
+            throw new Exception($result['error'] ?: 'Semua provider AI gagal dihubungi.');
+        }
+        $GLOBALS['mp_last_ai_meta'] = $result;
+        return $result['response'];
+    }
+}
+
+// Wrapper untuk mpCallChatGPT (digunakan di function.all.php)
+// Catatan: File function.all.php sudah DIMODIFIKASI untuk require ai_client.php
+if (!function_exists('mpCallChatGPT')) {
+    function mpCallChatGPT($prompt, $timeout = 30) {
+        global $db;
+        if (!$db) {
+            // Fallback ke environment variable
+            $apiKey = getenv('OPENAI_API_KEY');
+            if ($apiKey && $apiKey !== 'sk-proj-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Morbi quis orci molestie elit scelerisque cursus.') {
+                return ai_call_openai_fallback($prompt, $timeout, $apiKey);
+            }
+            throw new Exception('OPENAI_API_KEY tidak tersedia atau masih menggunakan placeholder');
+        }
+        $result = ai_request($db, 'FUNCTION_CHATGPT', (string)$prompt, ['provider' => 'openai', 'timeout' => $timeout], $_SESSION['user_id'] ?? 0);
+        if (!$result['success']) {
+            throw new Exception($result['error']);
+        }
+        return $result['response'];
+    }
+}
+
+/**
+ * Fallback function untuk OpenAI tanpa database
+ */
+function ai_call_openai_fallback(string $prompt, int $timeout = 30, string $apiKey = ''): string {
+    if (empty($apiKey)) {
+        $apiKey = getenv('OPENAI_API_KEY');
+    }
+    if (empty($apiKey) || strpos($apiKey, 'Lorem ipsum') !== false) {
+        throw new Exception('OPENAI_API_KEY tidak dikonfigurasi dengan benar');
+    }
+
+    $apiUrl = "https://api.openai.com/v1/chat/completions";
+    $model = 'gpt-4o-mini';
+
+    $payload = [
+        'model' => $model,
+        'messages' => [
+            ['role' => 'system', 'content' => 'Anda adalah asisten AI Bahasa Indonesia. Berikan respons dalam Bahasa Indonesia yang baik dan benar.'],
+            ['role' => 'user', 'content' => (string)$prompt]
+        ],
+        'temperature' => 0.3,
+        'max_tokens' => 4096,
+        'response_format' => ['type' => 'json_object']
+    ];
+
+    $ch = curl_init($apiUrl);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_POST, true);
+    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+    curl_setopt($ch, CURLOPT_HTTPHEADER, [
+        'Content-Type: application/json',
+        'Authorization: Bearer ' . $apiKey
+    ]);
+    curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($httpCode !== 200) {
+        throw new Exception("Gagal terhubung ke OpenAI API (HTTP {$httpCode}): " . $response);
+    }
+
+    $apiResult = json_decode($response, true);
+    $raw = $apiResult['choices'][0]['message']['content'] ?? '';
+    return trim(str_replace(['```json', '```'], '', $raw));
+}
+
+/**
+ * Vision API - OCR & Document Analysis for GRN/Delivery Notes
+ * Supports: PDF, JPG, PNG, WEBP
+ * Returns structured JSON with extraction results
+ */
+
+/**
+ * Vision extraction request - for document/image analysis
+ * Extracts supplier info, delivery details, and item list
+ * Prioritizes Gemini > Groq for Vision models (OpenAI not supported for vision in this context)
+ *
+ * @param PDO $db Database connection
+ * @param string $imagePath Path to uploaded file (JPG, PNG, WEBP, PDF)
+ * @param string $prompt AI prompt for extraction
+ * @param array $options Vision model settings
+ * @return array ['success' => bool, 'response' => string (JSON), 'error' => string|null, 'provider' => string]
+ */
+if (!function_exists('ai_vision_extract')) {
+    function ai_vision_extract($db, string $imagePath, string $prompt, array $options = []): array {
+        // Try to get active provider from database
+        $config = ai_get_active_provider($db);
+
+        // Priority: gemini first, then groq, then database provider
+        $provider = 'gemini';
+        $model = $options['model'] ?? null;
+
+        if ($config) {
+            $dbProvider = $config['provider_code'] ?? '';
+            // Only allow vision-capable providers: gemini or groq
+            if (in_array($dbProvider, ['gemini', 'groq'], true)) {
+                $provider = $dbProvider;
+            }
+            if (empty($model)) {
+                $model = $config['vision_model'] ?? $config['default_model'] ?? 'gemini-1.5-pro';
+            }
+        }
+
+        // Override model if specified in options
+        if (!empty($options['model'])) {
+            $model = $options['model'];
+        }
+
+        // Log provider selection for debugging
+        error_log("[ai_vision_extract] Using provider: $provider, model: $model, db_config: " . json_encode($config));
+
+        // Only gemini or groq are supported for vision extraction
+        $allowedProviders = ['gemini', 'groq'];
+        if (!in_array($provider, $allowedProviders, true)) {
+            $provider = 'gemini'; // Default fallback
+            error_log("[ai_vision_extract] Warning: Invalid provider from DB, defaulting to gemini");
+        }
+
+        // Decrypt/get API key - provider-specific only (no cross-fallback to avoid wrong key usage)
+        $encryptedKey = $config['api_key_encrypted'] ?? '';
+        $apiKey = !empty($encryptedKey) ? ai_decrypt_api_key($encryptedKey) : '';
+        if (empty($apiKey)) {
+            // Try provider-specific env var first
+            switch ($provider) {
+                case 'gemini':
+                    $apiKey = getenv('GOOGLE_API_KEY') ?: getenv('GEMINI_API_KEY') ?: '';
+                    break;
+                case 'openai':
+                    $apiKey = getenv('OPENAI_API_KEY') ?: getenv('CHATGPT_API_KEY') ?: '';
+                    break;
+                case 'groq':
+                    $apiKey = getenv('GROQ_API_KEY') ?: '';
+                    break;
+                case 'openrouter':
+                    $apiKey = getenv('OPENROUTER_API_KEY') ?: '';
+                    break;
+                default:
+                    $apiKey = getenv(strtoupper($provider) . '_API_KEY') ?: '';
+            }
+            // Only fall back to gemini env if provider supports it and no key configured
+            if (empty($apiKey) && in_array($provider, ['gemini', 'groq', 'openrouter'], true)) {
+                error_log('[ai_vision_extract] Warning: API key not found for provider ' . $provider);
+            }
+        }
+
+        if (empty($apiKey)) {
+            return ['success' => false, 'response' => '', 'error' => 'API key tidak dikonfigurasi'];
+        }
+
+        // Check file exists and type
+        if (!file_exists($imagePath)) {
+            return ['success' => false, 'response' => '', 'error' => 'File tidak ditemukan: ' . $imagePath];
+        }
+
+        $fileType = mime_content_type($imagePath);
+        $allowedTypes = [
+            'application/pdf',
+            'image/jpeg', 'image/jpg',
+            'image/png',
+            'image/webp'
+        ];
+
+        if (!in_array($fileType, $allowedTypes, true)) {
+            return [
+                'success' => false,
+                'response' => '',
+                'raw_response' => '',
+                'error' => 'Tipe file tidak didukung: ' . $fileType
+            ];
+        }
+
+        // PDF files are not supported by vision APIs
+        if ($fileType === 'application/pdf') {
+            return [
+                'success' => false,
+                'response' => '',
+                'raw_response' => '',
+                'error' => 'File PDF tidak didukung oleh AI Vision. Mohon konversi ke gambar (JPG/PNG) terlebih dahulu.'
+            ];
+        }
+
+        // Read file content
+        $fileContent = file_get_contents($imagePath);
+        if ($fileContent === false) {
+            return ['success' => false, 'response' => '', 'error' => 'Gagal membaca file'];
+        }
+
+        // Call appropriate provider's vision API
+        switch ($provider) {
+            case 'gemini':
+                $result = ai_call_gemini_vision($apiKey, $model, $prompt, $fileContent, $fileType);
+                break;
+            case 'groq':
+                $result = ai_call_groq_vision($apiKey, $model, $prompt, $fileContent, $fileType);
+                break;
+            default:
+                error_log("[ai_vision_extract] ERROR: Unexpected provider '$provider' - using gemini as fallback");
+                $result = ai_call_gemini_vision($apiKey, $model, $prompt, $fileContent, $fileType);
+        }
+
+        return $result;
+    }
+}
+
+/**
+ * Call Gemini Vision API
+ */
+if (!function_exists('ai_call_gemini_vision')) {
+    function ai_call_gemini_vision(string $apiKey, string $model, string $prompt, string $fileContent, string $fileType): array {
+        $apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
+
+        // Build multipart request for file upload
+        $boundary = uniqid();
+        $base64Content = base64_encode($fileContent);
+        $mimeType = $fileType === 'application/pdf' ? 'application/pdf' :
+                   (strpos($fileType, 'image/') === 0 ? $fileType : 'image/jpeg');
+
+        $content = [
+            'role' => 'user',
+            'parts' => [
+                ['text' => $prompt],
+                [
+                    'inline_data' => [
+                        'mime_type' => $mimeType,
+                        'data' => $base64Content
+                    ]
+                ]
+            ]
+        ];
+
+        $payload = ['contents' => [$content]];
+
+        for ($attempt = 1; $attempt <= 2; $attempt++) {
+            $ch = curl_init($apiUrl);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Content-Type: application/json',
+                'x-goog-api-key: ' . $apiKey
+            ]);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+
+            $response = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlError = curl_error($ch);
+            curl_close($ch);
+
+            if ($httpCode === 200) {
+                $apiResult = json_decode($response, true);
+                $raw = $apiResult['candidates'][0]['content']['parts'][0]['text'] ?? '';
+                $cleaned = clean_ai_response($raw);
+                return [
+                    'success' => true,
+                    'response' => $cleaned,
+                    'raw_response' => $raw
+         

@@ -264,20 +264,17 @@ try {
             LEFT JOIN public.m_currency cur ON cur.id = p.budget_currency_id
             LEFT JOIN (
                 SELECT bi.project_id,
-                COUNT(*) FILTER (WHERE COALESCE(bi.qty_plan,0) > 0 AND bi.category = 'Material') AS material_count,
-                SUM(bi.qty_plan * bi.unit_price_plan) FILTER (WHERE bi.category = 'Material') AS total_budget_cost,
-                SUM(COALESCE(u.actual_cost, 0)) AS total_actual_cost,
-                MAX(CASE WHEN bi.category = 'Material' THEN
-                    CASE
-                        WHEN COALESCE(u.qty_out,0) > bi.qty_plan * (1 + COALESCE(bi.tolerance_pct,0)/100) THEN 3
-                        WHEN COALESCE(u.qty_out,0) > bi.qty_plan THEN 2
-                        ELSE 1
-                    END
-                ELSE 1 END) AS status_rank
+                COUNT(*) FILTER (WHERE COALESCE(bi.qty_plan,0) > 0) AS material_count,
+                SUM(bi.qty_plan * bi.unit_price_plan) AS total_budget_cost,
+                SUM(COALESCE(u.actual_cost, 0) + COALESCE(eu.actual_cost, 0)) AS total_actual_cost,
+                MAX(CASE
+                    WHEN COALESCE(u.qty_out,0) > bi.qty_plan * (1 + COALESCE(bi.tolerance_pct,0)/100) THEN 3
+                    WHEN COALESCE(u.qty_out,0) > bi.qty_plan THEN 2
+                    ELSE 1
+                END) AS status_rank
                 FROM public.budget_items bi
                 LEFT JOIN usage u ON u.project_id = bi.project_id AND u.material_id = bi.material_id
-            LEFT JOIN exp_usage eu ON eu.project_id = bi.project_id AND eu.budget_item_id = bi.id
-                WHERE bi.category = 'Material'
+                LEFT JOIN exp_usage eu ON eu.project_id = bi.project_id AND eu.budget_item_id = bi.id
                 GROUP BY bi.project_id
             ) agg ON agg.project_id = p.id
             LEFT JOIN (
@@ -566,6 +563,10 @@ try {
                     $eid = (int)($item['expense_id'] ?? 0);
                     $q = (float)($item['budget_qty'] ?? 0);
                     $pr = (float)($item['unit_price'] ?? 0);
+                    // [NO-MINUS] tolak item terpilih dengan qty <= 0 atau harga minus
+                    if (($cat === 'Material' ? $mid : $eid) > 0 && ($q <= 0 || $pr < 0)) {
+                        throw new RabBusinessError('Qty harus lebih besar dari 0 dan harga tidak boleh minus.');
+                    }
                     // [PATCH 2026-11-15 F-4.1] normalisasi & validasi sumber material (hanya untuk Material)
                     $src = rabNormSource($cat === 'Material' ? ($item['material_source'] ?? '') : '');
                     if ($cat === 'Material' && ($mid <= 0 || $q <= 0)) continue;

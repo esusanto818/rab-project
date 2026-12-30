@@ -12,6 +12,7 @@
       <a id="viewData" href="javascript:void(0);" style="display:none"><t>View</t><i class="material-icons md-22 white">format_list_numbered</i></a>
       <a id="editData" href="javascript:void(0);"><t>Edit</t><i class="material-icons md-22 white">mode_edit</i></a>
       <a id="addData" href="javascript:void(0);"><t>Add</t><i class="material-icons md-22 white">note_add</i></a>
+      <a id="smartAlloc" href="javascript:void(0);" style="display:none"><t>Smart Alokasi</t><i class="material-icons md-22 white">flash_on</i></a>
       <a id="bindData" href="javascript:void(0);" style="display:none"><t>Bind</t><i class="material-icons md-22 white">account_balance_wallet</i></a>
     </div>
   </div>

@@ -23,7 +23,7 @@ Ext.onReady(function () {
 
     var reportDiv = document.createElement('div');
     reportDiv.id = 'bsReportContainer';
-    reportDiv.style.cssText = 'padding:15px; background:rgba(255,255,255,0.03); color:#fff; margin:0 10px 10px 10px; border-radius:4px; border:1px solid rgba(255,255,255,0.1); font-size:13px; overflow-y:auto; overflow-x:hidden;';   // [SCROLL] kontainer report scroll sendiri bila lebih tinggi dari layar
+    reportDiv.className = 'rpt';
 
     if (gridContainer && gridContainer.parentNode) {
         gridContainer.parentNode.insertBefore(filterBarDiv, gridContainer);
@@ -105,92 +105,44 @@ Ext.onReady(function () {
     }
 
     function renderBSView(res) {
-        var fmt = function (val) { return Ext.util.Format.number(val || 0, '0,000.00'); };
-
-        // [ZEBRA] warna baris selang-seling agar mudah dibaca (baris genap lebih gelap/transparan, ganjil sedikit terang)
-        var zebra = function (i) {
-            return (i % 2 === 0) ? 'background:rgba(255,255,255,0.00);' : 'background:rgba(15, 113, 194, 0.2);';
-        };
-        var cellPad = 'padding:4px 6px;';   // [ZEBRA] padding sel supaya blok warna baris terlihat lega
-
-        var balanceColor = res.is_balanced ? '#2e9e4f' : '#c0392b';
-        var balanceText  = res.is_balanced ? 'BALANCE ✓' : 'TIDAK BALANCE ✗';
-        // [SELISIH][NEW] tampilkan selisih Aset - (Liabilitas + Ekuitas) bila tidak balance, untuk membantu penelusuran
+        var enc = Ext.util.Format.htmlEncode;
+        var fmt = function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); };
         var selisih = (parseFloat(res.total_asset) || 0) - (parseFloat(res.total_liability_equity) || 0);
-        if (!res.is_balanced) { balanceText += ' &nbsp;(selisih ' + fmt(selisih) + ')'; }
+        var status = res.is_balanced ? 'BALANCE ✓' : 'TIDAK BALANCE ✗ (selisih ' + fmt(selisih) + ')';
 
-        var html = '<h2 style="text-align:center; margin-bottom:4px; font-weight:normal">NERACA KEUANGAN</h2>' +
-                   '<h4 style="text-align:center; margin-top:0; font-weight:normal">Per Tanggal: ' + res.as_of_date + ' (' + res.period_name + ')</h4>' +
-                   '<div style="text-align:center; margin-bottom:15px"><b style="font-size:14px">[ STATUS: ' + balanceText + ' ]</b></div>' +
-                   '<hr style="border-top:1px solid rgba(255,255,255,0.15); margin:15px 0" />';
+        // Akun induk (kode berakhiran 000) tampil sebagai judul kelompok; akun bersaldo nol disembunyikan
+        var rowsHtml = function (rows) {
+            var h = '';
+            Ext.each(rows, function (r) {
+                var code = String(r.account_code), val = parseFloat(r.balance) || 0;
+                var group = /000$/.test(code);
+                if (!group && val === 0) return;
+                var perParam = fldPeriod.getValue() ? '&period_id=' + encodeURIComponent(fldPeriod.getValue()) : '';
+                var glHref = 'router?id=125&account_code=' + encodeURIComponent(code) + perParam;
+                var nameCell = group ? enc(r.account_name) : '<a class="gl-drill-link" href="' + glHref + '" target="_blank" title="Klik untuk melihat mutasi akun di General Ledger">' + enc(r.account_name) + ' <span class="gl-drill-icon">↗</span></a>';
+                var codeCell = group ? enc(code) : '<a class="gl-drill-link" href="' + glHref + '" target="_blank" title="Lihat mutasi di General Ledger">' + enc(code) + '</a>';
+                h += '<tr' + (group ? ' class="rpt-group"' : ' class="rpt-drill-row"') + '><td class="rpt-code">' + codeCell + '</td><td>' + nameCell +
+                     '</td><td class="rpt-num' + (val < 0 ? ' rpt-neg' : '') + '">' + (group && val === 0 ? '' : fmt(val)) + '</td></tr>';
+            });
+            return h;
+        };
+        var section = function (title, rows, label, total) {
+            return '<div class="rpt-card"><h3 class="rpt-title">' + title + '</h3><table>' + rowsHtml(rows) +
+                   '<tr class="rpt-sum"><td colspan="2">' + label + '</td><td class="rpt-num">' + fmt(total) + '</td></tr></table></div>';
+        };
+        var total = function (label, v) { return '<div><span class="rpt-sub">' + label + '</span><b>' + fmt(v) + '</b></div>'; };
 
-        html += '<table width="100%" style="border-collapse:collapse; font-size:13px" cellpadding="6">' +     // [ZEBRA] atribut tag dirapikan
-                '<tr style="vertical-align:top">' +
-
-                // KOLOM KIRI: ASET
-                '<td width="50%" style="border-right:1px solid rgb(138, 0, 0); padding-right:15px">' +
-                    '<h3 style="margin-bottom:8px; font-size:18px">ASET (AKTIVA)</h3>' +
-                    '<table width="100%" style="border-collapse:collapse">';
-        
-        Ext.each(res.assets, function (a, i) {     // [ZEBRA] index baris untuk warna selang-seling
-            html += '<tr style="' + zebra(i) + '">' +
-                    '<td style="' + cellPad + '">' + a.account_code + '</td>' +
-                    '<td style="' + cellPad + '">' + a.account_name + '</td>' +
-                    '<td align="right" style="' + cellPad + '">' + fmt(a.balance) + '</td>' +
-                    '</tr>';
-        });
-
-        html += '</table>' +
-                '<div style="margin-top:20px; padding:10px;; font-weight:bold; font-size:18px; display:flex; justify-content:space-between">' +     // [FONT18]
-                '<span>TOTAL ASET</span>' +
-                '<span style="font-size:18px">' + fmt(res.total_asset) + '</span>' +
-                '</div>' +
-                '</td>' +
-
-                // KOLOM KANAN: LIABILITAS & EKUITAS
-                '<td width="50%" style="padding-left:15px">' +
-                    '<h3 style="margin-bottom:8px; font-size:18px">LIABILITAS (KEWAJIBAN)</h3>' +
-                    '<table width="100%" style="border-collapse:collapse; margin-bottom:15px">';
-        
-        Ext.each(res.liabilities, function (l, i) {     // [ZEBRA]
-            html += '<tr style="' + zebra(i) + '">' +
-                    '<td style="' + cellPad + '">' + l.account_code + '</td>' +
-                    '<td style="' + cellPad + '">' + l.account_name + '</td>' +
-                    '<td align="right" style="' + cellPad + '">' + fmt(l.balance) + '</td>' +
-                    '</tr>';
-        });
-
-        html += '<tr style="font-weight:bold; border-top:1px solid rgba(255,255,255,0.25)">' +     // [ZEBRA] garis atas pada baris total
-                '<td colspan="2" style="' + cellPad + '">TOTAL LIABILITAS</td>' +
-                '<td align="right" style="' + cellPad + '">' + fmt(res.total_liability) + '</td>' +
-                '</tr></table>' +
-
-                '<h3 style="margin-bottom:8px; font-size:18px">EKUITAS (MODAL)</h3>' +
-                '<table width="100%" style="border-collapse:collapse">';
-
-        Ext.each(res.equities, function (eq, i) {     // [ZEBRA]
-            html += '<tr style="' + zebra(i) + '">' +
-                    '<td style="' + cellPad + '">' + eq.account_code + '</td>' +
-                    '<td style="' + cellPad + '">' + eq.account_name + '</td>' +
-                    '<td align="right" style="' + cellPad + '">' + fmt(eq.balance) + '</td>' +
-                    '</tr>';
-        });
-
-        html += '<tr style="font-weight:bold; border-top:1px solid rgba(255,255,255,0.25)">' +     // [ZEBRA]
-                '<td colspan="2" style="' + cellPad + '">TOTAL EKUITAS</td>' +
-                '<td align="right" style="' + cellPad + '">' + fmt(res.total_equity) + '</td>' +
-                '</tr></table>' +
-
-                '<div style="margin-top:20px; padding:10px; font-weight:bold; font-size:18px; display:flex; justify-content:space-between">' +     // [FONT18]
-                '<span>TOTAL LIABILITAS & EKUITAS</span>' +
-                '<span style="font-size:18px">' + fmt(res.total_liability_equity) + '</span>' +
-                '</div>' +
-
-                '</td>' +
-                '</tr>' +
-                '</table>';
-
-        reportDiv.innerHTML = html;
+        reportDiv.innerHTML =
+            '<div class="rpt-card rpt-head"><div><h2 class="rpt-title">Neraca Keuangan</h2><div class="rpt-sub">Per tanggal ' +
+                enc(res.as_of_date) + ', periode ' + enc(res.period_name) + '. Akun bersaldo nol disembunyikan.</div></div>' +
+                '<span class="rpt-badge' + (res.is_balanced ? '' : ' is-bad') + '">' + status + '</span></div>' +
+            '<div class="rpt-card rpt-totals">' + total('Total aset', res.total_asset) + total('Total liabilitas', res.total_liability) +
+                total('Total ekuitas', res.total_equity) + '</div>' +
+            '<div class="rpt-cols"><div>' + section('Aset', res.assets, 'Total aset', res.total_asset) + '</div><div>' +
+                section('Liabilitas', res.liabilities, 'Total liabilitas', res.total_liability) +
+                section('Ekuitas', res.equities, 'Total ekuitas', res.total_equity) +
+                '<div class="rpt-card"><table><tr class="rpt-sum"><td>Total liabilitas dan ekuitas</td><td class="rpt-num">' +
+                fmt(res.total_liability_equity) + '</td></tr></table></div></div></div>';
         fitReport();     // [SCROLL] hitung ulang tinggi maksimum setelah isi berubah
     }
 
@@ -212,3 +164,5 @@ Ext.onReady(function () {
         };
     }
 });
+
+

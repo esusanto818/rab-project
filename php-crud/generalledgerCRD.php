@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../php-func/user.valid.php';
 /*
   Document      : General Ledger - Report Handler
-  Called from   : js/m.generalledger.js
+  Called from   : js/m.generalledger.js?v=20261228142615
   Note          : - Laporan read-only, TIDAK ada create/update/delete.
                   - Filter Akun & Periode OPSIONAL:
                       account_id kosong/0 -> tampilkan SEMUA akun (dikelompokkan)
@@ -56,8 +56,18 @@ switch ($task) {
     // ==============================================================
     // Laporan utama -- filter account_id & period_id keduanya OPSIONAL
     case 'read_ledger':
-        $accountId = intval($_POST['account_id'] ?? 0);
-        $periodId  = intval($_POST['period_id'] ?? 0);
+        $accountId   = intval($_POST['account_id'] ?? $_REQUEST['account_id'] ?? 0);
+        $accountCode = trim($_POST['account_code'] ?? $_REQUEST['account_code'] ?? '');
+        $periodId    = intval($_POST['period_id'] ?? $_REQUEST['period_id'] ?? 0);
+
+        if ($accountId <= 0 && $accountCode !== '') {
+            $stmtLookup = $db->prepare("SELECT id FROM chart_of_accounts WHERE TRIM(account_code) = :code LIMIT 1");
+            $stmtLookup->execute(['code' => $accountCode]);
+            $foundAcc = $stmtLookup->fetch(PDO::FETCH_ASSOC);
+            if ($foundAcc) {
+                $accountId = intval($foundAcc['id']);
+            }
+        }
 
         $startDate = null;
         $endDate   = null;
@@ -140,6 +150,34 @@ switch ($task) {
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+        // Smart fallback: jika berasal dari drill-down (account_code dikirim) & periode terpilih kosong,
+        // otomatis tampilkan Semua Periode agar mutasi kumulatif akun tetap terbaca.
+        $periodFallback = false;
+        if (empty($rows) && $accountId > 0 && $periodId > 0 && $accountCode !== '') {
+            $periodFallback = true;
+            $periodId   = 0;
+            $startDate  = null;
+            $endDate    = null;
+            $periodName = 'Semua Periode (Fallback dari periode kosong)';
+
+            $sqlAll = "
+                SELECT j.journal_date, j.ref_no, l.description AS line_desc, j.description AS header_desc,
+                       l.debit, l.credit, l.account_id, c.account_code, c.account_name, c.account_type,
+                       0 AS opening_balance,
+                       SUM(CASE WHEN c.account_type IN ('asset','bank','cash','expense') THEN l.debit - l.credit ELSE l.credit - l.debit END)
+                         OVER (PARTITION BY l.account_id ORDER BY j.journal_date, j.id, l.id
+                               ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cum_in_range
+                FROM journal_lines l
+                JOIN journal_entries j ON j.id = l.journal_id
+                JOIN chart_of_accounts c ON c.id = l.account_id
+                WHERE j.status IN ('posted', 'reversed') AND l.account_id = :acc
+                ORDER BY c.account_code ASC, j.journal_date ASC, j.id ASC, l.id ASC
+            ";
+            $stmt = $db->prepare($sqlAll);
+            $stmt->execute(['acc' => $accountId]);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+
         $data = [];
         foreach ($rows as $r) {
             $data[] = [
@@ -157,11 +195,12 @@ switch ($task) {
         }
 
         echo json_encode([
-            'success'      => true,
-            'account_label'=> $accountLabel,
-            'period_name'  => $periodName,
-            'totalCount'   => count($data),
-            'data'         => $data
+            'success'        => true,
+            'account_label'  => $accountLabel,
+            'period_name'    => $periodName,
+            'period_fallback'=> $periodFallback,
+            'totalCount'     => count($data),
+            'data'           => $data
         ]);
         break;
 

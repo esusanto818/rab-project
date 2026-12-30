@@ -32,6 +32,25 @@ try {
     $stP->execute([':p' => $projectId]);
     $pName = (string)($stP->fetchColumn() ?: ('Proyek #' . $projectId));
 
+    // [FIX-SALDO] tolak bila saldo akun kas/bank sumber tidak cukup (akun dikunci sampai commit)
+    $stA = $db->prepare("SELECT c.id, c.account_code, c.account_name FROM public.fiscal_config f
+                           JOIN public.chart_of_accounts c ON c.id = f.credit_account_id
+                          WHERE f.rule_code = 'PETTY_CASH_PROJECT' AND f.is_active = true
+                            AND c.account_type::text IN ('cash','bank')
+                            FOR UPDATE OF c");
+    $stA->execute();
+    if ($acc = $stA->fetch(PDO::FETCH_ASSOC)) {
+        $stB = $db->prepare("SELECT COALESCE(SUM(l.debit - l.credit),0) FROM public.journal_lines l
+                               JOIN public.journal_entries j ON j.id = l.journal_id
+                              WHERE l.account_id = :a AND j.status::text IN ('posted','reversed')");
+        $stB->execute([':a' => $acc['id']]);
+        $saldo = (float)$stB->fetchColumn();
+        if (round($saldo - $amount, 2) < 0) {
+            throw new Exception("Saldo {$acc['account_code']} {$acc['account_name']} tidak cukup. Saldo: Rp "
+                . number_format($saldo, 0, ',', '.') . ", dibutuhkan: Rp " . number_format($amount, 0, ',', '.') . ". Isi kas dulu.");
+        }
+    }
+
     $res = AutoPostJournal($db, [
         'rule_code'      => 'PETTY_CASH_PROJECT',
         'reference_type' => 'project_petty_cash',
@@ -47,6 +66,13 @@ try {
     $stRef->execute([':jid' => (int)$res['journal_id']]);
     return (string)$stRef->fetchColumn();
 }
+
+    // [FIX-AKSES] level mengikuti modul lain: 2 tambah, 3 ubah/setujui, 4 batalkan
+    $need = 0;
+    if ($task === 'save') $need = ((int)($_POST['approve_now'] ?? 0) === 1 || (int)($_POST['id'] ?? 0) > 0) ? 3 : 2;
+    if ($task === 'approve') $need = 3;
+    if ($task === 'cancel') $need = 4;
+    if ((int)($_SESSION['FormAccess'] ?? 0) < $need) pcJson(false, [], 'Anda tidak memiliki hak akses untuk aksi ini.');
 
 switch ($task) {
         case 'read':
@@ -219,3 +245,6 @@ switch ($task) {
         default: pcJson(false, [], 'Task tidak dikenal.');
     }
 } catch (Throwable $e) { pcJson(false, [], $e->getMessage()); }
+
+
+

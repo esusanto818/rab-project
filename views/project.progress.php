@@ -15,7 +15,7 @@
 <html>
     <head>
         
-        <title id="page-title">PROYEK</title>
+        <title id="page-title">PROGRESS</title>
         <link rel="stylesheet" type="text/css" href="<?php echo $B; ?>/ext-3.4.1/resources/css/ext-all.css" />
         <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
 </head>
@@ -25,7 +25,7 @@
                 window.APP_BASE_URL = <?php echo json_encode(rtrim(BASE_URL, '/') . '/'); ?>;
         window.formAccess = <?php echo json_encode(intval($_SESSION["FormAccess"] ?? 0)); ?>;
     </script>
-    <script type="text/javascript" src="../js/project.progress.js"></script>
+    <script type="text/javascript" src="../js/project.progress.js?v=20261223q"></script>
     <script type="text/javascript">
         document.getElementById('menu').innerHTML = <?php echo json_encode($_SESSION["linkMenu"] ?? ''); ?>;
         document.getElementById("mainHeaderText").innerHTML = "Progress <em>Proyek</em>";

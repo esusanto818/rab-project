@@ -1,5 +1,5 @@
 /*
-  Document      : m.trialbalance.js
+  Document      : trialbalance.js
   Description   : Trial Balance - Rekap saldo semua akun per periode,
                    dengan indikator total Debit = Kredit.
   Backend       : /rab-project/dev/php-crud/trialbalanceCRD.php
@@ -14,6 +14,19 @@ Ext.onReady(function () {
         var el = document.getElementById(id);
         if (el) el.style.display = 'none';
     });
+
+    // [FIX-BTN][NEW] CSS khusus halaman ini: menimpa style tema yang merusak tombol Tampilkan & ikon Refresh
+    Ext.util.CSS.removeStyleSheet('tbFixCss');
+    Ext.util.CSS.createStyleSheet(
+        '#tbBtnShow{display:inline-block !important;width:120px !important;height:30px !important;margin:0 !important;padding:0 !important;' +
+        'border:1px solid #29b6f6 !important;border-radius:6px !important;background:#0288d1 !important;box-shadow:none !important;' +
+        'color:#fff !important;font:bold 12px/28px Arial,sans-serif !important;cursor:pointer;}' +
+        '#tbBtnShow:hover{background:#039be5 !important;}' +
+        '#tbBtnShow:focus-visible{outline:2px solid #fff !important;outline-offset:2px;}' +
+        '#divMainGrid .x-toolbar .x-tbar-loading{width:16px !important;height:16px !important;border:0 !important;box-shadow:none !important;' +
+        'background:transparent url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%23cfe3f5\' stroke-width=\'2.4\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7\'/%3E%3C/svg%3E") no-repeat center / 16px 16px !important;}',
+        'tbFixCss'
+    );
 
     // ============================================================
     // 0. Buat elemen filter bar & summary secara dinamis
@@ -75,7 +88,8 @@ Ext.onReady(function () {
         fieldLabel: 'Periode', width: 200, store: periodDs, displayField: 'period_name', valueField: 'id', allowBlank: false
     });
     var fldHideZero = new Ext.form.Checkbox({ boxLabel: 'Sembunyikan saldo nol', checked: true });
-    var btnShow = new Ext.Button({ text: 'Tampilkan', cls: 'btn-dark' });
+    // [FIX-BTN] <button> biasa, bukan Ext.Button (markup tabel Ext.Button bentrok dengan class btn-dark)
+    var btnShow = new Ext.BoxComponent({ autoEl: { tag: 'button', type: 'button', id: 'tbBtnShow', html: 'Tampilkan' } });
 
     var filterPanel = new Ext.Panel({
         renderTo: 'tbFilterBar',
@@ -84,9 +98,9 @@ Ext.onReady(function () {
         bodyStyle: 'padding:8px 0',
         defaults: { border: false,  },
         items: [
-            { columnWidth: 0.25, layout: 'form', labelWidth: 60, items: fldPeriod },
-            { columnWidth: 0.25, style: 'padding-top:6px', items: fldHideZero },
-            { columnWidth: 0.15, style: 'padding-top:2px', items: btnShow }
+            { width: 290, layout: 'form', labelWidth: 60, items: fldPeriod },
+            { width: 180, style: 'padding-top:4px', items: fldHideZero },
+            { width: 130, items: btnShow }
         ]
     });
 
@@ -108,10 +122,15 @@ Ext.onReady(function () {
             url: CRD,
             method: 'POST',
             params: { task: 'read_trial_balance', period_id: perId },
+            failure: function () {
+                summaryDiv.innerHTML = 'Gagal memuat data. Coba klik Tampilkan lagi.';
+                enableRefresh();
+            },
             success: function (response) {
                 var res = Ext.util.JSON.decode(response.responseText);
                 if (!res.success) {
                     summaryDiv.innerHTML = res.message || 'Gagal memuat data.';
+                    enableRefresh();
                     return;
                 }
 
@@ -122,21 +141,35 @@ Ext.onReady(function () {
                 var reader = tbDs.reader;
                 tbDs.loadData({ data: rows, totalCount: rows.length }, false);
 
-                var balanceColor = res.is_balance ? '#2e9e4f' : '#c0392b';
                 var balanceText = res.is_balance ? 'BALANCE ✓' : 'TIDAK BALANCE ✗';
-                summaryDiv.style.background = res.is_balance ? 'rgba(255, 0, 255, 0.29)' : 'rgb(255, 255, 0)';
-                 summaryDiv.style.color ='yellow'; 
+                var badgeCls = res.is_balance ? 'tb-kpi-status is-ok' : 'tb-kpi-status is-err';
+                var gridStateCls = res.is_balance ? 'tb-kpi-grid is-balance' : 'tb-kpi-grid is-unbalanced';
+                summaryDiv.className = 'tb-kpi-strip';
+                summaryDiv.style.cssText = 'margin: 0 10px 12px 10px;';
                 summaryDiv.innerHTML =
-                    '<b>Periode:</b> ' + res.period_name + ' (per ' + res.as_of_date + ')' +
-                    ' &nbsp;|&nbsp; <b>Total Debit:</b> ' + Ext.util.Format.number(res.total_debit, '0,000.00') +
-                    ' &nbsp;|&nbsp; <b>Total Kredit:</b> ' + Ext.util.Format.number(res.total_credit, '0,000.00') +
-                    ' &nbsp;|&nbsp; <b >' + balanceText + '</b>';
+                    '<table class="' + gridStateCls + '" width="100%" cellspacing="10" cellpadding="0"><tr>' +
+                    '<td class="tb-kpi-box" width="28%"><div class="tb-kpi-label">PERIODE LAPORAN</div><div class="tb-kpi-val">' + Ext.util.Format.htmlEncode(res.period_name) + '</div><div class="tb-kpi-sub">Per tanggal ' + Ext.util.Format.htmlEncode(res.as_of_date) + '</div></td>' +
+                    '<td class="tb-kpi-box" width="26%"><div class="tb-kpi-label">TOTAL DEBIT</div><div class="tb-kpi-val tb-num">' + Ext.util.Format.number(res.total_debit, '0,000.00') + '</div><div class="tb-kpi-sub">Mutasi &amp; saldo debit</div></td>' +
+                    '<td class="tb-kpi-box" width="26%"><div class="tb-kpi-label">TOTAL KREDIT</div><div class="tb-kpi-val tb-num">' + Ext.util.Format.number(res.total_credit, '0,000.00') + '</div><div class="tb-kpi-sub">Mutasi &amp; saldo kredit</div></td>' +
+                    '<td class="tb-kpi-box tb-kpi-status-wrap" width="20%"><div class="tb-kpi-label">STATUS NERACA</div><div class="' + badgeCls + '">' + balanceText + '</div></td>' +
+                    '</tr></table>';
                 fitGrid();     // [FIT-GRID] summary mengubah posisi grid -> sesuaikan tinggi
             }
         });
     }
 
-    btnShow.on('click', loadTrialBalance);
+    function enableRefresh() {
+        var bar = gridMain && gridMain.getBottomToolbar();
+        if (bar && bar.refresh) bar.refresh.enable();
+    }
+
+    // [FIX-REFRESH][NEW] Refresh di paging memanggil tbDs.load() tanpa task/period_id -> alihkan ke loadTrialBalance
+    tbDs.on('beforeload', function () {
+        loadTrialBalance();
+        return false;
+    });
+
+    Ext.get('tbBtnShow').on('click', loadTrialBalance);
     fldHideZero.on('check', loadTrialBalance);
 
     // ============================================================

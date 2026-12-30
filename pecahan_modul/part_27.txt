@@ -1,0 +1,1764 @@
+$db, $cid) : [];
+            $acc = sc_has_qty($db) ? sc_accepted_map($db, $cid, $pid) : [];
+            $curQty = [];
+            if ($pid > 0 && count($wm)) {
+                $st = $db->prepare("SELECT contract_task_id, qty_claimed FROM subcon_progress_qty_items WHERE progress_id = :p");
+                $st->execute([':p' => $pid]);
+                foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $curQty[(int)$r['contract_task_id']] = (float)$r['qty_claimed'];
+            }
+            foreach ($rows as &$r) {
+                $r['id'] = (int)$r['id']; $r['task_value'] = (float)$r['task_value'];
+                $r['prev_pct'] = isset($prev[$r['id']]) ? $prev[$r['id']] : 0.0;
+                $r['cum_pct'] = isset($cur[$r['id']]) ? $cur[$r['id']] : $r['prev_pct'];
+                $r['qty_mode'] = false; $r['unit'] = null; $r['contract_qty'] = null; $r['unit_price'] = null; $r['accepted_qty'] = null; $r['remaining_qty'] = null; $r['qty_claimed'] = 0.0;
+                if (isset($wm[$r['id']])) {
+                    $w = $wm[$r['id']]; $a = isset($acc[$w['work_item_id']]) ? $acc[$w['work_item_id']] : 0.0;
+                    $r['qty_mode'] = true; $r['unit'] = $w['unit']; $r['contract_qty'] = $w['contract_qty']; $r['unit_price'] = $w['unit_price'];
+                    $r['accepted_qty'] = $a; $r['remaining_qty'] = round($w['contract_qty'] - $a, 4);
+                    $r['qty_claimed'] = isset($curQty[$r['id']]) ? $curQty[$r['id']] : 0.0;
+                }
+            }
+            unset($r);
+            $tot = sc_totals($db, $cid);
+            sc_send(true, $rows, '', ['params' => ['contract_value' => $c['contract_value'], 'ppn_rate' => $c['ppn_rate'], 'pph_rate' => $c['pph_rate'],
+                       'retention_pct' => $c['retention_pct'], 'dp_pct' => $c['dp_pct'], 'dp_balance' => $tot['dp_balance'], 'status' => $c['status']]]);
+            break;
+
+        case 'save_progress':
+            $id   = (int)($_POST['id'] ?? 0);
+            $cid  = (int)($_POST['contract_id'] ?? 0);
+            $date = sc_date((string)($_POST['progress_date'] ?? ''), 'Tanggal prestasi');
+            $evid = trim((string)($_POST['evidence_ref'] ?? '')) ?: null;
+            $remark = trim((string)($_POST['remark'] ?? '')) ?: null;
+            $rowsIn = json_decode($_POST['details'] ?? '[]', true);
+            if (!is_array($rowsIn) || !count($rowsIn)) throw new ScError('Isi progres minimal satu task.');
+            $db->beginTransaction();
+            try {
+                $c = sc_contract($db, $cid, true);
+                if ($c['status'] !== 'Disetujui') throw new ScError('Prestasi hanya dapat dibuat untuk SPK berstatus Disetujui.');
+                $st = $db->prepare("SELECT id FROM subcon_progress WHERE contract_id = :c AND status = 'Draft' AND id <> :x LIMIT 1");
+                $st->execute([':c' => $cid, ':x' => $id]);
+                if ($st->fetchColumn()) throw new ScError('Masih ada prestasi Draft pada SPK ini. Setujui atau batalkan dulu.');
+                if ($id > 0) {
+                    $st = $db->prepare("SELECT status, ref_no, contract_id FROM subcon_progress WHERE id = :id FOR UPDATE");
+                    $st->execute([':id' => $id]);
+                    $p0 = $st->fetch(PDO::FETCH_ASSOC);
+                    if (!$p0 || (int)$p0['contract_id'] !== $cid) throw new ScError('Prestasi tidak ditemukan.');
+                    if ($p0['status'] !== 'Draft') throw new ScError('Hanya prestasi berstatus Draft yang dapat diubah.');
+                    if (sc_has_qty($db)) {
+                        $st = $db->prepare("SELECT 1 FROM subcon_inspections WHERE progress_id = :p AND status IN ('DRAFT', 'APPROVED') LIMIT 1");
+                        $st->execute([':p' => $id]);
+                        if ($st->fetchColumn()) throw new ScError('Prestasi ini sudah memiliki inspeksi aktif. Batalkan inspeksinya dulu sebelum mengubah klaim.');
+                    }
+                }
+                $prev = sc_prev_map($db, $cid, $id);
+                $wmap = sc_has_qty($db) ? sc_task_work_map($db, $cid) : [];
+                $accQ = sc_has_qty($db) ? sc_accepted_map($db, $cid, $id) : [];
+                $qtyLines = [];
+                $st = $db->prepare("SELECT id, task_value FROM subcon_contract_tasks WHERE contract_id = :c");
+                $st->execute([':c' => $cid]);
+                $taskVal = []; foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $t) $taskVal[(int)$t['id']] = (float)$t['task_value'];
+
+                $dtl = []; $gross = 0.0; $weighted = 0.0; $changed = false;
+                foreach ($rowsIn as $r) {
+                    $tid = (int)($r['contract_task_id'] ?? 0);
+                    if (!isset($taskVal[$tid])) throw new ScError('Task prestasi tidak termasuk dalam SPK ini.');
+                    if (isset($wmap[$tid])) {                                       // task terpetakan ke item lingkup: klaim dalam QTY
+                        $w = $wmap[$tid]; $cq = $w['contract_qty'];
+                        $q = round((float)($r['qty_claimed'] ?? 0), 4);
+                        $prior = isset($accQ[$w['work_item_id']]) ? $accQ[$w['work_item_id']] : 0.0;
+                        $pv = isset($prev[$tid]) ? $prev[$tid] : 0.0;
+                        if ($q < 0) throw new ScError('Qty klaim "' . $w['task_name'] . '" tidak boleh negatif.');
+                        if ($q > $cq - $prior + 0.00005) {
+                            throw new ScError('Qty klaim "' . $w['task_name'] . '" (' . $q . ') melebihi sisa qty kontrak (' . round($cq - $prior, 4) . ' ' . $w['unit'] . ').');
+                        }
+                        if ($q > 0) {
+                            $cum = min(100.0, round(($prior + $q) / $cq * 100, 3));
+                            $amt = round($q * $w['unit_price'], 2);
+                            $changed = true;
+                            $qtyLines[$tid] = ['wid' => $w['work_item_id'], 'qty' => $q, 'price' => $w['unit_price'], 'amt' => $amt];
+                        } else { $cum = $pv; $amt = 0.0; }
+                        $gross += $amt;
+                        $dtl[$tid] = ['prev' => $pv, 'cum' => $cum, 'amt' => $amt];
+                        continue;
+                    }
+                    $cum = round((float)($r['cum_pct'] ?? 0), 3);
+                    $pv  = isset($prev[$tid]) ? $prev[$tid] : 0.0;
+                    if ($cum > 100 + 0.0005) throw new ScError('Progres kumulatif tidak boleh lebih dari 100%.');
+                    if ($cum < $pv - 0.0005) throw new ScError('Progres kumulatif tidak boleh lebih kecil dari progres sebelumnya (' . $pv . '%).');
+                    $amt = round($taskVal[$tid] * ($cum - $pv) / 100, 2);
+                    if ($cum > $pv + 0.0005) $changed = true;
+                    $gross += $amt;
+                    $dtl[$tid] = ['prev' => $pv, 'cum' => $cum, 'amt' => $amt];
+                }
+                // task yang tidak dikirim tetap pada progres sebelumnya
+                foreach ($taskVal as $tid => $tv) {
+                    if (!isset($dtl[$tid])) { $pv = isset($prev[$tid]) ? $prev[$tid] : 0.0; $dtl[$tid] = ['prev' => $pv, 'cum' => $pv, 'amt' => 0.0]; }
+                    $weighted += $tv * $dtl[$tid]['cum'] / 100;
+                }
+                if (!$changed || $gross <= 0) throw new ScError('Tidak ada kenaikan progres pada prestasi ini.');
+                $gross = sc_f($gross);
+                $cumPct = $c['contract_value'] > 0 ? round($weighted / $c['contract_value'] * 100, 3) : 0;
+                $tot = sc_totals($db, $cid);
+                $calc = sc_calc($c, $gross, $cumPct, $tot['dp_balance']);
+
+                if ($id > 0) {
+                    $db->prepare("UPDATE subcon_progress SET progress_date = CAST(:d AS date), gross_amount=:g, ppn_amount=:ppn, pph_amount=:pph, retention_amount=:ret,
+                                         dp_recovery=:dp, net_payable=:net, cum_pct=:cp, evidence_ref=:e, remark=:r, updated_at=NOW() WHERE id=:id")
+                       ->execute([':d' => $date, ':g' => $gross, ':ppn' => $calc['ppn'], ':pph' => $calc['pph'], ':ret' => $calc['retention'], ':dp' => $calc['dp_recovery'],
+                                  ':net' => $calc['net'], ':cp' => $cumPct, ':e' => $evid, ':r' => $remark, ':id' => $id]);
+                    $db->prepare("DELETE FROM subcon_progress_dtl WHERE progress_id = :id")->execute([':id' => $id]);
+                    $ref = $p0['ref_no'];
+                } else {
+                    $ref = CreateRefNo('subcon_progress', 'ref_no', 'SKP');
+                    $st = $db->prepare("INSERT INTO subcon_progress (ref_no, contract_id, progress_date, status, gross_amount, ppn_amount, pph_amount, retention_amount,
+                                               dp_recovery, net_payable, cum_pct, evidence_ref, remark, created_by)
+                                        VALUES (:no,:c,CAST(:d AS date),'Draft',:g,:ppn,:pph,:ret,:dp,:net,:cp,:e,:r,:u) RETURNING id");
+                    $st->execute([':no' => $ref, ':c' => $cid, ':d' => $date, ':g' => $gross, ':ppn' => $calc['ppn'], ':pph' => $calc['pph'], ':ret' => $calc['retention'],
+                                  ':dp' => $calc['dp_recovery'], ':net' => $calc['net'], ':cp' => $cumPct, ':e' => $evid, ':r' => $remark, ':u' => sc_uid()]);
+                    $id = (int)$st->fetchColumn();
+                }
+                $stI = $db->prepare("INSERT INTO subcon_progress_dtl (progress_id, contract_task_id, prev_pct, cum_pct, amount) VALUES (:p,:t,:pv,:c,:a)");
+                foreach ($dtl as $tid => $d) $stI->execute([':p' => $id, ':t' => $tid, ':pv' => $d['prev'], ':c' => $d['cum'], ':a' => $d['amt']]);
+                if (sc_has_qty($db)) {                                              // simpan baris klaim kuantitas (update di tempat agar riwayat inspeksi tetap utuh)
+                    $st = $db->prepare("SELECT id, contract_task_id FROM subcon_progress_qty_items WHERE progress_id = :p");
+                    $st->execute([':p' => $id]);
+                    $have = []; foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $have[(int)$r['contract_task_id']] = (int)$r['id'];
+                    $stU = $db->prepare("UPDATE subcon_progress_qty_items SET qty_claimed = :q, unit_price_snapshot = :u, amount_claimed = :a WHERE id = :id");
+                    $stN = $db->prepare("INSERT INTO subcon_progress_qty_items (progress_id, contract_task_id, work_item_id, qty_claimed, unit_price_snapshot, amount_claimed) VALUES (:p,:t,:w,:q,:u,:a)");
+                    foreach ($qtyLines as $tid => $ql) {
+                        if (isset($have[$tid])) { $stU->execute([':q' => $ql['qty'], ':u' => $ql['price'], ':a' => $ql['amt'], ':id' => $have[$tid]]); unset($have[$tid]); }
+                        else { $stN->execute([':p' => $id, ':t' => $tid, ':w' => $ql['wid'], ':q' => $ql['qty'], ':u' => $ql['price'], ':a' => $ql['amt']]); }
+                    }
+                    foreach ($have as $tid => $qid) {
+                        $st = $db->prepare("SELECT COUNT(*) FROM subcon_inspection_items WHERE progress_qty_item_id = :i"); $st->execute([':i' => $qid]);
+                        if ((int)$st->fetchColumn() > 0) throw new ScError('Baris klaim yang sudah pernah diperiksa tidak dapat dihapus; ubah qty-nya saja.');
+                        $db->prepare("DELETE FROM subcon_progress_qty_items WHERE id = :i")->execute([':i' => $qid]);
+                    }
+                }
+                $db->commit();
+                sc_send(true, ['id' => $id, 'ref_no' => $ref, 'calc' => $calc, 'gross' => $gross, 'needs_inspection' => count($qtyLines) > 0],
+                        "Prestasi {$ref} tersimpan (Draft)." . (count($qtyLines) ? ' Lanjutkan dengan inspeksi: hanya qty yang lolos yang ditagihkan.' : ''));
+            } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); throw $e; }
+            break;
+
+        case 'approve_progress':
+            $id = (int)($_POST['id'] ?? 0);
+            $db->beginTransaction();
+            try {
+                sc_assert_ref_types($db);
+                $st = $db->prepare("SELECT * FROM subcon_progress WHERE id = :id FOR UPDATE");
+                $st->execute([':id' => $id]);
+                $p = $st->fetch(PDO::FETCH_ASSOC);
+                if (!$p) throw new ScError('Prestasi tidak ditemukan.');
+                if ($p['status'] !== 'Draft') throw new ScError('Hanya prestasi berstatus Draft yang dapat disetujui.');
+                $c = sc_contract($db, (int)$p['contract_id'], true);
+                if ($c['status'] !== 'Disetujui') throw new ScError('SPK tidak berstatus Disetujui.');
+                if (SC_REQUIRE_OTHER_APPROVER && (int)$p['created_by'] === (int)sc_uid()) throw new ScError('Penyetuju harus user lain selain pembuat prestasi.');
+
+                // prestasi berbasis kuantitas: wajib sudah diinspeksi & disetujui; nilai dihitung dari qty LOLOS
+                if (sc_has_qty($db)) {
+                    $st = $db->prepare("SELECT COUNT(*) FROM subcon_progress_qty_items WHERE progress_id = :p");
+                    $st->execute([':p' => $id]);
+                    if ((int)$st->fetchColumn() > 0) {
+                        $st = $db->prepare("SELECT 1 FROM subcon_inspections WHERE progress_id = :p AND status = 'APPROVED' LIMIT 1");
+                        $st->execute([':p' => $id]);
+                        if (!$st->fetchColumn()) throw new ScError('Prestasi ini memiliki klaim kuantitas yang belum disetujui inspeksinya. Langkah: (1) Klik "Inspeksi" di baris prestasi, (2) Isi form inspeksi dan simpan, (3) Setujui inspeksi di tabel "Inspeksi Kuantitas", (4) Baru setujui prestasi ini.');
+                        sc_recompute_progress($db, $c, $id, true);
+                        $st = $db->prepare("SELECT * FROM subcon_progress WHERE id = :id");
+                        $st->execute([':id' => $id]);
+                        $p = $st->fetch(PDO::FETCH_ASSOC);
+                        if ((float)$p['gross_amount'] <= 0) throw new ScError('Tidak ada qty yang lolos inspeksi pada prestasi ini. Batalkan prestasi lalu buat klaim baru setelah perbaikan.');
+                    }
+                }
+
+                // progres sebelumnya harus masih sama dengan saat prestasi dibuat; hitung ulang potongan dengan sisa uang muka terkini
+                $prev = sc_prev_map($db, (int)$c['id'], $id);
+                $st = $db->prepare("SELECT d.contract_task_id, d.prev_pct, d.cum_pct, d.amount, t.task_name FROM subcon_progress_dtl d
+                                      JOIN subcon_contract_tasks t ON t.id = d.contract_task_id WHERE d.progress_id = :p");
+                $st->execute([':p' => $id]);
+                foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $d) {
+                    $pv = isset($prev[(int)$d['contract_task_id']]) ? $prev[(int)$d['contract_task_id']] : 0.0;
+                    if (abs($pv - (float)$d['prev_pct']) > 0.0005) throw new ScError('Progres sebelumnya untuk "' . $d['task_name'] . '" berubah sejak prestasi dibuat. Edit ulang prestasi ini.');
+                }
+                $tot = sc_totals($db, (int)$c['id']);
+                $calc = sc_calc($c, (float)$p['gross_amount'], (float)$p['cum_pct'], $tot['dp_balance']);
+                $db->prepare("UPDATE subcon_progress SET ppn_amount=:ppn, pph_amount=:pph, retention_amount=:ret, dp_recovery=:dp, net_payable=:net,
+                                     status='Disetujui', approved_by=:u, approved_at=NOW() WHERE id=:id")
+                   ->execute([':ppn' => $calc['ppn'], ':pph' => $calc['pph'], ':ret' => $calc['retention'], ':dp' => $calc['dp_recovery'], ':net' => $calc['net'], ':u' => sc_uid(), ':id' => $id]);
+
+                $date = $p['progress_date']; $d0 = " {$p['ref_no']} - {$c['spk_no']}";
+                sc_post($db, 'SUBCON_WORK',        SC_REF_PROGRESS, $id, $date, (float)$p['gross_amount'], 'Prestasi subkon' . $d0);
+                sc_post($db, 'SUBCON_PPN',         SC_REF_PROGRESS, $id, $date, $calc['ppn'],         'PPN Masukan prestasi' . $d0);
+                sc_post($db, 'SUBCON_PPH',         SC_REF_PROGRESS, $id, $date, $calc['pph'],         'PPh final dipotong' . $d0);
+                sc_post($db, 'SUBCON_RETENTION',   SC_REF_PROGRESS, $id, $date, $calc['retention'],   'Retensi ditahan' . $d0);
+                sc_post($db, 'SUBCON_DP_RECOVERY', SC_REF_PROGRESS, $id, $date, $calc['dp_recovery'], 'Potongan uang muka' . $d0);
+                $db->commit();
+                sc_send(true, ['calc' => $calc], "Prestasi {$p['ref_no']} disetujui & dijurnal. Nilai bayar " . number_format($calc['net'], 2) . '.');
+            } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); throw $e; }
+            break;
+
+        case 'cancel_progress':
+            $id = (int)($_POST['id'] ?? 0);
+            $reason = trim((string)($_POST['reason'] ?? ''));
+            if (strlen($reason) < 5) throw new ScError('Alasan pembatalan wajib diisi (minimal 5 karakter).');
+            $db->beginTransaction();
+            try {
+                $st = $db->prepare("SELECT * FROM subcon_progress WHERE id = :id FOR UPDATE");
+                $st->execute([':id' => $id]);
+                $p = $st->fetch(PDO::FETCH_ASSOC);
+                if (!$p) throw new ScError('Prestasi tidak ditemukan.');
+                if ($p['status'] === 'Dibatalkan') throw new ScError('Prestasi sudah dibatalkan.');
+                $c = sc_contract($db, (int)$p['contract_id'], true);
+                if ($p['status'] === 'Disetujui') {
+                    if ($c['status'] === 'Selesai') throw new ScError('SPK sudah Selesai, prestasi tidak dapat dibatalkan.');
+                    $st = $db->prepare("SELECT COUNT(*) FROM subcon_payments WHERE progress_id = :p AND status = 'Posted'");
+                    $st->execute([':p' => $id]);
+                    if ((int)$st->fetchColumn() > 0) throw new ScError('Prestasi sudah ada pembayaran. Batalkan pembayarannya dulu.');
+                    $st = $db->prepare("SELECT MAX(id) FROM subcon_progress WHERE contract_id = :c AND status = 'Disetujui'");
+                    $st->execute([':c' => (int)$c['id']]);
+                    if ((int)$st->fetchColumn() !== $id) throw new ScError('Hanya prestasi disetujui yang TERAKHIR yang dapat dibatalkan (progres periode berikutnya bergantung padanya).');
+                    if (sc_has_journal($db, SC_REF_PROGRESS, $id)) ReverseJournalByReference($db, SC_REF_PROGRESS, $id);
+                }
+                if (sc_has_qty($db) && $p['status'] === 'Draft') {
+                    $db->prepare("UPDATE subcon_inspections SET status = 'CANCELLED', cancelled_by = :u, cancelled_at = NOW(), cancel_reason = 'Prestasi dibatalkan'
+                                   WHERE progress_id = :p AND status IN ('DRAFT', 'APPROVED')")->execute([':u' => sc_uid(), ':p' => $id]);
+                }
+                $db->prepare("UPDATE subcon_progress SET status='Dibatalkan', cancelled_by=:u, cancelled_at=NOW(), cancel_reason=:r WHERE id=:id")
+                   ->execute([':u' => sc_uid(), ':r' => $reason, ':id' => $id]);
+                $db->commit();
+                sc_send(true, [], "Prestasi {$p['ref_no']} dibatalkan.");
+            } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); throw $e; }
+            break;
+
+        /* ------------------------------------------------------------------ inspeksi (Langkah 2) */
+        case 'inspection_prepare':
+            // data untuk dialog inspeksi: baris klaim kuantitas satu prestasi + isi inspeksi aktif (bila ada)
+            $pid = (int)($_REQUEST['progress_id'] ?? 0);
+            if (!sc_has_qty($db)) throw new ScError('Fitur inspeksi belum aktif: jalankan database/subcontract_management_ddl.sql di database ini.');
+            $st = $db->prepare("SELECT p.id, p.ref_no, p.status, p.contract_id FROM subcon_progress p WHERE p.id = :id");
+            $st->execute([':id' => $pid]);
+            $p = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$p) throw new ScError('Prestasi tidak ditemukan.');
+            $st = $db->prepare("SELECT * FROM subcon_inspections WHERE progress_id = :p AND status IN ('DRAFT', 'APPROVED') ORDER BY id DESC LIMIT 1");
+            $st->execute([':p' => $pid]);
+            $ins = $st->fetch(PDO::FETCH_ASSOC);
+            $st = $db->prepare("SELECT q.id AS progress_qty_item_id, q.qty_claimed, w.description, w.work_code, w.unit, t.task_name,
+                                       ii.qty_inspected, ii.qty_passed, ii.qty_rejected, ii.qty_rework, ii.notes
+                                  FROM subcon_progress_qty_items q
+                                  JOIN spk_work_items w ON w.id = q.work_item_id
+                                  JOIN subcon_contract_tasks t ON t.id = q.contract_task_id
+                                  LEFT JOIN subcon_inspection_items ii ON ii.progress_qty_item_id = q.id AND ii.inspection_id = :i
+                                 WHERE q.progress_id = :p ORDER BY q.id");
+            $st->execute([':p' => $pid, ':i' => $ins ? (int)$ins['id'] : 0]);
+            $items = $st->fetchAll(PDO::FETCH_ASSOC);
+            if (!count($items)) throw new ScError('Prestasi ini tidak memiliki baris klaim kuantitas, jadi tidak perlu inspeksi.');
+            foreach ($items as &$it) {
+                $it['progress_qty_item_id'] = (int)$it['progress_qty_item_id']; $it['qty_claimed'] = (float)$it['qty_claimed'];
+                $has = $it['qty_inspected'] !== null;
+                // inspeksi baru: isian awal = seluruh qty klaim lolos (inspektur tinggal mengoreksi yang bermasalah)
+                $it['qty_inspected'] = $has ? (float)$it['qty_inspected'] : $it['qty_claimed'];
+                $it['qty_passed']    = $has ? (float)$it['qty_passed']    : $it['qty_claimed'];
+                $it['qty_rejected']  = $has ? (float)$it['qty_rejected']  : 0.0;
+                $it['qty_rework']    = $has ? (float)$it['qty_rework']    : 0.0;
+            }
+            unset($it);
+            sc_send(true, $items, '', ['progress' => ['id' => (int)$p['id'], 'ref_no' => $p['ref_no'], 'status' => $p['status']],
+                                       'inspection' => $ins ? ['id' => (int)$ins['id'], 'inspection_no' => $ins['inspection_no'], 'status' => $ins['status'], 'inspection_date' => $ins['inspection_date'],
+                                                               'general_result' => $ins['general_result'], 'evidence_ref' => $ins['evidence_ref']] : null]);
+            break;
+
+        case 'save_inspection':
+            $id   = (int)($_POST['id'] ?? 0);
+            $pid  = (int)($_POST['progress_id'] ?? 0);
+            $date = sc_date((string)($_POST['inspection_date'] ?? ''), 'Tanggal inspeksi');
+            $evid = trim((string)($_POST['evidence_ref'] ?? '')) ?: null;
+            $gen  = trim((string)($_POST['general_result'] ?? '')) ?: null;
+            $in   = json_decode($_POST['items'] ?? '[]', true);
+            if (!is_array($in) || !count($in)) throw new ScError('Isi hasil inspeksi minimal satu baris.');
+            if (!sc_has_qty($db)) throw new ScError('Fitur inspeksi belum aktif: jalankan database/subcontract_management_ddl.sql di database ini.');
+            $db->beginTransaction();
+            try {
+                $st = $db->prepare("SELECT * FROM subcon_progress WHERE id = :id FOR UPDATE");
+                $st->execute([':id' => $pid]);
+                $p = $st->fetch(PDO::FETCH_ASSOC);
+                if (!$p) throw new ScError('Prestasi tidak ditemukan.');
+                if ($p['status'] !== 'Draft') throw new ScError('Inspeksi hanya dapat dibuat untuk prestasi berstatus Draft.');
+                $c = sc_contract($db, (int)$p['contract_id'], true);
+                if ($c['status'] !== 'Disetujui') throw new ScError('SPK tidak berstatus Disetujui.');
+                $st = $db->prepare("SELECT id, status FROM subcon_inspections WHERE progress_id = :p AND status IN ('DRAFT', 'APPROVED') AND id <> :x LIMIT 1");
+                $st->execute([':p' => $pid, ':x' => $id]);
+                if ($st->fetch()) throw new ScError('Prestasi ini sudah memiliki inspeksi aktif. Batalkan dulu bila ingin membuat ulang. (Untuk mengedit inspeksi yang ada, klik Edit di tabel "Inspeksi Kuantitas".)');
+                $st = $db->prepare("SELECT id, qty_claimed FROM subcon_progress_qty_items WHERE progress_id = :p");
+                $st->execute([':p' => $pid]);
+                $claims = []; foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $claims[(int)$r['id']] = (float)$r['qty_claimed'];
+                if (!count($claims)) throw new ScError('Prestasi ini tidak memiliki baris klaim kuantitas.');
+
+                $clean = []; $seen = [];
+                foreach ($in as $n => $r) {
+                    $qid = (int)($r['progress_qty_item_id'] ?? 0);
+                    $no  = 'Baris inspeksi ' . ($n + 1);
+                    if (!isset($claims[$qid])) throw new ScError("{$no}: bukan baris klaim milik prestasi ini.");
+                    if (isset($seen[$qid])) throw new ScError("{$no}: baris klaim yang sama muncul dua kali.");
+                    $seen[$qid] = true;
+                    $ins_ = round((float)($r['qty_inspected'] ?? 0), 4); $pas = round((float)($r['qty_passed'] ?? 0), 4);
+                    $rej  = round((float)($r['qty_rejected'] ?? 0), 4);  $rew = round((float)($r['qty_rework'] ?? 0), 4);
+                    if ($ins_ < 0 || $pas < 0 || $rej < 0 || $rew < 0) throw new ScError("{$no}: qty tidak boleh negatif.");
+                    if ($ins_ > $claims[$qid] + 0.00005) throw new ScError("{$no}: qty diperiksa ({$ins_}) melebihi qty klaim ({$claims[$qid]}).");
+                    if ($pas + $rej + $rew > $ins_ + 0.00005) throw new ScError("{$no}: lolos + ditolak + perbaikan ({$pas} + {$rej} + {$rew}) melebihi qty diperiksa ({$ins_}).");
+                    $clean[] = ['qid' => $qid, 'ins' => $ins_, 'pas' => $pas, 'rej' => $rej, 'rew' => $rew, 'res' => sc_insp_result($claims[$qid], $ins_, $pas, $rej, $rew),
+                                'notes' => trim((string)($r['notes'] ?? '')) ?: null];
+                }
+                foreach ($claims as $qid => $cl) { if (!isset($seen[$qid])) throw new ScError('Semua baris klaim pada prestasi ini harus diisi hasil inspeksinya.'); }
+
+                if ($id > 0) {
+                    $st = $db->prepare("SELECT status, inspection_no FROM subcon_inspections WHERE id = :id AND progress_id = :p FOR UPDATE");
+                    $st->execute([':id' => $id, ':p' => $pid]);
+                    $i0 = $st->fetch(PDO::FETCH_ASSOC);
+                    if (!$i0) throw new ScError('Inspeksi tidak ditemukan.');
+                    if ($i0['status'] !== 'DRAFT') throw new ScError('Hanya inspeksi berstatus DRAFT yang dapat diubah.');
+                    $db->prepare("UPDATE subcon_inspections SET inspection_date = CAST(:d AS date), general_result = :g, evidence_ref = :e, inspector_id = :u WHERE id = :id")
+                       ->execute([':d' => $date, ':g' => $gen, ':e' => $evid, ':u' => sc_uid(), ':id' => $id]);
+                    $db->prepare("DELETE FROM subcon_inspection_items WHERE inspection_id = :id")->execute([':id' => $id]);
+                    $no = $i0['inspection_no'];
+                } else {
+                    $no = CreateRefNo('subcon_inspections', 'inspection_no', 'INS');
+                    $st = $db->prepare("INSERT INTO subcon_inspections (inspection_no, progress_id, inspection_date, inspector_id, status, general_result, evidence_ref, created_by)
+                                        VALUES (:no, :p, CAST(:d AS date), :u, 'DRAFT', :g, :e, :u) RETURNING id");
+                    $st->execute([':no' => $no, ':p' => $pid, ':d' => $date, ':u' => sc_uid(), ':g' => $gen, ':e' => $evid]);
+                    $id = (int)$st->fetchColumn();
+                }
+                $stI = $db->prepare("INSERT INTO subcon_inspection_items (inspection_id, progress_qty_item_id, qty_inspected, qty_passed, qty_rejected, qty_rework, result, notes)
+                                     VALUES (:i, :q, :a, :b, :c, :d, :r, :n)");
+                foreach ($clean as $r) $stI->execute([':i' => $id, ':q' => $r['qid'], ':a' => $r['ins'], ':b' => $r['pas'], ':c' => $r['rej'], ':d' => $r['rew'], ':r' => $r['res'], ':n' => $r['notes']]);
+                $db->commit();
+                sc_send(true, ['id' => $id, 'inspection_no' => $no], "Inspeksi {$no} tersimpan (DRAFT). Langkah berikutnya: scroll ke tabel 'Inspeksi Kuantitas' di bawah → klik 'Setujui' → setelah disetujui, kembali ke tabel Prestasi → klik 'Setujui'.");
+            } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); throw $e; }
+            break;
+
+        case 'approve_inspection':
+            $id = (int)($_POST['id'] ?? 0);
+            $db->beginTransaction();
+            try {
+                $st = $db->prepare("SELECT * FROM subcon_inspections WHERE id = :id FOR UPDATE");
+                $st->execute([':id' => $id]);
+                $i = $st->fetch(PDO::FETCH_ASSOC);
+                if (!$i) throw new ScError('Inspeksi tidak ditemukan.');
+                if ($i['status'] !== 'DRAFT') throw new ScError('Hanya inspeksi berstatus DRAFT yang dapat disetujui.');
+                $st = $db->prepare("SELECT * FROM subcon_progress WHERE id = :id FOR UPDATE");
+                $st->execute([':id' => (int)$i['progress_id']]);
+                $p = $st->fetch(PDO::FETCH_ASSOC);
+                if (!$p || $p['status'] !== 'Draft') throw new ScError('Prestasi terkait tidak lagi berstatus Draft.');
+                $c = sc_contract($db, (int)$p['contract_id'], true);
+                if ($c['status'] !== 'Disetujui') throw new ScError('SPK tidak berstatus Disetujui.');
+                if (SC_REQUIRE_OTHER_APPROVER && (int)$i['created_by'] === (int)sc_uid()) throw new ScError('Penyetuju inspeksi harus user lain selain pembuat inspeksi.');
+                $st = $db->prepare("SELECT COUNT(*) FROM subcon_inspection_items WHERE inspection_id = :i");
+                $st->execute([':i' => $id]);
+                if ((int)$st->fetchColumn() < 1) throw new ScError('Inspeksi belum memiliki baris hasil.');
+                $db->prepare("UPDATE subcon_inspections SET status = 'APPROVED', approved_by = :u, approved_at = NOW() WHERE id = :id")->execute([':u' => sc_uid(), ':id' => $id]);
+                $r = sc_recompute_progress($db, $c, (int)$p['id'], true);            // nilai prestasi kini berdasarkan qty LOLOS
+                $db->commit();
+                sc_send(true, ['gross' => $r['gross'], 'calc' => $r['calc']], "Inspeksi {$i['inspection_no']} disetujui. Nilai prestasi (DPP) diperbarui berdasarkan qty lolos: " . number_format($r['gross'], 2) . '. — Sekarang klik \'Setujui\' di baris prestasi untuk mencatat pengakuan pendapatan.');
+            } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); throw $e; }
+            break;
+
+        case 'cancel_inspection':
+            $id = (int)($_POST['id'] ?? 0);
+            $reason = trim((string)($_POST['reason'] ?? ''));
+            if (strlen($reason) < 5) throw new ScError('Alasan pembatalan wajib diisi (minimal 5 karakter).');
+            $db->beginTransaction();
+            try {
+                $st = $db->prepare("SELECT * FROM subcon_inspections WHERE id = :id FOR UPDATE");
+                $st->execute([':id' => $id]);
+                $i = $st->fetch(PDO::FETCH_ASSOC);
+                if (!$i) throw new ScError('Inspeksi tidak ditemukan.');
+                if (!in_array($i['status'], ['DRAFT', 'APPROVED'], true)) throw new ScError('Inspeksi ini sudah ' . $i['status'] . '.');
+                $st = $db->prepare("SELECT * FROM subcon_progress WHERE id = :id FOR UPDATE");
+                $st->execute([':id' => (int)$i['progress_id']]);
+                $p = $st->fetch(PDO::FETCH_ASSOC);
+                if (!$p || $p['status'] !== 'Draft') throw new ScError('Prestasi terkait sudah disetujui / dibatalkan, inspeksi tidak dapat dibatalkan.');
+                $c = sc_contract($db, (int)$p['contract_id'], true);
+                $db->prepare("UPDATE subcon_inspections SET status = 'CANCELLED', cancelled_by = :u, cancelled_at = NOW(), cancel_reason = :r WHERE id = :id")
+                   ->execute([':u' => sc_uid(), ':r' => $reason, ':id' => $id]);
+                sc_recompute_progress($db, $c, (int)$p['id'], false);                // kembali ke dasar qty KLAIM
+                $db->commit();
+                sc_send(true, [], "Inspeksi {$i['inspection_no']} dibatalkan. Nilai prestasi kembali ke dasar qty klaim.");
+            } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); throw $e; }
+            break;
+
+        /* ------------------------------------------------------------------ pembayaran */
+        case 'save_payment':
+            $cid  = (int)($_POST['contract_id'] ?? 0);
+            $type = (string)($_POST['pay_type'] ?? '');
+            $pid  = (int)($_POST['progress_id'] ?? 0);
+            $date = sc_date((string)($_POST['payment_date'] ?? ''), 'Tanggal bayar');
+            $acc  = (int)($_POST['account_id'] ?? 0);
+            $amt  = sc_f($_POST['amount'] ?? 0);
+            $ref  = trim((string)($_POST['reference_no'] ?? '')) ?: null;
+            $notes = trim((string)($_POST['notes'] ?? '')) ?: null;
+            if (!in_array($type, ['DP', 'PROGRESS', 'RETENSI'], true)) throw new ScError('Jenis pembayaran tidak valid.');
+            if ($amt <= 0) throw new ScError('Jumlah bayar harus lebih besar dari 0.');
+            $db->beginTransaction();
+            try {
+                sc_assert_ref_types($db);
+                $c = sc_contract($db, $cid, true);
+                $st = $db->prepare("SELECT account_code FROM public.chart_of_accounts WHERE id = :a AND is_active AND account_type::text IN ('cash','bank')");
+                $st->execute([':a' => $acc]);
+                if ($st->fetchColumn() === false) throw new ScError('Akun kas / bank sumber pembayaran wajib dipilih.');
+                $tot = sc_totals($db, $cid);
+
+                if ($type === 'DP') {
+                    if ($c['status'] !== 'Disetujui') throw new ScError('Uang muka hanya untuk SPK berstatus Disetujui.');
+                    $plan = sc_f($c['contract_value'] * $c['dp_pct'] / 100);
+                    if ($plan <= 0) throw new ScError('SPK ini tidak memiliki uang muka (dp% = 0).');
+                    if ($tot['dp_paid'] + $amt > $plan + SC_EPS) throw new ScError('Uang muka melebihi ketentuan SPK (' . number_format($plan, 2) . ', sudah dibayar ' . number_format($tot['dp_paid'], 2) . ').');
+                    $pid = 0; $rule = 'SUBCON_PAY_DP';
+                } elseif ($type === 'PROGRESS') {
+                    if (!in_array($c['status'], ['Disetujui', 'Selesai'], true)) throw new ScError('SPK tidak dalam status yang dapat dibayar.');
+                    $st = $db->prepare("SELECT net_payable, status, contract_id, ref_no FROM subcon_progress WHERE id = :p");
+                    $st->execute([':p' => $pid]);
+                    $pr = $st->fetch(PDO::FETCH_ASSOC);
+                    if (!$pr || (int)$pr['contract_id'] !== $cid || $pr['status'] !== 'Disetujui') throw new ScError('Pilih prestasi yang sudah disetujui pada SPK ini.');
+                    // termasuk pembayaran lama yang dibuat lewat modul Invoice Subkon
+                    $st = $db->prepare("SELECT COALESCE((SELECT SUM(amount) FROM subcon_payments WHERE progress_id = :p AND status = 'Posted'), 0)
+                        + COALESCE((SELECT SUM(y.amount) FROM subcon_invoice_payments y JOIN subcon_invoices i ON i.id = y.invoice_id
+                                    WHERE i.progress_id = :p2 AND y.status = 'Posted'), 0)");
+                    $st->execute([':p' => $pid, ':p2' => $pid]);
+                    $out = sc_f((float)$pr['net_payable'] - (float)$st->fetchColumn());
+                    if ($amt > $out + SC_EPS) throw new ScError('Pembayaran melebihi sisa hutang prestasi ' . $pr['ref_no'] . ' (' . number_format($out, 2) . ').');
+                    $rule = 'SUBCON_PAY';
+                } else {
+                    if ($c['status'] !== 'Selesai') throw new ScError('Retensi hanya dapat dilepas setelah SPK berstatus Selesai.');
+                    if ($amt > $tot['retention_balance'] + SC_EPS) throw new ScError('Pelepasan retensi melebihi retensi yang ditahan (' . number_format($tot['retention_balance'], 2) . ').');
+                    $pid = 0; $rule = 'SUBCON_PAY_RET';
+                }
+                $payNo = CreateRefNo('subcon_payments', 'payment_no', 'SPY');
+                $st = $db->prepare("INSERT INTO subcon_payments (payment_no, contract_id, pay_type, progress_id, payment_date, account_id, amount, reference_no, notes, status, created_by)
+                                    VALUES (:no,:c,:t,:p,CAST(:d AS date),:a,:amt,:r,:n,'Posted',:u) RETURNING id");
+                $st->execute([':no' => $payNo, ':c' => $cid, ':t' => $type, ':p' => $pid ?: null, ':d' => $date, ':a' => $acc, ':amt' => $amt, ':r' => $ref, ':n' => $notes, ':u' => sc_uid()]);
+                $payId = (int)$st->fetchColumn();
+                sc_post($db, $rule, SC_REF_PAYMENT, $payId, $date, $amt, "Pembayaran subkon {$payNo} - {$c['spk_no']}", $acc);
+                $db->commit();
+                sc_send(true, ['id' => $payId, 'payment_no' => $payNo], "Pembayaran {$payNo} tersimpan & dijurnal.");
+            } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); throw $e; }
+            break;
+
+        case 'cancel_payment':
+            $id = (int)($_POST['id'] ?? 0);
+            $reason = trim((string)($_POST['reason'] ?? ''));
+            if (strlen($reason) < 5) throw new ScError('Alasan pembatalan wajib diisi (minimal 5 karakter).');
+            $db->beginTransaction();
+            try {
+                $st = $db->prepare("SELECT * FROM subcon_payments WHERE id = :id FOR UPDATE");
+                $st->execute([':id' => $id]);
+                $y = $st->fetch(PDO::FETCH_ASSOC);
+                if (!$y) throw new ScError('Pembayaran tidak ditemukan.');
+                if ($y['status'] !== 'Posted') throw new ScError('Pembayaran sudah dibatalkan.');
+                $c = sc_contract($db, (int)$y['contract_id'], true);
+                $tot = sc_totals($db, (int)$c['id']);
+                if ($y['pay_type'] === 'DP' && ($tot['dp_paid'] - (float)$y['amount']) < $tot['dp_recovered'] - SC_EPS) {
+                    throw new ScError('Uang muka ini sudah dipotong dari prestasi. Batalkan prestasi terkait dulu.');
+                }
+                if ($y['pay_type'] === 'RETENSI' && $c['status'] === 'Selesai') { /* boleh: retensi kembali ditahan */ }
+                if (sc_has_journal($db, SC_REF_PAYMENT, $id)) ReverseJournalByReference($db, SC_REF_PAYMENT, $id);
+                $db->prepare("UPDATE subcon_payments SET status='Dibatalkan', cancelled_by=:u, cancelled_at=NOW(), cancel_reason=:r WHERE id=:id")
+                   ->execute([':u' => sc_uid(), ':r' => $reason, ':id' => $id]);
+                $db->commit();
+                sc_send(true, [], "Pembayaran {$y['payment_no']} dibatalkan.");
+            } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); throw $e; }
+            break;
+
+        default:
+            sc_send(false, [], 'Aksi/Task tidak dikenal.');
+            break;
+    }
+} catch (ScError $e) {
+    sc_send(false, [], $e->getMessage());
+} catch (PDOException $e) {
+    error_log('[subconCRD] ' . $e->getMessage());
+    sc_send(false, [], 'Database Error: ' . $e->getMessage());
+} catch (Throwable $e) {
+    error_log('[subconCRD] ' . $e->getMessage());
+    sc_send(false, [], 'System Error: ' . $e->getMessage());
+}
+
+
+================================================================================
+FOLDER    : /home/myadmin/proyekgmn-dev/php-crud
+NAMA FILE : subcon.invoiceCRD.php
+PATH      : /home/myadmin/proyekgmn-dev/php-crud/subcon.invoiceCRD.php
+================================================================================
+<?php
+require_once __DIR__ . '/../php-func/user.valid.php';
+/**
+ * subcon.invoiceCRD.php
+ * Pencatatan INVOICE MASUK dari subkontraktor, sebagai informasi persiapan pembayaran.
+ * Alur: Draft -> Diajukan -> Disetujui (siap dibayar) -> Dibatalkan.
+ * Modul ini TIDAK menjurnal dan TIDAK membayar: hutang diakui saat prestasi disetujui,
+ * pembayaran dilakukan di modul Subkontraktor. Status bayar di sini hanya dibaca.
+ * cancel_payment dipertahankan untuk membatalkan pembayaran lama yang terlanjur dibuat di modul ini.
+ */
+ini_set('display_errors', '0');
+ob_start();
+require_once __DIR__ . '/../php-func/function.all.php';
+require_once __DIR__ . '/../php-class/crudClass.php';
+if (session_status() === PHP_SESSION_NONE) { session_start(); }
+header('Content-Type: application/json');
+$db = new crud();
+
+const SC_INV_EPS = 0.01;
+const SC_INV_REF = 'subcon_invoice';
+const SC_INV_PAY_REF = 'subcon_invoice_pay';
+
+class ScInvError extends Exception {}
+
+function sc_inv_send($success, $data = [], $message = '', $extra = []) {
+    $resp = array_merge(['success' => $success, 'message' => $message], $extra);
+    if ($success) {
+        $resp['data'] = $data;
+        if (!isset($resp['totalCount'])) $resp['totalCount'] = is_array($data) ? count($data) : 0;
+    }
+    if (ob_get_length()) { ob_clean(); }
+    echo json_encode($resp, JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+
+function sc_inv_f($v): float { return round((float)$v, 2); }
+function sc_inv_uid() { return isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : null; }
+
+function sc_inv_has_journal($db, string $ref, int $id): bool {
+    $st = $db->prepare("SELECT 1 FROM journal_entries WHERE reference_type::text = :t AND reference_id = :id LIMIT 1");
+    $st->execute([':t' => $ref, ':id' => $id]);
+    return (bool)$st->fetchColumn();
+}
+
+if (empty($_SESSION['user_id'])) {
+    http_response_code(401);
+    sc_inv_send(false, [], 'Sesi berakhir, silakan login ulang.');
+}
+
+
+$task = $_REQUEST['task'] ?? '';
+// Otorisasi aksi: 1 baca, 2 tambah, 3 perubahan/persetujuan, 4 pembatalan transaksi.
+$scInvAccess = (int)($_SESSION['FormAccess'] ?? 0);
+$scInvRequired = 1;
+if ($task === 'save_invoice') {
+    $scInvRequired = 2;
+} elseif (in_array($task, ['update_invoice_status', 'approve_invoice'], true)) {
+    $scInvRequired = 3;
+} elseif (in_array($task, ['cancel_invoice', 'cancel_payment'], true)) {
+    $scInvRequired = 4;
+}
+// save_invoice melayani create dan update; update invoice Draft wajib level 3.
+if ($task === 'save_invoice' && (int)($_POST['id'] ?? 0) > 0) {
+    $scInvRequired = 3;
+}
+if ($scInvAccess < $scInvRequired) {
+    http_response_code(403);
+    sc_inv_send(false, [], 'Hak akses tidak mencukupi untuk operasi invoice subkontraktor ini.');
+}
+if (in_array($task, ['save_invoice', 'update_invoice_status', 'approve_invoice', 'cancel_invoice', 'cancel_payment'], true)
+    && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    sc_inv_send(false, [], 'Metode harus POST untuk transaksi invoice subkontraktor.');
+}
+
+try {
+    switch ($task) {
+        /* ------------------------------------------------------------------
+         * MASTER: List kontrak subkon untuk combo
+         * ------------------------------------------------------------------ */
+        case 'list_contracts':
+            $rows = $db->query("SELECT c.id, c.spk_no, s.name AS subcontractor_name, c.contract_value, c.status
+                FROM subcon_contracts c
+                JOIN subcontractors s ON s.id = c.subcontractor_id
+                WHERE c.status = 'Disetujui'
+                ORDER BY c.spk_no ASC")->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as &$r) {
+                $r['id'] = (int)$r['id'];
+                $r['contract_value'] = (float)$r['contract_value'];
+            }
+            sc_inv_send(true, $rows);
+            break;
+
+        /* ------------------------------------------------------------------
+         * STEP 1: LIST INVOICES (Grid utama invoice subkon)
+         * ------------------------------------------------------------------ */
+        case 'list_invoices':
+            $start = (int)($_REQUEST['start'] ?? 0);
+            $limit = (int)($_REQUEST['limit'] ?? 250);
+            $contractId = (int)($_REQUEST['contract_id'] ?? 0);
+            
+            $where = '';
+            $params = [];
+            if ($contractId > 0) {
+                $where = "WHERE inv.contract_id = :cid";
+                $params[':cid'] = $contractId;
+            }
+            
+            $sql = "SELECT inv.id, inv.invoice_no, inv.contract_id, c.spk_no, s.name AS subcontractor_name,
+                inv.progress_id, p.ref_no AS progress_ref_no,
+                inv.invoice_date, inv.due_date, inv.total_amount, (COALESCE((SELECT SUM(x.amount) FROM subcon_payments x WHERE x.progress_id = inv.progress_id AND x.pay_type = 'PROGRESS' AND x.status = 'Posted'), 0)
+                 + COALESCE((SELECT SUM(y.amount) FROM subcon_invoice_payments y JOIN subcon_invoices yi ON yi.id = y.invoice_id WHERE yi.id = inv.id AND y.status = 'Posted'), 0)) AS paid_amount,
+                CASE WHEN inv.status = 'Dibatalkan' THEN 0 ELSE GREATEST(inv.total_amount - (COALESCE((SELECT SUM(x.amount) FROM subcon_payments x WHERE x.progress_id = inv.progress_id AND x.pay_type = 'PROGRESS' AND x.status = 'Posted'), 0)
+                 + COALESCE((SELECT SUM(y.amount) FROM subcon_invoice_payments y JOIN subcon_invoices yi ON yi.id = y.invoice_id WHERE yi.id = inv.id AND y.status = 'Posted'), 0)), 0) END AS unpaid_amount,
+                inv.status, inv.reference_no, inv.notes,
+                inv.created_by, cu.login_name AS created_by_name,
+                inv.approved_by, au.login_name AS approved_by_name
+                FROM subcon_invoices inv
+                JOIN subcon_contracts c ON c.id = inv.contract_id
+                JOIN subcontractors s ON s.id = c.subcontractor_id
+                LEFT JOIN subcon_progress p ON p.id = inv.progress_id
+                LEFT JOIN m_user_system cu ON cu.id = inv.created_by
+                LEFT JOIN m_user_system au ON au.id = inv.approved_by
+                {$where}
+                ORDER BY inv.invoice_date DESC, inv.id DESC
+                LIMIT :limit OFFSET :start";
+            
+            $stmt = $db->prepare($sql);
+            foreach ($params as $k => $v) $stmt->bindValue($k, $v);
+            $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+            $stmt->bindValue(':start', $start, PDO::PARAM_INT);
+            $stmt->execute();
+            
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as &$r) {
+                $r['id'] = (int)$r['id'];
+                $r['contract_id'] = (int)$r['contract_id'];
+                $r['progress_id'] = $r['progress_id'] !== null ? (int)$r['progress_id'] : null;
+                $r['total_amount'] = (float)$r['total_amount'];
+                $r['paid_amount'] = (float)$r['paid_amount'];
+                $r['unpaid_amount'] = (float)$r['unpaid_amount'];
+                $r['created_by'] = (int)$r['created_by'];
+                $r['approved_by'] = $r['approved_by'] !== null ? (int)$r['approved_by'] : null;
+            }
+            unset($r);
+            
+            sc_inv_send(true, $rows, '', ['totalCount' => count($rows)]);
+            break;
+
+        /* ------------------------------------------------------------------
+         * STEP 1: LOAD INVOICE (untuk edit/detail)
+         * ------------------------------------------------------------------ */
+        case 'load_invoice':
+            $id = (int)($_REQUEST['id'] ?? 0);
+            $stmt = $db->prepare("SELECT inv.*, c.spk_no, s.name AS subcontractor_name, s.npwp_no,
+                p.ref_no AS progress_ref_no, p.gross_amount, p.ppn_amount, p.pph_amount,
+                p.retention_amount, p.dp_recovery, p.net_payable,
+                cu.login_name AS created_by_name, au.login_name AS approved_by_name
+                FROM subcon_invoices inv
+                JOIN subcon_contracts c ON c.id = inv.contract_id
+                JOIN subcontractors s ON s.id = c.subcontractor_id
+                LEFT JOIN subcon_progress p ON p.id = inv.progress_id
+                LEFT JOIN m_user_system cu ON cu.id = inv.created_by
+                LEFT JOIN m_user_system au ON au.id = inv.approved_by
+                WHERE inv.id = :id");
+            $stmt->execute([':id' => $id]);
+            $inv = $stmt->fetch(PDO::FETCH_ASSOC);
+            
+            if (!$inv) sc_inv_send(false, [], 'Invoice tidak ditemukan.');
+            
+            $inv['id'] = (int)$inv['id'];
+            $inv['contract_id'] = (int)$inv['contract_id'];
+            $inv['progress_id'] = $inv['progress_id'] !== null ? (int)$inv['progress_id'] : null;
+            $inv['total_amount'] = (float)$inv['total_amount'];
+            
+            $inv['gross_amount'] = (float)($inv['gross_amount'] ?? 0);
+            $inv['ppn_amount'] = (float)($inv['ppn_amount'] ?? 0);
+            $inv['pph_amount'] = (float)($inv['pph_amount'] ?? 0);
+            $inv['retention_amount'] = (float)($inv['retention_amount'] ?? 0);
+            $inv['dp_recovery'] = (float)($inv['dp_recovery'] ?? 0);
+            $inv['net_payable'] = (float)($inv['net_payable'] ?? 0);
+            
+            // Riwayat pembayaran: dari modul Subkontraktor + pembayaran lama di modul ini
+            $stmtPay = $db->prepare("SELECT pay.id, pay.payment_no, pay.payment_date, pay.amount, pay.status,
+                a.account_code, a.account_name, pay.source, pay.created_by
+                FROM (
+                    SELECT id, payment_no, payment_date, amount, status, account_id, created_by, 'subkon' AS source
+                    FROM subcon_payments WHERE progress_id = :pid AND pay_type = 'PROGRESS' AND status = 'Posted'
+                    UNION ALL
+                    SELECT id, payment_no, payment_date, amount, status, account_id, created_by, 'invoice' AS source
+                    FROM subcon_invoice_payments WHERE invoice_id = :id AND status = 'Posted'
+                ) pay
+                JOIN chart_of_accounts a ON a.id = pay.account_id
+                ORDER BY pay.payment_date DESC");
+            $stmtPay->execute([':id' => $id, ':pid' => $inv['progress_id']]);
+            $payments = $stmtPay->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($payments as &$p) {
+                $p['id'] = (int)$p['id'];
+                $p['amount'] = (float)$p['amount'];
+                $p['created_by'] = (int)$p['created_by'];
+            }
+            
+            unset($p);
+            $inv['paid_amount'] = round(array_sum(array_column($payments, 'amount')), 2);
+            $inv['unpaid_amount'] = $inv['status'] === 'Dibatalkan' ? 0 : max(0, round($inv['total_amount'] - $inv['paid_amount'], 2));
+
+            sc_inv_send(true, ['invoice' => $inv, 'payments' => $payments]);
+            break;
+
+        /* ------------------------------------------------------------------
+         * STEP 1: LIST PROGRESS (untuk pilih prestasi saat buat invoice)
+         * ------------------------------------------------------------------ */
+        case 'list_progress':
+            $contractId = (int)($_REQUEST['contract_id'] ?? 0);
+            if ($contractId <= 0) sc_inv_send(true, []);
+            
+            $stmt = $db->prepare("SELECT p.id, p.ref_no, p.progress_date, p.gross_amount, p.ppn_amount,
+                p.pph_amount, p.retention_amount, p.dp_recovery, p.net_payable, p.cum_pct, p.status,
+                (COALESCE((SELECT SUM(x.amount) FROM subcon_payments x WHERE x.progress_id = p.id AND x.pay_type = 'PROGRESS' AND x.status = 'Posted'), 0)
+                 + COALESCE((SELECT SUM(y.amount) FROM subcon_invoice_payments y JOIN subcon_invoices yi ON yi.id = y.invoice_id WHERE yi.progress_id = p.id AND y.status = 'Posted'), 0)) AS paid_amount
+                FROM subcon_progress p
+                WHERE p.contract_id = :cid AND p.status = 'Disetujui'
+                ORDER BY p.progress_date DESC");
+            $stmt->execute([':cid' => $contractId]);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as &$r) {
+                $r['id'] = (int)$r['id'];
+                $r['gross_amount'] = (float)$r['gross_amount'];
+                $r['ppn_amount'] = (float)$r['ppn_amount'];
+                $r['pph_amount'] = (float)$r['pph_amount'];
+                $r['retention_amount'] = (float)$r['retention_amount'];
+                $r['dp_recovery'] = (float)$r['dp_recovery'];
+                $r['net_payable'] = (float)$r['net_payable'];
+                $r['cum_pct'] = (float)$r['cum_pct'];
+                $r['paid_amount'] = (float)$r['paid_amount'];
+                $r['unpaid_amount'] = round($r['net_payable'] - $r['paid_amount'], 2);
+            }
+            sc_inv_send(true, $rows);
+            break;
+
+        /* ------------------------------------------------------------------
+         * STEP 1: SAVE INVOICE (Create/Update)
+         * ------------------------------------------------------------------ */
+        case 'save_invoice':
+            // SQLI-002 fix: validasi $id sebagai integer positif sebelum dipakai di query.
+            $id = (int)($_POST['id'] ?? 0);
+            if ($id < 0) {
+                throw new ScInvError('ID invoice tidak valid.');
+            }
+            $contractId = (int)($_POST['contract_id'] ?? 0);
+            $progressId = (int)($_POST['progress_id'] ?? 0) ?: null;
+            $invoiceDate = (string)($_POST['invoice_date'] ?? '');
+            $dueDate = (string)($_POST['due_date'] ?? '') ?: null;
+            $totalAmount = sc_inv_f($_POST['total_amount'] ?? 0);
+            $referenceNo = trim((string)($_POST['reference_no'] ?? '')) ?: null;
+            $notes = trim((string)($_POST['notes'] ?? '')) ?: null;
+            
+            if ($contractId <= 0) throw new ScInvError('Kontrak subkon wajib dipilih.');
+            if ($invoiceDate === '') throw new ScInvError('Tanggal invoice wajib diisi.');
+            if ($totalAmount <= 0) throw new ScInvError('Total invoice harus lebih dari 0.');
+            
+            $db->beginTransaction();
+            try {
+                $stmt = $db->prepare("SELECT status FROM subcon_contracts WHERE id = :id");
+                $stmt->execute([':id' => $contractId]);
+                $contract = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$contract || $contract['status'] !== 'Disetujui') {
+                    throw new ScInvError('Kontrak subkon tidak ditemukan atau tidak berstatus Disetujui.');
+                }
+                
+                if ($progressId) {
+                    $stmt = $db->prepare("SELECT net_payable, status FROM subcon_progress WHERE id = :id");
+                    $stmt->execute([':id' => $progressId]);
+                    $progress = $stmt->fetch(PDO::FETCH_ASSOC);
+                    if (!$progress || $progress['status'] !== 'Disetujui') {
+                        throw new ScInvError('Prestasi tidak ditemukan atau belum disetujui.');
+                    }
+                    $stmt = $db->prepare("SELECT 1 FROM subcon_invoices WHERE progress_id = :pid AND id <> :id AND status <> 'Dibatalkan'");
+                    $stmt->execute([':pid' => $progressId, ':id' => $id]);
+                    if ($stmt->fetchColumn()) {
+                        throw new ScInvError('Prestasi ini sudah di-invoice.');
+                    }
+                }
+                
+                if ($id > 0) {
+                    $stmt = $db->prepare("SELECT status FROM subcon_invoices WHERE id = :id FOR UPDATE");
+                    $stmt->execute([':id' => $id]);
+                    $cur = $stmt->fetch(PDO::FETCH_ASSOC);
+                    if (!$cur) throw new ScInvError('Invoice tidak ditemukan.');
+                    if ($cur['status'] !== 'Draft') throw new ScInvError('Hanya invoice Draft yang bisa diubah.');
+                    
+                    $db->prepare("UPDATE subcon_invoices SET contract_id = :cid, progress_id = :pid,
+                        invoice_date = CAST(:idate AS date), due_date = CAST(:ddate AS date),
+                        total_amount = :amt, reference_no = :ref, notes = :notes, updated_at = NOW()
+                        WHERE id = :id")
+                        ->execute([':cid' => $contractId, ':pid' => $progressId, ':idate' => $invoiceDate,
+                        ':ddate' => $dueDate, ':amt' => $totalAmount, ':ref' => $referenceNo,
+                        ':notes' => $notes, ':id' => $id]);
+                    
+                    // SQLI-002 fix: parameterized query (sebelumnya interpolasi langsung $id).
+                    $stmtNo = $db->prepare("SELECT invoice_no FROM subcon_invoices WHERE id = :id");
+                    $stmtNo->execute([':id' => $id]);
+                    $invNo = $stmtNo->fetchColumn();
+                } else {
+                    // [GAP-GEN-01] nomor invoice via CreateRefNoDb (advisory xact lock + pola seri valid)
+                    // di dalam transaksi yang sudah dibuka -> tidak bisa nomor ganda saat insert bersamaan.
+                    if (!function_exists('CreateRefNoDb')) throw new Exception('CreateRefNoDb() tidak tersedia.');
+                    $invNo = CreateRefNoDb($db, 'subcon_invoices', 'invoice_no', 'INV-SC');
+                    
+                    $stmt = $db->prepare("INSERT INTO subcon_invoices (invoice_no, contract_id, progress_id, invoice_date, due_date,
+                        total_amount, paid_amount, status, reference_no, notes, created_by)
+                        VALUES (:no, :cid, :pid, CAST(:idate AS date), CAST(:ddate AS date), :amt, 0, 'Draft', :ref, :notes, :uid)
+                        RETURNING id");
+                    $stmt->execute([':no' => $invNo, ':cid' => $contractId, ':pid' => $progressId,
+                        ':idate' => $invoiceDate, ':ddate' => $dueDate, ':amt' => $totalAmount,
+                        ':ref' => $referenceNo, ':notes' => $notes, ':uid' => sc_inv_uid()]);
+                    $id = (int)$stmt->fetchColumn();
+                }
+                
+                $db->commit();
+                sc_inv_send(true, ['id' => $id, 'invoice_no' => $invNo], 'Invoice berhasil disimpan.');
+            } catch (Throwable $e) {
+                if ($db->inTransaction()) $db->rollBack();
+                throw $e;
+            }
+            break;
+
+        /* ------------------------------------------------------------------
+         * STEP 1: SUBMIT INVOICE (Draft -> Diajukan)
+         * ------------------------------------------------------------------ */
+        case 'update_invoice_status':
+            $id = (int)($_POST['id'] ?? 0);
+            $to = (string)($_POST['to'] ?? '');
+            
+            $db->beginTransaction();
+            try {
+                $stmt = $db->prepare("SELECT * FROM subcon_invoices WHERE id = :id FOR UPDATE");
+                $stmt->execute([':id' => $id]);
+                $inv = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$inv) throw new ScInvError('Invoice tidak ditemukan.');
+                
+                $allowed = ['Draft' => ['Diajukan', 'Dibatalkan'], 'Diajukan' => ['Disetujui', 'Draft', 'Dibatalkan']];
+                if (!in_array($to, $allowed[$inv['status']] ?? [])) {
+                    throw new ScInvError("Status {$inv['status']} tidak dapat diubah ke {$to}.");
+                }
+                
+                $set = "status = :s, updated_at = NOW()";
+                $p = [':s' => $to, ':id' => $id];
+                
+                if ($to === 'Disetujui') {
+                    $set .= ", approved_by = :uid, approved_at = NOW()";
+                    $p[':uid'] = sc_inv_uid();
+                }
+                
+                $db->prepare("UPDATE subcon_invoices SET {$set} WHERE id = :id")->execute($p);
+                $db->commit();
+                sc_inv_send(true, [], "Invoice sekarang berstatus {$to}.");
+            } catch (Throwable $e) {
+                if ($db->inTransaction()) $db->rollBack();
+                throw $e;
+            }
+            break;
+
+        /* ------------------------------------------------------------------
+         * APPROVE INVOICE (tanpa jurnal)
+         * ------------------------------------------------------------------ */
+        case 'approve_invoice':
+            $id = (int)($_POST['id'] ?? 0);
+
+            $db->beginTransaction();
+            try {
+                $stmt = $db->prepare("SELECT status FROM subcon_invoices WHERE id = :id FOR UPDATE");
+                $stmt->execute([':id' => $id]);
+                $inv = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$inv) throw new ScInvError('Invoice tidak ditemukan.');
+                if ($inv['status'] !== 'Diajukan') throw new ScInvError('Hanya invoice Diajukan yang bisa disetujui.');
+
+                $db->prepare("UPDATE subcon_invoices SET status = 'Disetujui', approved_by = :uid, approved_at = NOW()
+                    WHERE id = :id")->execute([':uid' => sc_inv_uid(), ':id' => $id]);
+
+                $db->commit();
+                sc_inv_send(true, [], 'Invoice disetujui dan siap diproses pembayarannya.');
+            } catch (Throwable $e) {
+                if ($db->inTransaction()) $db->rollBack();
+                throw $e;
+            }
+            break;
+
+        /* ------------------------------------------------------------------
+         * STEP 1: CANCEL INVOICE
+         * ------------------------------------------------------------------ */
+        case 'cancel_invoice':
+            $id = (int)($_POST['id'] ?? 0);
+            $reason = trim((string)($_POST['reason'] ?? ''));
+            if (strlen($reason) < 5) throw new ScInvError('Alasan pembatalan minimal 5 karakter.');
+            
+            $db->beginTransaction();
+            try {
+                $stmt = $db->prepare("SELECT * FROM subcon_invoices WHERE id = :id FOR UPDATE");
+                $stmt->execute([':id' => $id]);
+                $inv = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$inv) throw new ScInvError('Invoice tidak ditemukan.');
+                if ($inv['status'] === 'Dibatalkan') throw new ScInvError('Invoice sudah dibatalkan.');
+                
+                $stmt = $db->prepare("SELECT COALESCE(SUM(amount), 0) FROM subcon_invoice_payments WHERE invoice_id = :id AND status = 'Posted'");
+                $stmt->execute([':id' => $id]);
+                // Check for active payments
+                $paymentCheck = $db->prepare("SELECT COUNT(*) AS payment_count
+                                FROM subcon_invoice_payments
+                                WHERE invoice_id = :id AND status = 'Posted'
+                                AND (amount > 0 OR payment_date IS NOT NULL)");
+                $paymentCheck->execute([':id' => $id]);
+                $paymentCount = $paymentCheck->fetchColumn();
+
+                if ($paymentCount > 0) {
+                    throw new ScInvError('Invoice tidak dapat dibatalkan: sudah memiliki pembayaran aktif');
+                }
+
+                $paid = (float)$stmt->fetchColumn();
+                if ($paid > 0) throw new ScInvError('Invoice sudah ada pembayaran. Batalkan pembayaran dulu.');
+                
+                if ($inv['status'] === 'Disetujui' && sc_inv_has_journal($db, SC_INV_REF, $id)) {
+                    ReverseJournalByReference($db, SC_INV_REF, $id);
+                }
+                
+                $db->prepare("UPDATE subcon_invoices SET status = 'Dibatalkan', cancelled_by = :uid, 
+                    cancelled_at = NOW(), cancel_reason = :reason WHERE id = :id")
+                    ->execute([':uid' => sc_inv_uid(), ':reason' => $reason, ':id' => $id]);
+                
+                $db->commit();
+                sc_inv_send(true, [], 'Invoice dibatalkan.');
+            } catch (Throwable $e) {
+                if ($db->inTransaction()) $db->rollBack();
+                throw $e;
+            }
+            break;
+
+        /* ------------------------------------------------------------------
+         * STEP 2: CANCEL PAYMENT
+         * ------------------------------------------------------------------ */
+        case 'cancel_payment':
+            $id = (int)($_POST['id'] ?? 0);
+            $reason = trim((string)($_POST['reason'] ?? ''));
+            if (strlen($reason) < 5) throw new ScInvError('Alasan pembatalan minimal 5 karakter.');
+            
+            $db->beginTransaction();
+            try {
+                $stmt = $db->prepare("SELECT * FROM subcon_invoice_payments WHERE id = :id FOR UPDATE");
+                $stmt->execute([':id' => $id]);
+                $pay = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$pay) throw new ScInvError('Pembayaran tidak ditemukan.');
+                if ($pay['status'] !== 'Posted') throw new ScInvError('Pembayaran sudah dibatalkan.');
+                
+                if (sc_inv_has_journal($db, SC_INV_PAY_REF, $id)) {
+                    ReverseJournalByReference($db, SC_INV_PAY_REF, $id);
+                }
+                
+                $db->prepare("UPDATE subcon_invoice_payments SET status = 'Dibatalkan', cancelled_by = :uid,
+                    cancelled_at = NOW(), cancel_reason = :reason WHERE id = :id")
+                    ->execute([':uid' => sc_inv_uid(), ':reason' => $reason, ':id' => $id]);
+                
+                $stmt = $db->prepare("SELECT COALESCE(SUM(amount), 0) FROM subcon_invoice_payments 
+                    WHERE invoice_id = :iid AND status = 'Posted'");
+                $stmt->execute([':iid' => $pay['invoice_id']]);
+                $newPaid = (float)$stmt->fetchColumn();
+                $db->prepare("UPDATE subcon_invoices SET paid_amount = :paid WHERE id = :id")
+                    ->execute([':paid' => $newPaid, ':id' => $pay['invoice_id']]);
+                
+                $db->commit();
+                sc_inv_send(true, [], 'Pembayaran dibatalkan.');
+            } catch (Throwable $e) {
+                if ($db->inTransaction()) $db->rollBack();
+                throw $e;
+            }
+            break;
+
+        default:
+            sc_inv_send(false, [], 'Task tidak dikenali.');
+            break;
+    }
+} catch (ScInvError $e) {
+    sc_inv_send(false, [], $e->getMessage());
+} catch (PDOException $e) {
+    error_log('[subcon.invoiceCRD] PDO: ' . $e->getMessage());
+    sc_inv_send(false, [], 'Database Error: ' . $e->getMessage());
+} catch (Throwable $e) {
+    error_log('[subcon.invoiceCRD] ' . $e->getMessage());
+    sc_inv_send(false, [], 'System Error: ' . $e->getMessage());
+}
+
+
+
+================================================================================
+FOLDER    : /home/myadmin/proyekgmn-dev/php-crud
+NAMA FILE : subcon.progressCRD.php
+PATH      : /home/myadmin/proyekgmn-dev/php-crud/subcon.progressCRD.php
+================================================================================
+<?php
+/*
+ * Document     : php-crud/subcon.progressCRD.php
+ * Description  : Backend CRUD & Approval inspeksi prestasi subkontraktor.
+ */
+require_once __DIR__ . '/../php-func/user.valid.php';
+require_once __DIR__ . '/../php-func/function.all.php';
+require_once __DIR__ . '/../php-class/crudClass.php';
+
+header('Content-Type: application/json; charset=utf-8');
+
+function sc_respond($payload, $httpCode = 200) {
+    if ($httpCode !== 200) {
+        http_response_code($httpCode);
+    }
+    echo json_encode($payload);
+    exit;
+}
+
+if (empty($_SESSION['user_id'])) {
+    sc_respond(['success' => false, 'message' => 'Sesi berakhir, silakan login ulang.'], 401);
+}
+
+$task = $_REQUEST['task'] ?? '';
+$db = new crud();
+$userId = (int)$_SESSION['user_id'];
+$formAccess = (int)($_SESSION['FormAccess'] ?? 0);
+
+$scRequiredAccess = [
+    'list_inspections'      => 1,
+    'load_inspection'       => 1,
+    'save_progress_draft'   => 2,
+    'update_inspection_items' => 3,
+    'approve_inspection'    => 3,
+];
+
+if (isset($scRequiredAccess[$task]) && $formAccess < $scRequiredAccess[$task]) {
+    sc_respond(['success' => false, 'message' => 'Hak akses tidak mencukupi untuk operasi inspeksi ini.'], 403);
+}
+
+try {
+    switch ($task) {
+        case 'list_inspections':
+            $spk_id = (int)($_REQUEST['spk_id'] ?? 0);
+            $progress_id = (int)($_REQUEST['progress_id'] ?? 0);
+            $status = trim((string)($_REQUEST['status'] ?? ''));
+
+            $where = [];
+            $params = [];
+            if ($spk_id > 0) {
+                $where[] = "sc.spk_id = :spk_id";
+                $params[':spk_id'] = $spk_id;
+            }
+            if ($progress_id > 0) {
+                $where[] = "si.progress_id = :progress_id";
+                $params[':progress_id'] = $progress_id;
+            }
+            if ($status !== '') {
+                $where[] = "si.status = :status";
+                $params[':status'] = $status;
+            }
+            $whereSql = !empty($where) ? ('WHERE ' . implode(' AND ', $where)) : '';
+
+            $st = $db->prepare("
+                SELECT si.*, sc.spk_id, sp.ref_no AS progress_no, sp.progress_date,
+                       sc.spk_no AS contract_no, s.name AS subcon_name
+                FROM subcon_inspections si
+                JOIN subcon_progress sp ON sp.id = si.progress_id
+                JOIN subcon_contracts sc ON sc.id = sp.contract_id
+                JOIN subcontractors s ON s.id = sc.subcontractor_id
+                {$whereSql}
+                ORDER BY si.inspection_date DESC, si.id DESC
+            ");
+            $st->execute($params);
+            $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+            sc_respond(['success' => true, 'data' => $rows, 'totalCount' => count($rows)]);
+
+        case 'load_inspection':
+            $inspection_id = (int)($_REQUEST['id'] ?? 0);
+            if ($inspection_id <= 0) {
+                sc_respond(['success' => false, 'message' => 'ID inspeksi tidak valid.']);
+            }
+
+            $stHdr = $db->prepare("
+                SELECT si.*, sc.spk_id, sp.ref_no AS progress_no, sp.progress_date,
+                       sc.spk_no AS contract_no, sc.contract_value, s.name AS subcon_name
+                FROM subcon_inspections si
+                JOIN subcon_progress sp ON sp.id = si.progress_id
+                JOIN subcon_contracts sc ON sc.id = sp.contract_id
+                JOIN subcontractors s ON s.id = sc.subcontractor_id
+                WHERE si.id = :id
+            ");
+            $stHdr->execute([':id' => $inspection_id]);
+            $hdr = $stHdr->fetch(PDO::FETCH_ASSOC);
+
+            if (!$hdr) {
+                sc_respond(['success' => false, 'message' => 'Data inspeksi tidak ditemukan.']);
+            }
+
+            $stDtl = $db->prepare("
+                SELECT sii.*,
+                       spqi.qty_claimed, spqi.unit_price_snapshot, spqi.amount_claimed,
+                       swi.work_code, swi.description AS work_description, swi.unit,
+                       swi.contract_qty AS work_contract_qty
+                FROM subcon_inspection_items sii
+                JOIN subcon_progress_qty_items spqi ON spqi.id = sii.progress_qty_item_id
+                JOIN spk_work_items swi ON swi.id = spqi.work_item_id
+                WHERE sii.inspection_id = :id
+                ORDER BY sii.id ASC
+            ");
+            $stDtl->execute([':id' => $inspection_id]);
+            $dtl = $stDtl->fetchAll(PDO::FETCH_ASSOC);
+
+            sc_respond(['success' => true, 'data' => ['header' => $hdr, 'items' => $dtl]]);
+
+        case 'save_progress_draft':
+            $progress_id = (int)($_POST['progress_id'] ?? 0);
+            $inspection_date = trim((string)($_POST['inspection_date'] ?? date('Y-m-d')));
+            $itemsRaw = $_POST['items'] ?? '[]';
+            $items = is_array($itemsRaw) ? $itemsRaw : json_decode((string)$itemsRaw, true);
+
+            if ($progress_id <= 0 || !is_array($items) || empty($items)) {
+                sc_respond(['success' => false, 'message' => 'Progress ID dan daftar item wajib diisi.']);
+            }
+
+            $db->beginTransaction();
+            try {
+                foreach ($items as $item) {
+                    $pqii = (int)($item['progress_qty_item_id'] ?? 0);
+                    $qi = (float)($item['qty_inspected'] ?? 0);
+                    if ($pqii <= 0) {
+                        continue;
+                    }
+
+                    $stCheck = $db->prepare("
+                        SELECT swi.contract_qty,
+                               (SELECT COALESCE(SUM(sii.qty_passed), 0)
+                                FROM subcon_inspection_items sii
+                                JOIN subcon_inspections si ON si.id = sii.inspection_id
+                                WHERE sii.progress_qty_item_id = :pqii AND si.status = 'APPROVED') AS approved_qty
+                        FROM subcon_progress_qty_items spqi
+                        JOIN spk_work_items swi ON swi.id = spqi.work_item_id
+                        WHERE spqi.id = :pqii
+                    ");
+                    $stCheck->execute([':pqii' => $pqii]);
+                    $res = $stCheck->fetch(PDO::FETCH_ASSOC);
+
+                    if (!$res) {
+                        throw new Exception("Data work item tidak ditemukan untuk klaim.");
+                    }
+                    if (((float)$res['approved_qty'] + $qi) > (float)$res['contract_qty']) {
+                        throw new Exception("Klaim melebihi kontrak! Kontrak: {$res['contract_qty']}, Ter-approve: {$res['approved_qty']}, Klaim ini: {$qi}");
+                    }
+                }
+
+                $inspection_no = 'INS-' . date('Ymd') . '-' . str_pad((string)mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
+                $stIns = $db->prepare("
+                    INSERT INTO subcon_inspections (inspection_no, progress_id, inspection_date, status, created_by, created_at)
+                    VALUES (:inspection_no, :progress_id, :inspection_date, 'DRAFT', :user_id, NOW())
+                ");
+                $stIns->execute([
+                    ':inspection_no' => $inspection_no,
+                    ':progress_id' => $progress_id,
+                    ':inspection_date' => $inspection_date,
+                    ':user_id' => $userId,
+                ]);
+                $newId = (int)$db->lastInsertId();
+
+                $stItem = $db->prepare("
+                    INSERT INTO subcon_inspection_items
+                        (inspection_id, progress_qty_item_id, qty_inspected, qty_passed, qty_rejected, qty_rework, result, notes)
+                    VALUES
+                        (:inspection_id, :pqii, :qty_inspected, :qty_passed, :qty_rejected, :qty_rework, :result, :notes)
+                ");
+                foreach ($items as $item) {
+                    $pqii = (int)($item['progress_qty_item_id'] ?? 0);
+                    if ($pqii <= 0) {
+                        continue;
+                    }
+                    $qtyInspected = (float)($item['qty_inspected'] ?? 0);
+                    $qtyPassed = isset($item['qty_passed']) ? (float)$item['qty_passed'] : $qtyInspected;
+                    $qtyRejected = (float)($item['qty_rejected'] ?? 0);
+                    $qtyRework = (float)($item['qty_rework'] ?? 0);
+                    $result = trim((string)($item['result'] ?? ($qtyRejected > 0 ? 'PARTIAL' : 'PASSED')));
+                    $notes = trim((string)($item['notes'] ?? ''));
+
+                    $stItem->execute([
+                        ':inspection_id' => $newId,
+                        ':pqii' => $pqii,
+                        ':qty_inspected' => $qtyInspected,
+                        ':qty_passed' => $qtyPassed,
+                        ':qty_rejected' => $qtyRejected,
+                        ':qty_rework' => $qtyRework,
+                        ':result' => $result,
+                        ':notes' => $notes,
+                    ]);
+                }
+
+                $db->commit();
+                sc_respond([
+                    'success' => true,
+                    'message' => "Draft inspeksi {$inspection_no} berhasil disimpan.",
+                    'data' => ['id' => $newId, 'inspection_no' => $inspection_no]
+                ]);
+            } catch (Exception $e) {
+                if ($db->inTransaction()) {
+                    $db->rollBack();
+                }
+                sc_respond(['success' => false, 'message' => $e->getMessage()]);
+            }
+
+        case 'approve_inspection':
+            $id = (int)($_POST['id'] ?? 0);
+            $decision = strtolower(trim((string)($_POST['decision'] ?? 'approve')));
+            $statusMap = [
+                'approve' => 'APPROVED',
+                'approved' => 'APPROVED',
+                'reject' => 'REJECTED',
+                'rejected' => 'REJECTED',
+                'cancel' => 'CANCELLED',
+                'cancelled' => 'CANCELLED',
+            ];
+            $nextStatus = $statusMap[$decision] ?? '';
+            if ($id <= 0 || $nextStatus === '') {
+                sc_respond(['success' => false, 'message' => 'Parameter keputusan inspeksi tidak valid.']);
+            }
+
+            $stUpd = $db->prepare("
+                UPDATE subcon_inspections
+                SET status = :status, updated_by = :user_id, updated_at = NOW()
+                WHERE id = :id
+            ");
+            $stUpd->execute([
+                ':status' => $nextStatus,
+                ':user_id' => $userId,
+                ':id' => $id,
+            ]);
+            sc_respond(['success' => true, 'message' => "Status inspeksi diperbarui menjadi {$nextStatus}."]);
+
+                case 'get_progress_items':
+            $progress_id = (int)($_REQUEST['progress_id'] ?? 0);
+            if ($progress_id <= 0) {
+                sc_respond(['success' => false, 'message' => 'Progress ID tidak valid.']);
+            }
+            // Mengambil item yang belum diinspeksi penuh dari progress_id tersebut
+            $st = $db->prepare("
+                SELECT 
+                    spqi.id AS progress_qty_item_id,
+                    swi.work_code,
+                    swi.description AS work_description,
+                    swi.unit,
+                    swi.contract_qty AS work_contract_qty,
+                    spqi.qty_claimed,
+                    0 AS qty_inspected,
+                    0 AS qty_passed,
+                    0 AS qty_rejected,
+                    0 AS qty_rework,
+                    '-' AS result,
+                    '' AS notes
+                FROM subcon_progress_qty_items spqi
+                JOIN spk_work_items swi ON swi.id = spqi.work_item_id
+                WHERE spqi.progress_id = :progress_id
+                ORDER BY swi.work_code ASC
+            ");
+            $st->execute([':progress_id' => $progress_id]);
+            $items = $st->fetchAll(PDO::FETCH_ASSOC);
+            
+            if (empty($items)) {
+                sc_respond(['success' => false, 'message' => 'Tidak ada item pekerjaan ditemukan untuk Progress ID ini.']);
+            }
+            sc_respond(['success' => true, 'data' => $items]);    
+
+
+
+        default:
+            sc_respond(['success' => false, 'message' => "Task '{$task}' tidak dikenali."]);
+    }
+} catch (Throwable $e) {
+    if ($db && $db->inTransaction()) {
+        $db->rollBack();
+    }
+    error_log('subcon.progressCRD.php error: ' . $e->getMessage());
+    sc_respond(['success' => false, 'message' => 'Terjadi kesalahan pada server.'], 500);
+}
+
+
+
+================================================================================
+FOLDER    : /home/myadmin/proyekgmn-dev/php-crud
+NAMA FILE : supplier.paymentCRD.php
+PATH      : /home/myadmin/proyekgmn-dev/php-crud/supplier.paymentCRD.php
+================================================================================
+<?php
+require_once __DIR__ . '/../php-func/user.valid.php';
+/*
+  Document      : Supplier Payment - Backend Controller (Full CRUD + AutoPostJournal Engine)
+  Called from   : js/purchase_payment.js
+  Note          : Pola mengikuti paymentCRD.php (AR) persis, dibalik sisi
+                  debit-kreditnya untuk AP:
+                    Payment Entry (AR): Debit Kas/Bank (override) / Kredit Piutang
+                    Supplier Payment (AP): Debit Hutang Usaha / Kredit Kas/Bank (override)
+                  reference_type = 'supplier_payment' (dipakai utk rule AP
+                  MAUPUN Advance -- tidak ada enum terpisah spt customer_deposit)
+*/
+/*
+  PERUBAHAN (perbaikan dari versi yang sudah berjalan)
+  - create/update/delete kini SATU transaksi (sebelumnya create autocommit: bila jurnal gagal,
+    header + item + paid_amount tetap tersimpan dan user melihat error -> retry = pembayaran dobel).
+  - validasi server: invoice ada, milik supplier yang dipilih, nominal <= sisa tagihan, tidak dobel.
+  - paid_amount dihitung ulang dari supplier_payment_items (bukan +/- manual dengan GREATEST).
+  - saldo deposit tidak boleh negatif (hapus/ubah pembayaran yang uang mukanya sudah terpakai ditolak).
+  - nomor SPAY & JV satu-transaksi (butuh CreateRefNoDb di function.all.php baru; ada fallback).
+  - task baru read_payment_method; task read_* membaca $_REQUEST (POST maupun GET).
+*/
+if (session_status() === PHP_SESSION_NONE) { session_start(); }
+
+require_once __DIR__ . '/../php-func/function.all.php';
+require_once __DIR__ . '/../php-class/crudClass.php';
+
+if (!isset($_SESSION["user_id"]) || empty($_SESSION["user_id"])) {
+    http_response_code(401);
+    echo json_encode(["success" => false, "message" => "Session expired. Silakan login kembali."]);
+    exit;
+}
+
+$task = $_POST['task'] ?? $_REQUEST['task'] ?? 'read';
+if ((int)($_SESSION['FormAccess'] ?? 0) < 1) { http_response_code(403); echo json_encode(['success'=>false,'message'=>'Hak baca pembayaran supplier tidak tersedia.']); exit; }
+if (in_array($task, ['create', 'update', 'delete'], true) && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'message' => 'Metode harus POST untuk transaksi pembayaran supplier.']);
+    exit;
+}
+$db   = new crud();
+
+switch ($task) {
+
+    // ------------------------------------------------------------
+    // 1. READ (Grid Utama)
+    // ------------------------------------------------------------
+    case 'read':
+        $sql = "
+            SELECT p.id, p.payment_no, p.payment_date, p.supplier_id,
+                   s.name AS supplier_name,
+                   p.account_id, (coa.account_code || ' - ' || coa.account_name) AS account_name,
+                   p.payment_method, p.total_amount, COALESCE(p.allocated_amount, 0) AS allocated_amount,
+                   COALESCE(p.excess_amount, 0) AS excess_amount,
+                   COALESCE(p.deposit_applied, 0) AS deposit_applied,
+                   p.reference_no, p.notes
+            FROM supplier_payments p
+            LEFT JOIN m_suppliers s ON s.id = p.supplier_id
+            LEFT JOIN chart_of_accounts coa ON coa.id = p.account_id
+            ORDER BY p.payment_date DESC, p.id DESC
+            LIMIT 250
+        ";
+        $stmt = $db->query($sql);
+        $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        echo json_encode(['success' => true, 'totalCount' => count($data), 'data' => $data]);
+        break;
+// ------------------------------------------------------------
+    // 1B. READ PAYMENT DETAIL (Alokasi Invoice yang Dibayar)
+    // ------------------------------------------------------------
+    case 'read_payment_detail':
+        $paymentId = intval($_REQUEST['payment_id'] ?? $_REQUEST['payment_id'] ?? 0);
+
+        if ($paymentId <= 0) {
+            echo json_encode(['success' => true, 'data' => []]);
+            exit;
+        }
+
+        $sql = "
+            SELECT 
+                pi.inv_no AS invoice_no,
+                pi.supplier_invoice_no,
+                TO_CHAR(pi.invoice_date, 'DD-MM-YYYY') AS invoice_date,
+                COALESCE(pi.total_amount, 0) AS total_amount,
+                COALESCE(pi.total_amount - pi.paid_amount, 0) AS unpaid_amount,
+                COALESCE(spi.amount_paid, 0) AS amount_paid
+            FROM supplier_payment_items spi
+            INNER JOIN purchase_invoice_hdr pi ON spi.invoice_id = pi.id
+            WHERE spi.supplier_payment_id = :payment_id
+            ORDER BY pi.id ASC
+        ";
+
+        $stmt = $db->prepare($sql);
+        $stmt->execute(['payment_id' => $paymentId]);
+        $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        echo json_encode(['success' => true, 'data' => $data]);
+        break;
+
+
+
+    // ------------------------------------------------------------
+    // 2. READ SINGLE (Form Edit)
+    // ------------------------------------------------------------
+    case 'read_edit':
+        $id = intval($_REQUEST['id'] ?? 0);
+        $stmt = $db->prepare("
+            SELECT p.*, (p.payment_date)::text AS payment_date
+            FROM supplier_payments p
+            WHERE p.id = :id
+        ");
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        echo json_encode(['success' => (bool)$row, 'data' => $row ?: new stdClass()]);
+        break;
+
+    // ------------------------------------------------------------
+    // 3. READ COMBO & UNPAID PURCHASE INVOICES
+    // ------------------------------------------------------------
+    case 'read_supplier':
+        $sql = "SELECT id, name FROM m_suppliers WHERE active = true ORDER BY name ASC";
+        $stmt = $db->query($sql);
+        echo json_encode(['success' => true, 'data' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+        break;
+
+    case 'read_account':
+        $sql = "
+            SELECT id, (account_code || ' - ' || account_name) AS account_name
+            FROM chart_of_accounts
+            WHERE is_active = true
+              AND parent_id IS NOT NULL
+              AND (
+                  account_type IN ('cash', 'bank')
+                  OR parent_id = (SELECT id FROM chart_of_accounts WHERE account_code = '1100' LIMIT 1)
+              )
+            ORDER BY account_code ASC
+        ";
+        $stmt = $db->query($sql);
+        echo json_encode(['success' => true, 'data' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+        break;
+
+    // ------------------------------------------------------------
+    // 3B. READ METODE PEMBAYARAN
+    //     Bila kolom payment_method bertipe ENUM, nilainya diambil dari DB
+    //     (supaya combo di form tidak pernah mengirim nilai yang ditolak enum).
+    //     Bila bukan enum, dipakai daftar default.
+    // ------------------------------------------------------------
+    case 'read_payment_method':
+        $rows = [];
+        try {
+            $rows = $db->query("
+                SELECT e.enumlabel AS value
+                FROM pg_attribute a
+                JOIN pg_type t ON t.oid = a.atttypid
+                JOIN pg_enum e ON e.enumtypid = t.oid
+                WHERE a.attrelid = 'supplier_payments'::regclass
+                  AND a.attname = 'payment_method'
+                ORDER BY e.enumsortorder
+            ")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {
+            $rows = [];
+        }
+        if (empty($rows)) {
+            $rows = [['value' => 'BANK_TRANSFER'], ['value' => 'CASH'], ['value' => 'CHEQUE']];
+        }
+        foreach ($rows as &$mr) {
+            $mr['label'] = ucwords(strtolower(str_replace('_', ' ', $mr['value'])));
+        }
+        unset($mr);
+        echo json_encode(['success' => true, 'data' => $rows]);
+        break;
+
+    case 'read_unpaid_invoices':
+        $supplierId = intval($_REQUEST['supplier_id'] ?? 0);
+        $paymentId  = intval($_REQUEST['payment_id'] ?? 0);
+
+        if ($supplierId <= 0) {
+            echo json_encode(['success' => true, 'totalCount' => 0, 'data' => []]);
+            exit;
+        }
+
+        // payment_id = 0 → mode tambah: amount_paid default ke unpaid_amount (sisa hutang)
+        // payment_id > 0 → mode edit: amount_paid dari supplier_payment_items (alokasi tersimpan)
+        $sql = "
+            SELECT
+                i.id AS invoice_id,
+                i.inv_no AS invoice_no,
+                i.supplier_invoice_no,
+                i.invoice_date,
+                i.total_amount,
+                i.paid_amount,
+                ((COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0)) + COALESCE(pi.amount_paid, 0)) AS unpaid_amount,
+                CASE
+                    WHEN :payment_id2 = 0
+                        THEN ((COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0)) + COALESCE(pi.amount_paid, 0))
+                    ELSE COALESCE(pi.amount_paid, 0)
+                END AS amount_paid
+            FROM purchase_invoice_hdr i
+            LEFT JOIN supplier_payment_items pi ON pi.invoice_id = i.id AND pi.supplier_payment_id = :payment_id
+            WHERE i.supplier_id = :supplier_id
+              AND i.status = 'posted'
+              AND (((COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0)) + COALESCE(pi.amount_paid, 0)) > 0.01 OR pi.id IS NOT NULL)
+            ORDER BY i.invoice_date ASC, i.id ASC
+        ";
+
+        $stmt = $db->prepare($sql);
+        $stmt->execute(['supplier_id' => $supplierId, 'payment_id' => $paymentId, 'payment_id2' => $paymentId]);
+        $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        echo json_encode(['success' => true, 'totalCount' => count($data), 'data' => $data]);
+        break;
+
+    // ------------------------------------------------------------
+    // Saldo Deposit di Supplier -- dihitung dari journal_lines (net
+    // debit-kredit akun 1400 Uang Muka Pembelian) terkait supplier_payments
+    // milik supplier ini. Tidak ada tabel ledger baru.
+    // ------------------------------------------------------------
+    case 'read_supplier_deposit_balance':
+        $supplierId = intval($_REQUEST['supplier_id'] ?? 0);
+        if ($supplierId <= 0) {
+            echo json_encode(['success' => true, 'balance' => 0]);
+            exit;
+        }
+        $balance = GetSupplierDepositBalance($db, $supplierId);
+        echo json_encode(['success' => true, 'balance' => $balance]);
+        break;
+
+    // ------------------------------------------------------------
+    // 4. CREATE  (satu transaksi: header + item + paid_amount + jurnal)
+    // ------------------------------------------------------------
+    case 'create':
+        $access = intval($_SESSION['FormAccess'] ?? 0);
+        if ($access < 2) {
+            echo json_encode(['success' => false, 'message' => 'Akses ditolak.']);
+            exit;
+        }
+
+        $rawTotal   = str_replace(',', '', $_POST['total_amount'] ?? '0');
+        $totalPaid  = round(floatval($rawTotal), 2);
+        $depositApplied = round(floatval($_POST['deposit_applied'] ?? 0), 2);
+        $supplierId = intval($_POST['supplier_id'] ?? 0);
+        $accountId  = intval($_POST['account_id'] ?? 0);
+        $payDate    = trim($_POST['payment_date'] ?? '');
+        $method     = trim($_POST['payment_method'] ?? 'BANK_TRANSFER');
+        $refNo      = trim($_POST['reference_no'] ?? '');
+        $notes      = trim($_POST['notes'] ?? '');
+        $items      = json_decode((string)($_POST['arrItems'] ?? '[]'), true);
+
+        if ($supplierId <= 0 || empty($payDate) || ($totalPaid <= 0 && $depositApplied <= 0)) {
+            echo json_encode(['success' => false, 'message' => 'Lengkapi data pembayaran. Total dibayar atau saldo deposit yang dipakai harus > 0.']);
+            exit;
+        }
+        if ($totalPaid > 0 && $accountId <= 0) {
+            echo json_encode(['success' => false, 'message' => 'Pilih akun Kas/Bank sumber dana.']);
+            exit;
+        }
+        $dtChk = DateTime::createFromFormat('Y-m-d', $payDate);
+        if (!$dtChk || $dtChk->format('Y-m-d') !== $payDate) {
+            echo json_encode(['success' => false, 'message' => 'Format Tanggal Bayar tidak valid (harus YYYY-MM-DD).']);
+            exit;
+        }
+
+        if ($db->inTransaction()) {
+            try { $db->rollBack(); } catch (Exception $ex) {}
+        }
+
+        try {
+            $db->beginTransaction();
+
+            // Serialisasi per supplier: dua pembayaran bersamaan tidak bisa
+            // sama-sama memakai saldo deposit / melunasi invoice yang sama.
+            SpLockSupplier($db, $supplierId);
+            $before = [$supplierId => GetSupplierDepositBalance($db, $supplierId)];
+
+            $alloc = SpNormalizeItems($items);
+            $allocatedTotal = round(array_sum($alloc), 2);
+
+            if ($depositApplied > 0) {
+                $availableDeposit = $before[$supplierId];
+                if ($depositApplied > $availableDeposit + 0.01) {
+                    throw new Exception("Saldo deposit yang dipakai (Rp " . number_format($depositApplied, 2) . ") melebihi saldo tersedia (Rp " . number_format($availableDeposit, 2) . ").");
+                }
+                if ($depositApplied > $allocatedTotal + 0.01) {
+                    throw new Exception('Saldo deposit yang dipakai tidak boleh melebihi total alokasi ke invoice.');
+                }
+            }
+
+            $cashNeeded = round($allocatedTotal - $depositApplied, 2);
+            if ($totalPaid + 0.01 < $cashNeeded) {
+                throw new Exception("Total dibayar + saldo deposit belum cukup menutupi alokasi invoice.");
+            }
+            $excessAmount = round($totalPaid - $cashNeeded, 2);
+
+            // invoice ada, milik supplier ini, nominal <= sisa tagihan (baris dikunci)
+            SpValidateAllocations($db, $supplierId, $alloc);
+
+            $paymentNo = SpNextRefNo($db, 'supplier_payments', 'payment_no', 'SPAY');
+
+            $createdBy = null;
+            $rawUserId = intval($_SESSION['user_id'] ?? 0);
+            if ($rawUserId > 0) {
+                $stmtUser = $db->prepare("SELECT id FROM m_user_system WHERE id = :uid LIMIT 1");
+                $stmtUser->execute(['uid' => $rawUserId]);
+                if ($stmtUser->fetchColumn()) {
+                    $createdBy = $rawUserId;
+                }
+            }
+
+            $okHeader = $db->insert('supplier_payments', [
+                'payment_no'       => $paymentNo,
+                'payment_date'     => $payDate,
+                'supplier_id'      => $supplierId,
+                'account_id'       => $totalPaid > 0 ? $accountId : null,
+                'payment_method'   => $method,
+                'total_amount'     => $totalPaid,
+                'allocated_amount' => $allocatedTotal,
+                'excess_amount'    => $excessAmount,
+                'deposit_applied'  => $depositApplied,
+                'reference_no'     => $refNo,
+                'notes'            => $notes,
+                'created_by'       => $createdBy
+            ]);
+            if ($okHeader === false) {
+                throw new Exception('ERROR ASLI DB HEADER: ' . $db->getResult());
+            }
+
+            $stmtP = $db->prepare("SELECT id FROM supplier_payments WHERE payment_no = :no ORDER BY id DESC LIMIT 1");
+            $stmtP->execute(['no' => $paymentNo]);
+            $paymentId = intval($stmtP->fetchColumn());
+            if ($paymentId <= 0) {
+                throw new Exception('ERROR ASLI DB HEADER: id pembayaran tidak terbaca setelah insert.');
+            }
+
+            foreach ($alloc as $invId => $amt) {
+                $okItem = $db->insert('supplier_payment_items', [
+                    'supplier_payment_id' => $paymentId,
+                    'invoice_id'          => $invId,
+                    'amount_paid'         => $amt
+                ]);
+                if ($okItem === false) {
+                    throw new Exception("ERROR ASLI DB ITEM (Invoice ID {$invId}): " . $db->getResult());
+                }
+            }
+
+            // paid_amount dihitung dari item (sumber kebenaran), bukan ditambah manual
+            SpRecalcInvoicePaid($db, array_keys($alloc));
+
+            try {
+                PostSupplierPaymentJournal($db, $paymentId, $paymentNo, $payDate, $accountId, $allocatedTotal, $excessAmount, $depositApplied);
+            } catch (Exception $e) {
+                throw new Exception('ERROR ASLI POST JURNAL: ' . $e->getMessage());
+            }
+
+            SpAssertDepositNotNegative($db, $before);
+
+            $db->commit();
+            echo json_encode(['success' => true, 'id' => $paymentId, 'payment_no' => $paymentNo, 'message' => "Pembayaran {$paymentNo} berhasil disimpan."]);
+        } catch (Exception $e) {
+            if ($db->inTransaction()) {
+                try { $db->rollBack(); } catch (Exception $ex) {}
+            }
+            // [ERROR-001 PATCH] Detail exception (bisa memuat pesan asli Postgres) hanya ke log server;
+            // klien menerima pesan generik agar tidak membocorkan struktur internal/DB.
+            error_log('[supplier.paymentCRD][create] ' . $e->getMessage());
+            echo json_encode(['success' => false, 'message' => 'Terjadi kesalahan saat menyimpan pembayaran. Detail sudah dicatat di log server.']);
+            exit;
+        }
+        break;
+
+    // ------------------------------------------------------------
+    // 5. UPDATE
+    // ------------------------------------------------------------
+    case 'update':
+        $access = intval($_SESSION['FormAccess'] ?? 0);
+        if ($access < 3) {
+            echo json_encode(['success' => false, 'message' => 'Akses ditolak.']);
+            exit;
+        }
+
+        $id          = intval($_POST['id'] ?? 0);
+        $supplierId  = intval($_POST['supplier_id'] ?? 0);
+        $accountId   = intval($_POST['account_id'] ?? 0);
+        $payDate     = trim($_POST['payment_date'] ?? '');
+        $method      = trim($_POST['payment_method'] ?? 'BANK_TRANSFER');
+        $refNo       = trim($_POST['reference_no'] ?? '');
+        $notes       = trim($_POST['notes'] ?? '');
+        $items       = json_decode((string)($_POST['arrItems'] ?? '[]'), true);
+
+        $rawTotal  = str_replace(',', '', $_POST['total_amount'] ?? '0');
+        $totalPaid = round(floatval($rawTotal), 2);
+        $depositApplied = round(floatval($_POST['deposit_applied'] ?? 0), 2);
+
+        if ($id <= 0 || $supplierId <= 0 || empty($payDate) || ($totalPaid <= 0 && $depositApplied <= 0)) {
+            echo json_encode(['success' => false, 'message' => 'Data edit tidak valid.']);
+            exit;
+        }
+        if ($totalPaid > 0 && $accountId <= 0) {
+            echo json_encode(['success' => false, 'message' => 'Pilih akun Kas/Bank sumber dana.']);
+            exit;
+        }
+        $dtChk = DateTime::createFromFormat('Y-m-d', $payDate);
+        if (!$dtChk || $dtChk->format('Y-m-d') !== $payDate) {
+            echo json_encode(['success' => false, 'message' => 'Format Tanggal Bayar tidak valid (harus YYYY-MM-DD).']);
+            exit;
+        }
+
+        if ($db->inTransaction()) {
+            try { $db->rollBack(); } catch (Exception $ex) {}
+        }
+
+        try {
+            $db->beginTransaction();
+
+            $stmtOldPay = $db->prepare("SELECT payment_no, supplier_id FROM supplier_payments WHERE id = :id FOR UPDATE");
+            $stmtOldPay->execute(['id' => $id]);
+            $oldPay = $stmtOldPay->fetch(PDO::FETCH_ASSOC);
+            if (!$oldPay) {
+                throw new Exception("Data pembayaran tidak ditemukan.");
+            }
+            $oldPayNo       = $oldPay['payment_no'];
+            $oldSupplierId  = intval($oldPay['supplier_id']);
+
+            // kunci supplier lama & baru (urut id supaya tidak deadlock) + catat saldo deposit awal
+            $sids = array_values(array_unique([$oldSupplierId, $supplierId]));
+            sort($sids);
+            $before = [];
+            foreach ($sids as $sid) {
+                SpLockSupplier($db, $sid);
+                $before[$sid] = GetSupplierDepositBalance($db, $sid);
+            }
+
+            $stmtOldItems = $db->prepare("SELECT invoice_id FROM supplier_payment_items WHERE supplier_payment_id = :id");
+            $stmtOldItems->execute(['id' => $id]);
+            $oldInvoiceIds = array_map('intval', $stmtOldItems->fetchAll(PDO::FETCH_COLUMN));
+
+            $alloc = SpNormalizeItems($items);
+            SpLockInvoices($db, array_merge($oldInvoiceIds, array_keys($alloc)));
+
+            ReverseSupplierPaymentJournal($db, $id);
+
+            $stmtDelItems = $db->prepare("DELETE FROM supplier_payment_items WHERE supplier_payment_id = :id");
+            $stmtDelItems->execute(['id' => $id]);
+
+            $allocatedTotal = round(array_sum($alloc), 2);
+
+            if ($depositApplied > 0) {
+                // dihitung SETELAH jurnal lama dibalik -> pemakaian deposit oleh pembayaran ini sendiri sudah kembali
+                $availableDeposit = GetSupplierDepositBalance($db, $supplierId);
+                if ($depositApplied > $availableDeposit + 0.01) {
+                    throw new Exception("Saldo deposit yang dipakai melebihi saldo tersedia (Rp " . number_format($availableDeposit, 2) . ").");
+                }
+                if ($depositApplied > $allocatedTotal + 0.01) {
+                    throw new Exception('Saldo deposit yang dipakai tidak boleh melebihi total alokasi ke invoice.');
+                }
+            }
+
+            $cashNeeded = round($allocatedTotal - $depositApplied, 2);
+            if ($totalPaid + 0.01 < $cashNeeded) {
+                throw new Exception('Total dibayar + saldo deposit belum cukup menutupi alokasi invoice.');
+            }
+            $excessAmount = round($totalPaid - $cashNeeded, 2);
+
+            // item lama sudah dihapus -> "pembayaran lain" saja yang dihitung sebagai terbayar
+            SpValidateAllocations($db, $supplierId, $alloc);
+
+            $okUpd = $db->update('supplier_payments', [
+                'payment_date'     => $payDate,
+                'supplier_id'      => $supplierId,
+                'account_id'       => $totalPaid > 0 ? $accountId : null,
+                'payment_method'   => $method,
+                'total_amount'     => $totalPaid,
+                'allocated_amount' => $allocatedTotal,
+                'excess_amount'    => $excessAmount,
+                'deposit_applied'  => $depositApplied,
+                'reference_no'     => $refNo,
+                'notes'            => $notes
+            ], "id = " . intval($id));
+
+            if ($okUpd === false) {
+                throw new Exception("GAGAL UPDATE HEADER: " . $db->getResult());
+            }
+
+            foreach ($alloc as $invId => $amt) {
+                $okInsItem = $db->insert('supplier_payment_items', ['supplier_payment_id' => $id, 'invoice_id' => $invId, 'amount_paid' => $amt]);
+                if ($okInsItem === false) {
+                    throw new Exception("GAGAL INSERT ITEM UPDATE (Invoice ID {$invId}): " . $db->getResult());
+           

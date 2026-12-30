@@ -1534,7 +1534,7 @@ PROMPT;
                     INSERT INTO public.task_materials (task_id, budget_item_id, qty_budget)
                     VALUES (:tid, :bid, :qty)");
                 $taskCount = 0; $allocCount = 0; $taskNew = 0; $taskOver = 0; $allocRemoved = 0;
-                $taskDeleted = 0; $itemDeleted = 0; $orphan = [];                      /* [EDIT-SAVED] */
+                $taskDeleted = 0; $itemDeleted = 0; $orphan = []; $newTaskIds = [];  /* [FIX-RAB-KOSONG] */                      /* [EDIT-SAVED] */
                 $stTaskUpdEdit = $db->prepare("
                     UPDATE public.project_tasks SET task_name = :tname, description = :tdesc,
                            start_date = CAST(:tsd AS date), end_date = CAST(:ted AS date)
@@ -1564,7 +1564,7 @@ PROMPT;
                         $stTask->execute([':pid' => $projectId, ':tname' => $tc['name'], ':tdesc' => $tc['desc'], ':tsd' => $tc['start'], ':ted' => $tc['end']]);
                         $taskId = (int)$stTask->fetchColumn();
                         if ($taskId <= 0) throw new Exception('Gagal mendapatkan ID Task baru.');
-                        $taskNew++;
+                        $taskNew++; $newTaskIds[$taskId] = true;
                     }
                     $perTaskMat = []; $perTaskExp = [];
                     foreach ($tc["lines"] as $ln) {
@@ -1614,7 +1614,7 @@ PROMPT;
                     }
                     $taskCount++;
                 }
-                $keepIds = [];
+                $keepIds = []; $keepIds = $newTaskIds;
                 foreach ($tasksClean as $tc) { if ($tc['match_id'] > 0) $keepIds[(int)$tc['match_id']] = true; }
                 $candidateDelIds = $editMode ? $loadedIds : mpTaskReplaceInfo($db, $projectId)['replaceable_ids'];
                 foreach ($candidateDelIds as $lid) {

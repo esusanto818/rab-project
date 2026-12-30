@@ -2,7 +2,7 @@
 /*
 Document        : subcon.invoice.php
 Description     : Invoice & Pembayaran Subkontraktor (2-Step Payment)
-File related    : - subcon.invoice.js
+File related    : - subcon.invoice.js?v=1798007041
                   - subcon.invoiceCRD.php
 */
 include "../php-func/user.valid.php";
@@ -20,7 +20,7 @@ $B = rtrim(dirname($_SERVER["SCRIPT_NAME"]), "/");
 <script type="text/javascript">
 window.formAccess = <?php echo json_encode(intval($_SESSION["FormAccess"] ?? 0)); ?>;
 </script>
-<script type="text/javascript" src="../js/subcon.invoice.js"></script>
+<script type="text/javascript" src="../js/subcon.invoice.js?v=1798007041"></script>
 <script type="text/javascript">
 if (document.getElementById('menu')) {
     document.getElementById('menu').innerHTML = <?php echo json_encode($_SESSION["linkMenu"] ?? ''); ?>;

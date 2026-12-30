@@ -47,6 +47,7 @@ function pr_open($docTitle, $heading, $lines = [], $status = '', $ok = true, $ex
 <head>
 <meta charset="utf-8">
 <title><?php echo pr_e($docTitle); ?></title>
+<link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
 
 </head>
 <body>

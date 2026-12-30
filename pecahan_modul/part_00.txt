@@ -1,0 +1,2312 @@
+================================================================================
+FOLDER    : /home/myadmin/proyekgmn-dev/css
+NAMA FILE : app-theme.css
+PATH      : /home/myadmin/proyekgmn-dev/css/app-theme.css
+================================================================================
+/* ============================================================================
+   RAB-MONITOR — APPLICATION THEME
+   Reconstructed from kode_proyek_bersih(3).txt
+
+   Scope:
+   - Legacy application layout and typography
+   - ExtJS 3.4.1 grids, forms, windows, and controls
+   - Application themes and theme switcher
+   - Dashboard, navigation, and shared components
+   - Module-specific styles
+   - Unified buttons and modal header controls
+
+   Maintenance notes:
+   - Rule order is intentionally preserved to retain the existing cascade.
+   - Confirmed truncated JavaScript fragments and extraction debris were removed.
+   - No PHP, JavaScript, or application behavior was changed.
+   ============================================================================ */
+
+/* DASHBOARD SCROLL PRIORITY */
+/* MASTER BUTTON CONTRAST & HOVER / FOCUS / DISABLED SSOT RULES (2026-12-29) */
+
+/* 1. Tombol Standar HTML, .btn, input button/submit, a.btn */
+button,
+.btn,
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+a.btn {
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+
+/* Default / Netral / Toolbar ExtJS Button Hover */
+button:hover,
+.btn:hover,
+input[type="button"]:hover,
+input[type="submit"]:hover,
+a.btn:hover,
+.x-btn:hover .x-btn-mc,
+.x-btn-over .x-btn-mc,
+.x-toolbar .x-btn-over .x-btn-mc,
+.x-window .x-btn-over .x-btn-mc {
+    background-color: #2563EB !important;
+    color: #FFFFFF !important;
+    border-color: #60A5FA !important;
+}
+
+/* Light theme override untuk hover tombol netral agar kontras terbaca */
+html[data-theme="light"] button:hover,
+html[data-theme="light"] .btn:hover,
+html[data-theme="light"] input[type="button"]:hover,
+html[data-theme="light"] input[type="submit"]:hover,
+html[data-theme="light"] a.btn:hover,
+html[data-theme="light"] .x-btn:hover .x-btn-mc,
+html[data-theme="light"] .x-btn-over .x-btn-mc {
+    background-color: #E2E8F0 !important;
+    color: #0F172A !important;
+    border-color: #3B82F6 !important;
+}
+
+/* 2. Tombol Simpan / Positif (SAVE, .btn-success, .btn-primary, green-form-button) Hover */
+.btn-success:hover,
+.btn-primary:hover,
+.green-form-button:hover,
+#saveEdit:hover,
+#formEditorTabSave:hover,
+button[id*="save" i]:hover,
+button[id*="Save" i]:hover,
+.app-btn-primary:hover {
+    background-color: #15803D !important;
+    color: #FFFFFF !important;
+    border-color: #22C55E !important;
+}
+
+/* 3. Tombol Batal / Hapus (DISCARD, .btn-danger, red-form-button) Hover */
+.btn-danger:hover,
+.red-form-button:hover,
+#discardEdit:hover,
+#formEditorTabCancel:hover,
+button[id*="discard" i]:hover,
+button[id*="cancel" i]:hover,
+button[id*="Delete" i]:hover,
+.app-btn-danger:hover {
+    background-color: #B91C1C !important;
+    color: #FFFFFF !important;
+    border-color: #EF4444 !important;
+}
+
+/* 4. Tombol Nonaktif (:disabled, .x-item-disabled) */
+button:disabled,
+.btn:disabled,
+input[type="button"]:disabled,
+input[type="submit"]:disabled,
+.x-item-disabled,
+.x-item-disabled .x-btn-mc,
+.x-btn-disabled .x-btn-mc,
+[disabled] {
+    opacity: 0.45 !important;
+    cursor: not-allowed !important;
+    pointer-events: none !important;
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+/* Matikan perubahan warna hover pada tombol nonaktif */
+button:disabled:hover,
+.btn:disabled:hover,
+.x-item-disabled:hover,
+.x-btn-disabled:hover,
+[disabled]:hover {
+    background-color: inherit !important;
+    color: inherit !important;
+    border-color: inherit !important;
+}
+
+/* 5. Khusus Tombol Popup Notifikasi Ext.MessageBox (.x-window-dlg .x-btn) */
+.x-window-dlg .x-btn,
+.ext-mb-window .x-btn {
+    border-radius: 6px !important;
+    overflow: hidden !important;
+}
+.x-window-dlg .x-btn-mc,
+.ext-mb-window .x-btn-mc {
+    background-color: #1E293B !important;
+    border: 1px solid #475569 !important;
+    color: #F8FAFC !important;
+}
+.x-window-dlg .x-btn-over .x-btn-mc,
+.ext-mb-window .x-btn-over .x-btn-mc,
+.x-window-dlg .x-btn:hover .x-btn-mc,
+.ext-mb-window .x-btn:hover .x-btn-mc {
+    background-color: #2563EB !important;
+    color: #FFFFFF !important;
+    border-color: #60A5FA !important;
+}
+.x-window-dlg .x-btn button,
+.ext-mb-window .x-btn button {
+    color: #F8FAFC !important;
+    font-weight: 600 !important;
+}
+.x-window-dlg .x-btn-over button,
+.ext-mb-window .x-btn-over button,
+.x-window-dlg .x-btn:hover button,
+.ext-mb-window .x-btn:hover button {
+    color: #FFFFFF !important;
+}
+
+
+
+
+/* ==========================================================
+   CORE LEGACY LAYOUT & TOOLBAR RESTORATION
+   ========================================================== */
+
+
+/* --- Layout Base from css/mainCSS.css --- */
+/* Track */
+/* Handle */
+
+/*disable all button image*/
+
+/*end of disable all button image*/
+/*linear-gradient( to left, #bf953f, #fcf6ba, #b38728,#fbf5b7,#aa771c);*/
+/* [SSOT] Warna latar .x-grid3-row-over & .x-grid3-row-selected diatur secara terpusat
+   oleh blok "GRID ROW STATE SYSTEM — SSOT" di akhir file ini (var --grid-hover-bg /
+   --grid-selected-bg per tema). Rule lama hard-coded dihilangkan agar tidak menimpa. */
+/*Grid Summary */
+/*end of Grid Summary */
+
+/* disable the red mark indicating a dirty record in EditorGridPanel*/
+
+/* grid checkcolumn padding header */
+
+/* Misc color for grid header*/
+/****************/
+/*.x-grid3-hd-row-user-ECECEC .x-grid3-hd-row td, .x-grid3-hd-row-user-ECECEC .x-grid3-header-offset, .x-grid3-hd-row-user-ECECEC .x-grid3-header, .x-grid3-hd-row-user-ECECEC .x-grid3-header-inner {font-size: 13px !important; background-color: #ECECEC !important; color: #00604f;}
+.x-grid3-hd-row-user-ECECEC .x-grid3-hd-row td {border-left-color: #F6F6F6; border-right-color: #D8D8D8;}
+.x-grid3-hd-row-user-ECECEC .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-ECECEC .x-panel-tbar .x-toolbar {background-color: #ECECEC;}
+.x-grid3-hd-row-user-ECECEC .x-toolbar div.xtb-text {background-color: #ECECEC;}
+.x-grid3-hd-row-user-ECECEC .x-tbar-page-number {background-color: #ECECEC !important;}
+
+.x-grid3-hd-row-user-ECECEC .x-tbar-page-first, .x-grid3-hd-row-user-ECECEC .x-item-disabled .x-tbar-page-first {background-image: url(../img/icon/btn_first_black.png)!important; border: 1px solid #000 !important;}
+.x-grid3-hd-row-user-ECECEC .x-tbar-page-prev, .x-grid3-hd-row-user-ECECEC .x-item-disabled .x-tbar-page-prev {background-image: url(../img/icon/btn_prev_black.png)!important; border: 1px solid #000 !important;}
+.x-grid3-hd-row-user-ECECEC .x-tbar-page-next, .x-grid3-hd-row-user-ECECEC .x-item-disabled .x-tbar-page-next {background-image: url(../img/icon/btn_next_black.png)!important; border: 1px solid #000 !important;}
+.x-grid3-hd-row-user-ECECEC .x-tbar-page-last, .x-grid3-hd-row-user-ECECEC .x-item-disabled .x-tbar-page-last {background-image: url(../img/icon/btn_last_black.png)!important; border: 1px solid #000 !important;}
+.x-grid3-hd-row-user-ECECEC .x-tbar-loading, .x-grid3-hd-row-user-ECECEC .x-item-disabled .x-tbar-loading {background-image: url(../img/icon/loop_black.png)!important; border: 1px solid #000 !important;}
+.x-grid3-hd-row-user-ECECEC .x-tbar-page-first:hover, .x-grid3-hd-row-user-ECECEC .x-tbar-page-prev:hover, .x-grid3-hd-row-user-ECECEC .x-tbar-page-next:hover, .x-grid3-hd-row-user-ECECEC .x-tbar-page-last:hover, .x-grid3-hd-row-user-ECECEC .x-tbar-loading:hover {background-color: #ffc2eb !important; border: 1px solid #000 !important;}
+.x-grid3-hd-row-user-ECECEC .x-toolbar div.xtb-text, .x-grid3-hd-row-user-ECECEC .x-tbar-page-number {color: #000;}
+/****************/
+/*.x-grid3-hd-row-user-343434 .x-grid3-hd-row td, .x-grid3-hd-row-user-343434 .x-grid3-header-offset, .x-grid3-hd-row-user-343434 .x-grid3-header, .x-grid3-hd-row-user-343434 .x-grid3-header-inner {font-size: 13px !important; background-color: #343434 !important; color: #d9d9d9;}
+.x-grid3-hd-row-user-343434 .x-grid3-hd-row td {border-left-color: #202020; border-right-color: #484848;}
+.x-grid3-hd-row-user-343434 .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-343434 .x-panel-tbar .x-toolbar {background-color: #343434;}
+.x-grid3-hd-row-user-343434 .x-toolbar div.xtb-text {background-color: #343434;}
+.x-grid3-hd-row-user-343434 .x-tbar-page-number {background-color: #343434 !important;}
+.x-grid3-hd-row-user-343434 .x-panel-header {color: #d9d9d9; background-color: #484848; border-bottom: solid 1px #202020}
+/****************//*f65d59*/
+/*.x-grid3-hd-row-user-f65d59 .x-grid3-hd-row td, .x-grid3-hd-row-user-f65d59 .x-grid3-header-offset, .x-grid3-hd-row-user-f65d59 .x-grid3-header, .x-grid3-hd-row-user-f65d59 .x-grid3-header-inner {font-size: 13px !important; background-color: #f65d59 !important; color: #fff;}
+.x-grid3-hd-row-user-f65d59 .x-grid3-hd-row td {border-left-color: #f43934; border-right-color: #f8817e;}
+.x-grid3-hd-row-user-f65d59 .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-f65d59 .x-panel-tbar .x-toolbar {background-color: #f65d59;}
+.x-grid3-hd-row-user-f65d59 .x-toolbar div.xtb-text {background-color: #f65d59;}
+.x-grid3-hd-row-user-f65d59 .x-tbar-page-number {background-color: #f65d59 !important;}
+.x-grid3-hd-row-user-f65d59 .x-panel-header {color: #fff; background-color: #f65d59; border-bottom: solid 1px #f54b46}
+/****************/
+/*.x-grid3-hd-row-user-252525 .x-grid3-hd-row td, .x-grid3-hd-row-user-252525 .x-grid3-header-offset, .x-grid3-hd-row-user-252525 .x-grid3-header, .x-grid3-hd-row-user-252525 .x-grid3-header-inner {font-size: 13px !important; background-color: #252525 !important; color: #d9d9d9;}
+.x-grid3-hd-row-user-252525 .x-grid3-hd-row td {border-left-color: #111; border-right-color: #393939;}
+.x-grid3-hd-row-user-252525 .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-252525 .x-panel-tbar .x-toolbar {background-color: #252525;}
+.x-grid3-hd-row-user-252525 .x-toolbar div.xtb-text {background-color: #252525;}
+.x-grid3-hd-row-user-252525 .x-tbar-page-number {background-color: #252525 !important;}
+.x-grid3-hd-row-user-252525 .x-panel-header {color: #d9d9d9; background-color: #252525; border-bottom: solid 1px #2b2b2b}
+.x-grid3-hd-row-user-252525 .x-grid3-col.x-grid3-cell {color: #3f3f3f;}
+/****************/
+/*.x-grid3-hd-row-user-666 .x-grid3-hd-row td, .x-grid3-hd-row-user-666 .x-grid3-header-offset, .x-grid3-hd-row-user-666 .x-grid3-header, .x-grid3-hd-row-user-666 .x-grid3-header-inner {font-size: 13px !important; background-color: #666 !important; color: #d9d9d9;}
+.x-grid3-hd-row-user-666 .x-grid3-hd-row td {border-left-color: #535353; border-right-color: #7a7a7a;}
+.x-grid3-hd-row-user-666 .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-666 .x-panel-tbar .x-toolbar {background-color: #666;}
+.x-grid3-hd-row-user-666 .x-toolbar div.xtb-text {background-color: #666;}
+.x-grid3-hd-row-user-666 .x-tbar-page-number {background-color: #666 !important;}
+.x-grid3-hd-row-user-666 .x-panel-header {color: #d9d9d9; background-color: #666; border-bottom: solid 1px #7a7a7a}
+/****************/
+/*.x-grid3-hd-row-user-2092ee .x-grid3-hd-row td, .x-grid3-hd-row-user-2092ee .x-grid3-header-offset, .x-grid3-hd-row-user-2092ee .x-grid3-header, .x-grid3-hd-row-user-2092ee .x-grid3-header-inner {font-size: 13px !important; background-color: #2092ee !important; color: #fff;}
+.x-grid3-hd-row-user-2092ee .x-grid3-hd-row td {border-left-color: #44a4f1; border-right-color: #2092ee;}
+.x-grid3-hd-row-user-2092ee .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-2092ee .x-panel-tbar .x-toolbar {background-color: #2092ee;}
+.x-grid3-hd-row-user-2092ee .x-toolbar div.xtb-text {background-color: #2092ee;}
+.x-grid3-hd-row-user-2092ee .x-tbar-page-number {background-color: #2092ee !important;}
+.x-grid3-hd-row-user-2092ee .x-panel-header {color: #fff; background-color: #44a4f1; border-bottom: solid 1px #2092ee}
+
+.x-grid3-hd-row-user-2092ee .x-grid3-scroller, .x-grid3-hd-row-user-2092ee .x-grid3-row {background-color: #fff; border: none !important; color: #073455 !important;}
+.x-grid3-hd-row-user-2092ee .x-grid3-row-alt {background-color:#e8f4fd; color: #073455 !important;}
+
+.x-grid3-hd-row-user-2092ee .x-grid3-row-over .x-grid3-cell {background-color: var(--grid-hover-bg, #0b558b) !important; color: var(--grid-hover-text, #fff) !important; border-left: 1px solid #0a4a79 !important; border-right: 1px solid #0b558b !important; border-bottom: 1px solid #0b558b !important;}
+/****************/
+/****************/
+/****************/
+/****************/
+/* standart darkThm*/
+/* Header */
+/*.x-grid3-hd-row-user-darkThm .x-grid3-hd-row td, .x-grid3-hd-row-user-darkThm .x-grid3-header-offset, .x-grid3-hd-row-user-darkThm .x-grid3-header, .x-grid3-hd-row-user-darkThm .x-grid3-header-inner {background-color: #f50057 !important; color: #fff;}
+.x-grid3-hd-row-user-darkThm .x-grid3-hd-row td {border-left-color: #f50057; border-right-color: #e10050;}
+/* Bottom bar */
+/*.x-grid3-hd-row-user-darkThm .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-darkThm .x-panel-tbar .x-toolbar {background-color: #2e313a;}
+.x-grid3-hd-row-user-darkThm .x-toolbar div.xtb-text {background-color: #2e313a;}
+.x-grid3-hd-row-user-darkThm .x-tbar-page-number {background-color: #2e313a !important;}
+
+.x-grid3-hd-row-user-darkThm .x-grid3-scroller, .x-grid3-hd-row-user-darkThm .x-grid3-row {background-color: #33333c; border: none;}
+.x-grid3-hd-row-user-darkThm .x-grid3-row-alt {background-color:#37373f;}
+
+.x-grid3-hd-row-user-darkThm .x-grid3-col.x-grid3-cell {border-left: 1px solid #454551; border-right: 1px solid #212127; border-bottom: 1px solid #454551;}
+/* Text Color */
+/*.x-grid3-hd-row-user-darkThm .x-grid3-row td {color: #FFF;}
+/* Hover */
+/*.x-grid3-hd-row-user-darkThm .x-grid3-row-over .x-grid3-cell {background-color: #0037ac !important; color: #fff !important;}
+.x-grid3-hd-row-user-darkThm .x-grid3-row-over .x-grid3-cell {border-left: 1px solid #0037ac !important; border-right: 1px solid #0044d3 !important; border-bottom: 1px solid #0037ac !important;}
+/* Selected */
+/*.x-grid3-hd-row-user-darkThm .x-grid3-row-selected .x-grid3-cell {background-color: #90b448 !important; color: #fff !important;}
+.x-grid3-hd-row-user-darkThm .x-grid3-row-selected .x-grid3-cell {border-left: 1px solid #90b448 !important;; border-right: 1px solid #7a983d !important; border-bottom: 1px solid #90b448 !important;}
+/* standart darkThm*/
+/* standart dTeal*/
+/*.x-grid3-hd-row-user-dTeal .x-grid3-hd-row td, .x-grid3-hd-row-user-dTeal .x-grid3-header-offset, .x-grid3-hd-row-user-dTeal .x-grid3-header, .x-grid3-hd-row-user-dTeal .x-grid3-header-inner {background-color: #ffd04b !important; color: #000;}
+.x-grid3-hd-row-user-dTeal .x-grid3-hd-row td {border-left-color: #ffd04b; border-right-color: #ffc110;}
+.x-grid3-hd-row-user-dTeal .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-dTeal .x-panel-tbar .x-toolbar {background-color: #212a30;}
+.x-grid3-hd-row-user-dTeal .x-toolbar div.xtb-text {background-color: #212a30;}
+.x-grid3-hd-row-user-dTeal .x-tbar-page-number {background-color: #212a30 !important;}
+.x-grid3-hd-row-user-dTeal .x-grid3-scroller, .x-grid3-hd-row-user-dTeal .x-grid3-row {background-color: #212a30; border: none;}
+.x-grid3-hd-row-user-dTeal .x-grid3-row-alt {background-color:#192025; }
+.x-grid3-hd-row-user-dTeal .x-grid3-col.x-grid3-cell {border-left: 1px solid #212a30; border-right: 1px solid #192025; border-bottom: 1px solid #212a30;}
+.x-grid3-hd-row-user-dTeal .x-grid3-row td {color: #FFF;}
+/* [SSOT] Override per-grid dTeal (#80b246 hover / #ff4b45 selected) DIHAPUS agar
+   warna state konsisten tema via blok "GRID ROW STATE SYSTEM — SSOT" di akhir file.
+   Grid ini (m.supplier) tetap memakai class header kustom; hanya warna baris yang diseragamkan. */
+/* standart dTeal*/
+/* standart dBlue*/
+/*.x-grid3-hd-row-user-dBlue .x-grid3-hd-row td, .x-grid3-hd-row-user-dBlue .x-grid3-header-offset, .x-grid3-hd-row-user-dBlue .x-grid3-header, .x-grid3-hd-row-user-dBlue .x-grid3-header-inner {font-size: 13px !important; background-color: #271eda !important; color: #fff;}
+.x-grid3-hd-row-user-dBlue .x-grid3-hd-row td {border-left-color: #271eda; border-right-color: #2119b8;}
+
+.x-grid3-hd-row-user-dBlue .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-dBlue .x-panel-tbar .x-toolbar {background-color: #08062e;}
+.x-grid3-hd-row-user-dBlue .x-toolbar div.xtb-text {background-color: #08062e;}
+.x-grid3-hd-row-user-dBlue .x-tbar-page-number {background-color: #08062e !important;}
+
+.x-grid3-hd-row-user-dBlue .x-grid3-scroller, .x-grid3-hd-row-user-dBlue .x-grid3-row {background-color: #02020b; border: none;}
+.x-grid3-hd-row-user-dBlue .x-grid3-row-alt {background-color:#192025; }
+.x-grid3-hd-row-user-dBlue .x-grid3-col.x-grid3-cell {border-left: 1px solid #02020b; border-right: 1px solid #192025; border-bottom: 1px solid #02020b;}
+.x-grid3-hd-row-user-dBlue .x-grid3-row td {color: #FFF;}
+.x-grid3-hd-row-user-dBlue .x-grid3-row-over .x-grid3-cell {background-color: var(--grid-hover-bg, #80b246) !important; color: var(--grid-hover-text, #000) !important;}
+.x-grid3-hd-row-user-dBlue .x-grid3-row-over .x-grid3-cell {border-left: 1px solid #80b246 !important; border-right: 1px solid #628835 !important; border-bottom: 1px solid #80b246 !important;}
+
+.x-grid3-hd-row-user-dBlue .x-grid3-row-selected .x-grid3-cell {background-color: var(--grid-selected-bg, #ff4b45) !important; color: var(--grid-selected-text, #fff) !important;}
+.x-grid3-hd-row-user-dBlue .x-grid3-row-selected .x-grid3-cell {border-left: 1px solid #ff4b45 !important; border-right: 1px solid #f60800 !important; border-bottom: 1px solid #ff4b45 !important;}
+/* standart dBlue*/
+/* standart dRed*/
+/*.x-grid3-hd-row-user-dRed .x-grid3-hd-row td, .x-grid3-hd-row-user-dRed .x-grid3-header-offset, .x-grid3-hd-row-user-dRed .x-grid3-header, .x-grid3-hd-row-user-dRed .x-grid3-header-inner {font-size: 13px !important; background-color: #510239 !important; color: #fff;}
+.x-grid3-hd-row-user-dRed .x-grid3-hd-row td {border-left-color: #7a0051; border-right-color: #2c001d;}
+.x-grid3-hd-row-user-dRed .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-dRed .x-panel-tbar .x-toolbar {background-color: #510239;}
+.x-grid3-hd-row-user-dRed .x-toolbar div.xtb-text {background-color: #510239;}
+.x-grid3-hd-row-user-dRed .x-tbar-page-number {background-color: #510239 !important;}
+.x-grid3-hd-row-user-dRed .x-grid3-scroller, .x-grid3-hd-row-user-dRed .x-grid3-row {background-color: #600c47; border: none;}
+.x-grid3-hd-row-user-dRed .x-grid3-row-alt {background-color:#75065a;}
+.x-grid3-hd-row-user-dRed .x-grid3-col.x-grid3-cell {border-left: 1px solid #770354; border-right: 1px solid #2b011e; border-bottom: 1px solid #770354;}
+.x-grid3-hd-row-user-dRed .x-grid3-row td {color: #fff;}
+.x-grid3-hd-row-user-dRed .x-grid3-row-over .x-grid3-cell {background-color: var(--grid-hover-bg, #000) !important; color: var(--grid-hover-text, #fff) !important;}
+.x-grid3-hd-row-user-dRed .x-grid3-row-over .x-grid3-cell {border-left: 1px solid #222 !important; border-right: 1px solid #0b0208 !important; border-bottom: 1px solid #000 !important;}
+
+.x-grid3-hd-row-user-dRed .x-grid3-row-selected .x-grid3-cell {background-color: var(--grid-selected-bg, #e7002b) !important; color: var(--grid-selected-text, #fff) !important;}
+.x-grid3-hd-row-user-dRed .x-grid3-row-selected .x-grid3-cell {border-left: 1px solid #ff0f3c !important; border-right: 1px solid #c00024 !important; border-bottom: 1px solid #e7002b !important;}
+/* standart dRed*/
+/****************/
+/****************/
+
+/*.x-trigger-wrap-focus{border: 1px solid #FFC1C1;}*/
+/* Grid editor combo setting */
+
+
+/* Extjs 3.4 Date Picker setting */
+
+/* radio group text */
+/*
+	Bbar panel grid
+*/
+/* button grid icon - ExtJS 3.4.1 PagingToolbar */
+/* -- end of button grid icon*/
+/* Disabled state - adjust icon color for visibility */
+/* invalid form entry */
+/* tooltip */
+
+/* grid row deleter */
+/****************************/
+/* burgerMenu */
+/****************************/
+/****************************/
+/* end of burgerMenu */
+/****************************/
+/* Main Header */
+/*Icon menu @ main header */
+/*Icon menu @ upload form */
+/*#iconMenuUp a:hover {background: #00a08d !important; border-radius: 0px;}*/
+/* overlay to devide the process */
+/* editor window */
+/*#editorFormMain::-webkit-scrollbar {display:none;}*/
+
+/*Tab Section */
+
+/* add window */
+
+/* misc css */
+
+/* Button set */
+/*.red-form-button {background-color: #E5393A !important;}*/
+
+/*.green-form-button {background-color: #02ccba !important;}*/
+/*************/
+/* fieldset */
+/* Links menu */
+/* Right Arrow Grid Ribbon */
+
+/* grid angle ribbon */
+
+
+/*.x-border-layout-ct { background-color: #ebe6de; }*/
+
+/* EXTJS Loading messages */
+/* EXTJS Sending(save) data progress messages */
+/* EXTJS Combo List */
+/* EXTJS Row Expander */
+
+/* ==========================================================================
+   [FIX FINAL] Override selected row untuk light theme
+   Specificity lebih tinggi dari rule default di atas
+   ========================================================================== */
+
+/* Selected row - light theme: sage solid + teks putih */
+/* [SSOT] Blok selected hard-coded light #5f7d6b / dark #728E7E (termasuk varian
+   td.x-grid3-col-0..9) DIHAPUS. Warna & teks selected kini var(--grid-selected-bg /
+   --grid-selected-text) tema via blok SSOT di akhir file; border-bottom/top: none
+   tetap dipertahankan agar tinggi baris tidak berubah. */
+
+/* ==========================================================================
+   [SSOT] Blok "Light Green untuk Selected Row" (#A8D5A2) tanpa selector tema
+   DIHAPUS: warna selected kini diatur terpusat oleh blok
+   "GRID ROW STATE SYSTEM — SSOT" di akhir file (var(--grid-selected-bg)
+   per tema light/dark) agar tidak menimpa selected pada tema lain.
+   ========================================================================== */
+
+
+/* --- Layout Base from css/header.black.css --- */
+/*#editorForm {background: #fff;}*/
+/*input[type="checkbox"]+label:before{background-color: #ebe6de;}
+input[type="radio"]+label:before{background:none ;}
+input[type="radio"]:checked+label:before{background:none;}*/
+/* .x-combo-list-item { border-color: #f6f6f6; background: #f6f6f6; } */
+/* ============================================================
+   FIX: Tombol OK/Yes/No/Cancel pada Ext.Msg.alert / Ext.Msg.confirm
+   Sebelumnya tombol ini tidak ada override sama sekali, jadi masih
+   pakai warna default ExtJS (nyaris tak kelihatan di atas dark theme).
+   Class 'ext-mb-window' adalah class bawaan window MessageBox ExtJS 3.x.
+   ============================================================ */
+
+/* Tombol itu sendiri (OK / Yes / No / Cancel / Submit) */
+
+
+/* --- Layout Base from css/grddetail.css --- */
+/******************************************************************************/
+/* FIX: WEB BASE COLOR TO DARK BLUE & FULL SYSTEM MATCHING                    */
+/******************************************************************************/
+
+/* 1. Warna Latar Belakang Utama Aplikasi & Web Page */
+
+/* Sembunyikan Layer Overlay Lama jika Ada */
+
+/* Latar Belakang Container Utama ExtJS Panel & Viewport */
+
+/* 2. Main Grid Header */
+
+/* 3. Baris Data Grid Utama (Normal & Zebra Striping) */
+
+/* 4 & 5. [SSOT] Hover (#082138) & Selected (#0a2d4a) hard-coded tanpa tema DIHAPUS.
+   Warna & border kini diatur terpusat oleh blok "GRID ROW STATE SYSTEM — SSOT"
+   di akhir file (var(--grid-hover-bg/--grid-selected-bg, --grid-*-text) per tema).
+   Border-bottom tetap dipertahankan agar tidak mengubah tinggi baris. */
+
+/* 6. Panel Detail / Rincian (Gradient Blue) */
+
+/* ===== Project Payment (ID 145) - scoped styles migrated from inline ===== */
+
+/* Sinkronisasi Light Theme (Soft Cool Slate) untuk baris ganjil & header grid */
+/* [SSOT] Selected light #DBEAFE hard-coded DIHAPUS — warna dari var(--grid-selected-bg)
+   tema via blok SSOT di akhir file. */
+
+
+/* ==========================================================================
+   GLOBAL GRID & DETAIL TABLE POLISH (BERLAKU UNTUK SELURUH FORM APLIKASI)
+   ========================================================================== */
+
+/* 1. Rapikan Garis Antar-Row Grid Utama ExtJS (Tanpa garis putus di dalam sel) */
+
+/* 2. Pembeda Antar-Row (Zebra Striping) & Garis Tegas di Semua Grid Detail Form */
+
+/* Light Theme: Zebra striping & garis batas tegas antar-baris detail */
+
+/* Dark Theme: Zebra striping & garis batas tegas antar-baris detail */
+
+/* Badge Status Kontras Tinggi di Semua Grid Detail */
+
+/* Cabut border-bottom di dalam sel (.x-grid3-cell & .x-grid3-cell-inner) dengan spesifisitas lebih tinggi dari baris 57 */
+
+/* Garis pembatas baris penuh 100% hanya pada kontainer baris (.x-grid3-row) */
+
+/* Cabut border-bottom pada .x-grid3-cell & .x-grid3-cell-inner saat hover maupun selected */
+
+/* [SSOT] Seluruh blok hover hard-coded light #BAE6FD / dark #16324A (termasuk varian
+   table.x-grid3-row-table, td.x-grid3-col, td, .x-grid3-cell, .x-grid3-cell-inner,
+   dan pengaturan vertical-align) DIHAPUS. Warna & teks hover kini sepenuhnya dari
+   var(--grid-hover-bg / --grid-hover-text) tema melalui blok SSOT di akhir file,
+   yang juga mencakup semua level row/table/td/cell/cell-inner. */
+
+
+/* --- Layout Base from css/frm.css --- */
+/* ====================================================================
+   FILE: css/frm.css
+   DESKRIPSI: Master Styling Form Modal, Trigger Inputs, Grid, Dialog, & DatePicker (Multi-Modul)
+   ==================================================================== */
+
+/* 1. ELIMINASI KEBOCORAN BACKGROUND PUTIH / KREM */
+
+/* 2. INPUT FIELD, TEXTAREA, & TRIGGER */
+
+/* Tombol Trigger Dropdown & Kalender (Tema Gelap Serasi) */
+
+/* 3. UNIFIED BUTTON - SAVE / DISCARD */
+
+/* SAVE - GREEN */
+
+/* DISCARD / CANCEL - RED */
+
+/* 4. GRID HEADER & SCROLLBAR */
+
+/* 5. DROPDOWN LIST COMBOBOX */
+
+/* 6. MODAL HEADER */
+
+/* 7. EXT.MSG DIALOG / WINDOW KONFIRMASI & NOTIFIKASI */
+
+/* [BARU] 7b. Ext.Msg.prompt : kolom input / textarea memakai class bawaan ExtJS (ext-mb-input / ext-mb-textarea),
+          sebelumnya tidak tertangani sehingga tampil putih. */
+
+/* [BARU] 7c. Seragamkan semua lapisan bingkai dialog (sebelumnya bingkai #091a29 vs isi #071522 -> terlihat belang) */
+
+/* ====================================================================
+   [BARU] 7d. WINDOW NOTIFIKASI TEMPLATE (#popWdw, markup: div-popUp.php)
+   Struktur: #popWdw > #popWdwOverlay + #popWdwMain.popColor > #popWdwTxt.popFontColor + #popMenuForm.popBorderColor
+             > a#popOK.pop-form-button.white-form-button + a#popCancel.pop-form-button.red-form-button
+   Warna terang berasal dari class .popColor / .popFontColor / .popBorderColor (popUp.css) dan
+   .white-form-button (mainCSS.css: #cbcbcb + color #000 !important). Di sini ditimpa dengan
+   selector berawalan #popWdw (specificity ID) + !important.
+   ==================================================================== */
+
+/* garis pemisah di atas tombol (border #popMenuForm) */
+
+/* POPUP OK - mengikuti unified button */
+
+/* ====================================================================
+   8. DATE PICKER / POPUP KALENDER (DARK HEADER & CENTERED TODAY BUTTON)
+   ==================================================================== */
+
+/* Matikan background image di seluruh elemen internal kalender */
+
+/* Header Bulan & Tahun (Override total background putih bawaan ExtJS) */
+
+/* Tabel Hari & Tanggal */
+
+/* Footer & Tombol Today (Diposisikan di Tengah / Center) */
+
+/* Menu Pemilih Bulan / Tahun */
+
+/* Perapian Toolbar Atas & Material Icons */
+
+/* ==========================================================================
+   CENTRALIZED APPLICATION THEME STYLES (Light & Dark Theme with CSS Variables)
+   [2026-11-22] TAHAP 0 - Audit & Konsolidasi CSS Terpusat
+   Single Source of Truth untuk seluruh warna dan aturan tema:
+     - Dashboard (views/dashboard.php)
+     - Menu / Navbar (views/nav_wrapper.php, views/dashboard.php)
+     - Form & Grid ExtJS 3.4.1 (php-crud, includes/many-template-icn.php)
+   ========================================================================== */
+
+/* ------------------------------------------------------------------------
+   BAGIAN A — DESIGN TOKENS (Palet Industrial Slate & Steel Amber)
+   ------------------------------------------------------------------------ */
+/* 1. DEFAULT THEME (Gambar 1 — California Dream) */
+
+/* 2. DARK THEME (Gambar 2 — Warm Obsidian & Slate) */
+
+/* 3. LIGHT THEME (Gambar 3 — Soft Sage & Mint Full Palette, Tanpa Putih Polos) */
+
+/* ==================== NEW THEME TOKENS ==================== */
+
+/* ==================== PAGE TITLE ==================== */
+
+/* ==================== SECTION TITLE ==================== */
+
+/* ------------------------------------------------------------------------
+   Global Transition (tipa tema tidak merusak layout/positioning ExtJS)
+   ------------------------------------------------------------------------ */
+
+/* Base body */
+
+/* ==================== NAVBAR LIGHT ==================== */
+
+/* ------------------------------------------------------------------------
+   BAGIAN B — SCOPE DASHBOARD (.dashboard-scope / views/dashboard.php)
+   Aturan tema berbasis variabel untuk kartu, tab, dan tabel dashboard.
+   Tidak mengubah layout HTML atau <script> di views/dashboard.php.
+   ------------------------------------------------------------------------ */
+
+/* Kartu dashboard */
+
+/* Tab dashboard */
+
+/* Tabel dashboard */
+
+/* ------------------------------------------------------------------------
+   BAGIAN C — SCOPE NAVBAR & DROPDOWN MENU
+   Aturan tema berbasis variabel untuk bilah navigasi utama dan dropdown
+   menu desktop/mobile.
+   ------------------------------------------------------------------------ */
+
+/* Hamburger & mobile menu */
+
+/* ------------------------------------------------------------------------
+   BAGIAN D — SCOPE FORM & GRID EXTJS 3.4.1
+   Aturan tema berbasis variabel untuk .x-panel, .x-grid3, .x-window,
+   .x-toolbar, .x-tab-panel, dan .x-form-field tanpa mengubah ukuran
+   atau positioning ExtJS.
+   ------------------------------------------------------------------------ */
+
+/* Panel & Window */
+
+/* Grid */
+
+/* Form fields */
+
+/* Toolbar & button area */
+
+/* Combo list */
+
+/* Tab panel */
+
+/* Akhir file css/app-theme.css */
+
+
+/* ==========================================================================
+   TAHAP 2 & 3: DASHBOARD CONTENT & MENU OVERRIDES (POLISHED LIGHT THEME)
+   ========================================================================== */
+
+/* 1. Latar Belakang Utama */
+
+/* 2. Semua Banner, Kotak Tab, Panel Section, Kartu KPI (termasuk yang memakai gradient/opacity), & Box AI */
+
+/* Sub-box Analisis AI di dalam Kesehatan Proyek agar lembut & sangat terbaca */
+
+/* 3. Navbar Atas Tetap Gelap Kokoh (z-50) */
+
+/* 4. Dropdown Sub-Menu (.dropdown-menu & #mobile_dropdown): Latar Putih, Teks Gelap */
+
+/* 5. Tab Navigasi (.tab-btn) */
+
+/* 6. Kontras Teks & Angka di Semua Tab Dashboard */
+
+/* Pertahankan teks putih pada badge status & tombol aktif */
+
+/* Penyesuaian Action Center Items, AI Recommendation Header, & Tombol Analisis Ulang */
+
+/* Judul AI Recommendation & teks ungu/pink muda agar tajam di latar terang */
+
+/* Tombol Analisis Ulang & tombol aksi berwarna tua tetap berteks putih */
+
+
+/* Penyesuaian Lembut Action Center, AI Header, & Tombol Aksi */
+
+/* Override khusus item Action Center yang memakai inline style / kelas dinamis JS */
+
+/* Exact Selector untuk item <li> di dalam #action_list (Action Center) */
+
+/* ==========================================================================
+   TAHAP 4: EXTJS 3.4.1 FORMS, WINDOWS, TOOLBARS, & GRIDS (LIGHT & DARK SYNC)
+   Hanya mengubah warna & border — TIDAK mengubah ukuran, padding, atau layout
+   ========================================================================== */
+
+/* Latar Halaman Form & Header Form */
+
+/* Header Judul Form di atas Grid */
+
+/* Panel & Body ExtJS */
+
+/* Toolbar & Pagination ExtJS */
+
+/* Grid Header, Rows, Alternating Rows, Hover, & Selected Row */
+/* [SSOT] Warna hard-coded light (.x-grid3-row #F8FAFC, row-alt #EDF2F7,
+   row-over #E0F2FE, row-selected #DBEAFE) DIHAPUS — warna kini dari
+   var(--grid-*) tema via blok SSOT di akhir file. */
+
+/* Window Popup / Modal Form ExtJS */
+
+/* Input Fields, Textarea, Label, & Dropdown ComboBox */
+
+/* Panel Detail Bawah (PO, GRN, Invoice, dll.) */
+
+/* ==========================================================================
+   OVERRIDE HIGH-SPECIFICITY UNTUK MAINCSS.CSS PADA FORM EXTJS (LIGHT THEME)
+   ========================================================================== */
+
+/* 1. Semua Input Form (termasuk ComboBox, DateField, NumberField, Readonly) */
+
+/* 2. Grid Utama & Grid Editor (#divMainGrid, #editorFormGrid, .x-grid3-row-table) */
+/* [SSOT] Warna hard-coded hover #E0F2FE & selected #DBEAFE pada blok
+   #divMainGrid/#editorFormGrid (ID-level, specificity tinggi) DIHAPUS.
+   Warna state kini dari var(--grid-hover-bg/--grid-selected-bg) via blok SSOT di akhir file. */
+
+/* 3. Header Window Modal (Edit Proyek / Add PO) & Tombol SAVE / DISCARD */
+
+/* 4. Sub-header & Banner di dalam Panel Detail Bawah (PO, GRN, Invoice) */
+
+/* ==========================================================================
+   FINAL POLISH EXTJS 3.4.1 LIGHT THEME (GRID ROWS, COMBO DROPDOWN, & DETAIL BOX)
+   ========================================================================== */
+
+/* 1. Seluruh Grid ExtJS (baik #divMainGrid, #editorFormGrid, maupun grid di dalam modal) */
+
+/* Paksa semua baris (ganjil & genap) berlatar terang & teks gelap */
+/* [SSOT] Warna hard-coded hover #E0F2FE & selected #DBEAFE pada blok
+   body:not(.dashboard-scope) .x-grid3-body DIHAPUS (specificity tinggi, kalah vs SSOT).
+   Warna state kini dari var(--grid-hover-bg/--grid-selected-bg) tema via blok SSOT. */
+
+/* 2. Daftar Pilihan ComboBox (.x-combo-list) yang Muncul Saat Dropdown Diklik */
+
+/* 3. Panel Detail Bawah di Semua Form (Proyek, PO, GRN, Invoice) & Tombol SAVE/DISCARD */
+
+/* Maximum Specificity Override untuk baris ganjil & header ExtJS Grid */
+
+/* [SSOT] Selected #DBEAFE hard-coded pada blok div.x-grid3 … row-selected DIHAPUS —
+   warna dari var(--grid-selected-bg) tema via blok SSOT. */
+
+/* ==========================================================================
+   ID-LEVEL SPECIFICITY OVERRIDE UNTUK BARIS GANJIL & DETAIL TABLE (LIGHT THEME)
+   ========================================================================== */
+
+/* 1. Baris ganjil & genap pada #divMainGrid, #editorFormGrid, #content, dan .x-window */
+
+/* [SSOT] Selected #DBEAFE hard-coded pada blok #content/#divMainGrid/.x-window DIHAPUS.
+   Warna selected kini var(--grid-selected-bg) tema via blok SSOT di akhir file. */
+
+/* 2. Header Tabel HTML di Panel Detail Bawah (Nama Sub-Task WBS, PO Detail, dll.) */
+
+/* Hover ID-Level Specificity & Konsistensi Vertical-Align Middle (Tidak Naik-Turun) */
+/* [SSOT] Hover hard-coded light #BAE6FD & dark #16324A pada blok #content/#divMainGrid
+   (ID-level) DIHAPUS. Warna & teks hover kini var(--grid-hover-bg/--grid-hover-text)
+   via blok SSOT di akhir file; vertical-align & warna teks cell-inner tetap diatur di sana. */
+
+/* Sinkronisasi DatePicker Kalender Popup di Light Theme */
+
+/* Override spesifisitas tinggi (html body .x-date-picker) untuk semua angka tanggal bulan berjalan */
+
+/* ==========================================================================
+   MODAL HEADER, SAVE/DISCARD BUTTONS, ACTION BUTTONS, & CADANGAN (LIGHT THEME)
+   ========================================================================== */
+
+/* 1. Header Window Modal & Judul */
+
+/* 2. Tombol SAVE & DISCARD di Header Modal (Tegas & Kontras Tinggi) */
+
+/* 3. Tombol Aksi di dalam Form Modal (ANALISIS AI, EDIT TASK, TERBITKAN TAGIHAN) */
+
+/* 4. Angka Cadangan & seluruh teks display di dalam Form Modal */
+
+/* ==========================================================================
+   EXACT OVERRIDE UNTUK #editorWdw / #addWdw (BERLAKU DI SELURUH FORM MODAL)
+   ========================================================================== */
+
+/* 1. Header Modal (#editorFormHeader & #addFormHeader) */
+
+/* 2. LIGHT THEME - unified outline geometry */
+
+/* 3. Tombol Aksi di dalam Form Modal (ANALISIS AI, EDIT TASK, TERBITKAN TAGIHAN) */
+
+/* 4. Perjelas angka Cadangan & teks display di dalam #editorFormMain */
+
+/* Jadikan latar header modal (#editorFormHeader & #addFormHeader) terang selaras Light Theme */
+
+/* Jadikan seluruh bagian header modal (kiri & kanan) terang seragam di Light Theme */
+
+/* Pastikan sub-header informasi di SEMUA panel detail bawah (PO, Pembayaran, GRN, Invoice, dll.) terbaca jelas */
+
+/* Pertahankan tombol cetak/analisis di dalam panel detail tetap berteks putih */
+
+/* Pastikan bingkai luar & judul kontainer detail bawah terang selaras Light Theme di SEMUA form */
+
+/* ==========================================================================
+   UNIFIED BUTTON SYSTEM — INDUSTRIAL SLATE & STEEL AMBER (SSOT)
+   ========================================================================== */
+/* ==========================================================================
+   UNIFIED BUTTON SYSTEM — STANDARISASI PADDING & BORDER-RADIUS
+   Berlaku untuk SEMUA button: HTML, ExtJS, .btn, .form-button, dll.
+   ========================================================================== */
+
+/* 1. Reset semua button ke standar yang sama */
+
+/* FIX: Elemen internal ExtJS tidak memakai padding tombol HTML */
+
+/* 2. Override border-radius untuk tombol HTML/ExtJS utama (menggunakan var(--btn-radius)) */
+
+/* 2. Ukuran kecil (untuk tombol secondary/icon) */
+
+/* 3. Ukuran besar (untuk tombol primary/CTA) */
+
+/* 4. ExtJS button (x-btn) — sesuaikan container-nya juga */
+
+/* 5. Form button (dari frm.css) */
+
+/* Default / Sekunder (Industrial Slate Outline) */
+
+/* ==================== CARD PANEL RADIUS (opt-in via .card-panel class) ==================== */
+/* Gunakan class .card-panel pada panel ExtJS yang ingin tampilan kartu dengan radius 12px.
+   Catatan: Tidak ada panel yang saat ini memakai class ini di markup.
+   Variabel JS 'cardPanel' di settings.js:315 adalah nama variabel, bukan class CSS.
+   Untuk menggunakan, tambahkan class 'card-panel' pada container panel. */
+
+/* Primary / Simpan / Submit (Steel Amber) */
+
+/* Dark / Cetak / Export (Industrial Slate Solid) */
+
+/* Danger / Hapus / Batal */
+
+/* ==========================================================================
+   UNIFIED BUTTON SYSTEM (SSOT) — SERAGAM BENTUK & WARNA DI SEMUA THEME
+   ========================================================================== */
+
+/* Primary / Simpan / Submit */
+
+/* Dark / Cetak / Export */
+
+/* Danger / Hapus / Batal */
+
+
+/* SAGE LIGHT SURFACE OVERRIDE (NO PLAIN WHITE) */
+
+
+/* ==========================================================
+   UNIFIED EXTRACTED STYLES (FROM DASHBOARD & MODULE JS)
+   ========================================================== */
+
+
+/* ===== OVERRIDE app-theme.css ===== */
+/* ===== BASE ===== */
+/* ===== HEADER ===== */
+/* ===== NAV ===== */
+/* ===== DROPDOWN MEGA MENU ===== */
+/* ===== MOBILE ===== */
+/* ===== CARDS / PANELS ===== */
+/* ===== TABS ===== */
+/* ===== SELECT / INPUT ===== */
+/* ===== BUTTONS ===== */
+/* ===== KPI CARDS ===== */
+/* ===== TABLE ===== */
+/* ===== BADGES (pakai var -> otomatis ikut theme) ===== */
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+}
+/* ===== SCROLLBAR ===== */
+
+/* ===== THEME TOGGLE BUTTON (Style Profesional) ===== */
+
+/* ===== LOGOUT BUTTON - MERAH TUA TRANSPARAN ===== */
+
+/* --- Extracted from js/ap.aging.js --- */
+
+/* --- Extracted from js/ar.aging.js --- */
+
+/* --- Extracted inline from js/inventory.recon.js --- */
+
+/* --- Extracted from js/m.user.system.js --- */
+
+/* --- Extracted from js/material.leftover.js --- */
+
+/* --- Extracted from js/po.js --- */
+
+/* --- Extracted from js/ppn.report.js --- */
+
+/* --- Extracted from js/project.invoice.js --- */
+/* [GAP-AR-01] baris retensi pada panel detail invoice proyek (dibedakan dari baris nominal lain) */
+/* [ROW-SPACING 2026-12-08] Override lama #divMainGrid padding 3px/5px DIHAPUS —
+   kini mengikuti SSOT var(--grid-cell-px/h-px) di blok GRID ROW SPACING SYSTEM.
+   Sengaja tidak diberi !important agar tidak mengalahkan rule tema lain. */
+
+/* --- Extracted from js/project.payment.js --- */
+
+/* --- Extracted from js/project.payment.print.js --- */
+
+/* --- Extracted from js/project.progress.js?v=20261222c
+.whDarkWin .x-window-body, .whDarkWin .x-panel-body { background:#0d2233 !important; color:#e6f1f5 !important; }
+.whDarkWin .x-form-item label { color:#9fc3d1 !important; }
+.whDarkWin .x-form-field { background:#14324a !important; color:#ffffff !important; border-color:#2b5d7a !important; }
+.whDarkWin .x-form-display-field{color:#e2e8f0 !important;}
+.whDarkWin .x-btn button{color:#ffffff !important;font-weight:bold !important;opacity:1 !important;}
+.whDarkWin .x-btn-bl,.whDarkWin .x-btn-br,.whDarkWin .x-btn-bc{background:none !important;background-image:none !important;}
+.whDarkWin .x-btn-mc{background-color:#2e7dd1 !important;background-image:none !important;border-radius:4px;}
+.whDarkWin .x-btn-over .x-btn-mc{background-color:#4695e6 !important;}
+.whDarkWin .x-btn-mc button{padding:7px 18px !important;height:auto !important;line-height:18px !important;font-size:13px !important;}
+
+/* --- Extracted from js/project.progress.js?v=20261222c
+.btn-act-icon svg { display: block; }
+.btn-verify { background-color: #03615e !important; color: #ffffff !important; }
+.btn-verify:hover { background-color: #048a86 !important; transform: scale(1.08); }
+.btn-reject { background-color: #8e2b22 !important; color: #ffffff !important; }
+.btn-reject:hover { background-color: #b8382c !important; transform: scale(1.08); }
+.btn-cancel { background-color: #4a5568 !important; color: #ffffff !important; }
+.btn-cancel:hover { background-color: #718096 !important; transform: scale(1.08); }
+
+/* --- Extracted from js/purchase.order.js --- */
+
+/* --- Extracted inline from js/purchase.planning.js --- */
+
+/* --- Extracted from js/purchase.return.js --- */
+
+/* --- Extracted inline from js/settings.js --- */
+@keyframes stIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* --- Extracted from js/stock.card.js --- */
+
+/* --- Extracted from js/stock.opname.js --- */
+
+/* --- Extracted inline from js/subcon.invoice.js --- */
+
+
+/* --- Extracted from js/warehouse.issuing.js?v=20261222g
+
+#divMainGrid .x-grid3-row td, #editorFormGrid .x-grid3-row td { height:auto !important; vertical-align:middle !important; }
+#divMainGrid .x-grid3-header-offset, #editorFormGrid .x-grid3-header-offset { height:auto !important; }
+
+/* --- Extracted from js/whrcv.js --- */
+
+
+/* ==========================================================
+   UNIFIED BUTTON SYSTEM (ACUAN MODEL & WARNA UAT v3)
+   - Bentuk: Persegi panjang rapi, radius 6px, font-weight 600
+   - Palet: Slate Dark (#334155), Teal Primary (#0d9488), Coral Danger (#e11d48)
+   ========================================================== */
+
+/* Standar Tombol HTML (.app-btn) */
+
+/* Varian 1: Slate Dark (Netral / Filter / Tampilkan / Ganti Tema) */
+
+/* Varian 2: Teal Primary (Simpan / Cetak / Tambah / Proses Utama) */
+
+/* Varian 3: Coral Danger (Hapus / Reset / Batal / Void) */
+
+/* Standar Tombol ExtJS 3.4 (.x-btn, .btn-primary, .btn-dark, .btn-danger) */
+
+/* Mapping Warna ExtJS sesuai Acuan UAT v3 */
+
+/* Referensi Ekstraksi UAT v3 */
+
+
+  /* .btn mengikuti ukuran Unified Button System (SSOT) */
+
+
+/* ==========================================================
+   GLOBAL HTML BUTTON UAT V3 OVERRIDE (TANPA UBAH STRING JS)
+   ========================================================== */
+
+
+/* ==========================================================
+   DASHBOARD SCROLL & FULL THEME RESTORATION
+   ========================================================== */
+
+/* ===== OVERRIDE app-theme.css ===== */
+/* ===== BASE ===== */
+/* ===== HEADER ===== */
+/* ===== NAV ===== */
+/* ===== DROPDOWN MEGA MENU ===== */
+/* ===== MOBILE ===== */
+/* ===== CARDS / PANELS ===== */
+/* ===== TABS ===== */
+/* ===== SELECT / INPUT ===== */
+/* ===== BUTTONS ===== */
+/* ===== KPI CARDS ===== */
+/* ===== TABLE ===== */
+/* ===== BADGES (pakai var -> otomatis ikut theme) ===== */
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+}
+/* ===== SCROLLBAR ===== */
+
+/* ===== THEME TOGGLE BUTTON (Style Profesional) ===== */
+
+/* ===== LOGOUT BUTTON - MERAH TUA TRANSPARAN ===== */
+
+/* UNLOCK SCROLL FOR DASHBOARD-SCOPE */
+
+
+/* ==========================================================
+   FULL DASHBOARD STYLES (EXACT RESTORATION FROM 6a26473)
+   ========================================================== */
+/* ==========================================================
+   CONSOLIDATED EXTERNAL CSS — MERGED FROM SOURCE FILES
+   Source: css/myFonts.css, css/popUp.css, css/logWdw.css,
+           css/ButtonColumn.css, css/menu.css
+   Note: theme-sync.css dan app-standard.css dikecualikan karena
+   token(--primary-color, --bg-app, --app-*) serta aturan grid ExtJS
+   berpotensi bentrok dengan FROZEN DASHBOARD PALETTE dan
+   GRID ROW STATE SYSTEM SSOT.
+   ========================================================== */
+
+/* --- From css/myFonts.css (@font-face declarations) --- */
+@font-face {
+  font-display: block;
+  font-family: 'Material Icons';
+  font-style: normal;
+  font-weight: 400;
+  src: url(../fonts/MaterialIcons-Regular.eot);
+  src: local('Material Icons'),
+       local('MaterialIcons-Regular'),
+       url(../fonts/MaterialIcons-Regular.woff2) format('woff2'),
+       url(../fonts/MaterialIcons-Regular.woff) format('woff'),
+       url(../fonts/MaterialIcons-Regular.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'robotoblack';
+  src: url(../fonts/roboto/roboto_black/Roboto-Black-webfont.eot);
+  src: url(../fonts/roboto/roboto_black/Roboto-Black-webfont.eot?#iefix) format('embedded-opentype'),
+       url(../fonts/roboto/roboto_black/Roboto-Black-webfont.woff) format('woff'),
+       url(../fonts/roboto/roboto_black/Roboto-Black-webfont.ttf) format('truetype'),
+       url(../fonts/roboto/roboto_black/Roboto-Black-webfont.svg#robotoblack) format('svg');
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'robotoregular';
+  src: url(../fonts/roboto/roboto_regular/Roboto-Regular-webfont.eot);
+  src: url(../fonts/roboto/roboto_regular/Roboto-Regular-webfont.eot?#iefix) format('embedded-opentype'),
+       url(../fonts/roboto/roboto_regular/Roboto-Regular-webfont.woff) format('woff'),
+       url(../fonts/roboto/roboto_regular/Roboto-Regular-webfont.ttf) format('truetype'),
+       url(../fonts/roboto/roboto_regular/Roboto-Regular-webfont.svg#robotoregular) format('svg');
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'robotomedium';
+  src: url(../fonts/roboto/roboto_medium/Roboto-Medium-webfont.eot);
+  src: url(../fonts/roboto/roboto_medium/Roboto-Medium-webfont.eot?#iefix) format('embedded-opentype'),
+       url(../fonts/roboto/roboto_medium/Roboto-Medium-webfont.woff) format('woff'),
+       url(../fonts/roboto/roboto_medium/Roboto-Medium-webfont.ttf) format('truetype'),
+       url(../fonts/roboto/roboto_medium/Roboto-Medium-webfont.svg#robotomedium) format('svg');
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'robotobold';
+  src: url(../fonts/roboto/roboto_bold/Roboto-Bold-webfont.eot);
+  src: url(../fonts/roboto/roboto_bold/Roboto-Bold-webfont.eot?#iefix) format('embedded-opentype'),
+       url(../fonts/roboto/roboto_bold/Roboto-Bold-webfont.woff) format('woff'),
+       url(../fonts/roboto/roboto_bold/Roboto-Bold-webfont.ttf) format('truetype'),
+       url(../fonts/roboto/roboto_bold/Roboto-Bold-webfont.svg#robotobold) format('svg');
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'robotolight';
+  src: url(../fonts/roboto/roboto_light/Roboto-Light-webfont.eot);
+  src: url(../fonts/roboto/roboto_light/Roboto-Light-webfont.eot?#iefix) format('embedded-opentype'),
+       url(../fonts/roboto/roboto_light/Roboto-Light-webfont.woff) format('woff'),
+       url(../fonts/roboto/roboto_light/Roboto-Light-webfont.ttf) format('truetype'),
+       url(../fonts/roboto/roboto_light/Roboto-Light-webfont.svg#robotolight) format('svg');
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'robotothin';
+  src: url(../fonts/roboto/roboto_thin/Roboto-Thin-webfont.eot);
+  src: url(../fonts/roboto/roboto_thin/Roboto-Thin-webfont.eot?#iefix) format('embedded-opentype'),
+       url(../fonts/roboto/roboto_thin/Roboto-Thin-webfont.woff) format('woff'),
+       url(../fonts/roboto/roboto_thin/Roboto-Thin-webfont.ttf) format('truetype'),
+       url(../fonts/roboto/roboto_thin/Roboto-Thin-webfont.svg#robotothin) format('svg');
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-display: block;
+  font-family: 'Bri';
+  src: url(../fonts/BRI293.TTF);
+}
+@font-face {
+  font-display: block;
+  font-family: 'FelbridgeR';
+  src: url(../fonts/FelbridgeR.otf);
+}
+@font-face {
+  font-display: block;
+  font-family: 'Raleway-Regular';
+  src: url(../fonts/raleway/Raleway-Regular.ttf);
+}
+@font-face {
+  font-display: block;
+  font-family: 'SFMono';
+  src: url(../fonts/SFMono-Regular.otf);
+}
+@font-face {
+  font-display: block;
+  font-family: 'Archivo-Regular';
+  src: url(../fonts/Archivo/Archivo-Regular.ttf);
+}
+@font-face {
+  font-display: block;
+  font-family: 'Rubik-Regular';
+  src: url(../fonts/Rubik/Rubik-Regular.ttf);
+}
+@font-face {
+  font-display: block;
+  font-family: 'Poppins-Light';
+  src: url(../fonts/Poppins-Light.ttf);
+}
+@font-face {
+  font-family: 'Lato Light';
+  src: url(../fonts/lato/Lato-Light.ttf);
+}
+@font-face {
+  font-family: 'Lato Bold';
+  src: url(../fonts/lato/Lato-Bold.ttf);
+}
+@font-face {
+  font-family: 'Lato Heavy';
+  src: url(../fonts/lato/Lato-Heavy.ttf);
+}
+@font-face {
+  font-family: 'Lato Regular';
+  src: url(../fonts/lato/Lato-Regular.ttf);
+}
+@font-face {
+  font-display: block;
+  font-family: 'Exo-Regular';
+  src: url(../fonts/exo/Exo-Regular.otf);
+}
+@font-face {
+  font-family: 'Ikaros-Regular';
+  src: url(../fonts/Ikaros-Regular.otf);
+}
+@font-face {
+  font-family: 'Ikaros-Light';
+  src: url(../fonts/Ikaros-Light.otf);
+}
+@font-face {
+  font-family: 'ArchivoNarrow-Bold';
+  src: url(../fonts/ArchivoNarrow-Bold.ttf);
+}
+@font-face {
+  font-family: 'ArchivoNarrow-Regular';
+  src: url(../fonts/ArchivoNarrow-Regular.ttf);
+}
+@font-face {
+  font-family: 'GlacialIndifference-Bold';
+  src: url(../fonts/GlacialIndifference-Bold.otf);
+}
+@font-face {
+  font-family: 'GlacialIndifference-Regular';
+  src: url(../fonts/GlacialIndifference-Regular.otf);
+}
+@font-face {
+  font-family: 'Ubuntu-B';
+  src: url(../fonts/ubuntu/Ubuntu-B.ttf);
+}
+@font-face {
+  font-family: 'Ubuntu-R';
+  src: url(../fonts/ubuntu/Ubuntu-R.ttf);
+}
+@font-face {
+  font-family: 'HelveticaNeue';
+  src: url(../fonts/HelveticaNeue.otf);
+}
+
+/* --- From css/popUp.css --- */
+
+@supports (backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px)) {
+}
+
+/* --- From css/logWdw.css --- */
+
+/* --- From css/ButtonColumn.css --- */
+
+/* --- From css/menu.css --- */
+
+/* [FROZEN DASHBOARD PALETTE - DO NOT MODIFY HEX VALUES] */
+/* ===== [FIX] LIGHT THEME - Warm Cream, hindari #ffffff silau ===== */
+/* ===== OVERRIDE app-theme.css ===== */
+/* ===== BASE ===== */
+/* ===== HEADER ===== */
+/* ===== NAV ===== */
+/* ===== DROPDOWN MEGA MENU ===== */
+/* ===== MOBILE ===== */
+/* ===== CARDS / PANELS ===== */
+/* ===== TABS ===== */
+/* ===== SELECT / INPUT ===== */
+/* ===== BUTTONS ===== */
+/* ===== KPI CARDS ===== */
+/* ===== TABLE ===== */
+/* ===== BADGES (pakai var -> otomatis ikut theme) ===== */
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+}
+/* ===== SCROLLBAR ===== */
+
+/* ===== THEME TOGGLE BUTTON (Style Profesional) ===== */
+
+/* ===== LOGOUT BUTTON - MERAH TUA TRANSPARAN ===== */
+
+/* ==========================================================
+   SAFE AST-EXTRACTED MODULE & BUTTON STYLES
+   ========================================================== */
+
+/* --- From js/bin.location.js --- */
+
+/* --- From js/whrcv.js --- */
+
+/* --- Final Cleanup Extracted Rules --- */
+
+/* --- From js/settings.js --- */
+@keyframes stIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+
+/* DASHBOARD LOGOUT BUTTON VISIBILITY */
+
+/* ==========================================================================
+   [FIX FINAL] MODAL HEADER BUTTONS (SAVE, DISCARD, & CLOSE X) - ALL MODULES
+   Mengatasi width:60px dari #menuForm a dan kotak putih .form-close-x
+   ========================================================================== */
+
+/* 1. Perlebar area menu kanan header modal agar muat SAVE + DISCARD + Close */
+
+/* 2. Bebaskan lebar tombol SAVE & DISCARD dari width:60px */
+
+/* 3. Rapikan tombol tutup pojok kanan atas (.form-close-x) agar selaras tema gelap */
+
+/* [OVERRIDE MAXIMUM SPECIFICITY] MODAL HEADER SAVE / DISCARD / CLOSE X */
+
+/* [FIX POSISI FLEX ORDER] Judul tetap di tengah, SAVE & DISCARD di kanan */
+
+
+/* FIX KHUSUS TOOLBAR APPROVAL GRN - DEV */
+
+
+/* FIX MODAL HEIGHT AND CONTENT SCROLL - DEV */
+/* Batasi wadah modal, bukan tinggi komponen form ExtJS. */
+
+/* Biarkan isi form dan grid mempertahankan tinggi aslinya. */
+
+
+/* BUTTON SYSTEM FINAL FIX - DEV
+   Unified modal buttons and Subcon action buttons.
+   CSS only: no module logic or event changes.
+*/
+
+/* SAVE / UPDATE */
+
+/* DISCARD / CANCEL */
+
+/* SUBCON ACTION BUTTONS
+   Override non-important inline presentation only. */
+
+/* END BUTTON SYSTEM FINAL FIX */
+
+/* RAB-MONITOR FINAL BUTTON CASCADE FIX */
+
+/* ExtJS dimensions */
+
+/* ExtJS primary */
+
+/* ExtJS secondary */
+
+/* ExtJS danger */
+
+/* HTML form SAVE */
+
+/* HTML form DISCARD / CANCEL */
+
+
+/* RAB NAVBAR DESKTOP VISIBILITY FIX */
+@media (min-width: 769px) {
+}
+
+
+/* RAB MOBILE HAMBURGER ICON VISIBILITY FIX */
+@media (max-width: 768px) {
+}
+
+
+/* ==========================================================
+   MAIN GRID — THIN VERTICAL COLUMN SEPARATOR
+   ========================================================== */
+
+
+/* ==========================================================
+   FINAL GRID ROW COLOR SYSTEM - DEV
+   Satu prioritas warna untuk normal, zebra, hover, selected.
+   Tidak mengubah tinggi baris, header, atau garis kolom.
+   ========================================================== */
+
+/* DARK + LIGHT: warna dasar dan zebra */
+
+/* [SSOT] Hover hard-coded light #BAE6FD / dark #16324A pada blok ID-level
+   (#content/#divMainGrid/#editorFormGrid/.x-window) DIHAPUS — warna hover kini
+   var(--grid-hover-bg) tema via blok SSOT di akhir file. */
+
+/* Selected: prioritas tertinggi */
+
+/* Isi sel transparan agar warna baris terlihat rata */
+
+
+/* ==========================================================
+   ZEBRA STRIPING FIX - MAIN GRID FINAL
+   Target: ExtJS 3.4.1 Main Grid
+   Scope : DEV / #divMainGrid
+   ========================================================== */
+
+/* Baris ganjil — kecualikan saat hover/selected agar state SSOT menang */
+
+/* Baris genap — kecualikan saat hover/selected agar state SSOT menang */
+
+/* Hover (BUKAN selected) memakai --grid-hover-bg, semua level sel */
+
+/* Selected row memiliki prioritas (termasuk zebra yang dipilih) */
+
+/* Hover + selected bersamaan: versi lebih terang */
+/* ==========================================================
+   1. FIX SELECTED ROW PRIORITY (MENGALAHKAN :nth-child ZEBRA)
+   ========================================================== */
+
+/* ==========================================================
+   2. FIX COMPACT HEADER WRAP (.grid-compact-wrap) HIGH SPECIFICITY
+   ========================================================== */
+
+/* Kolom pertama (nama material / item utama) tetap rata kiri */
+/* ==========================================================
+   GLOBAL HOVER & SELECTED ROW FIX — OVERRIDE :nth-child ZEBRA
+   ========================================================== */
+
+/* 1 & 2. [SSOT] HOVER hard-coded dark #163a5f / light #BAE6FD (termasuk varian
+   :nth-child, td, .x-grid3-cell, .x-grid3-cell-inner) DIHAPUS — warna & teks hover
+   kini var(--grid-hover-bg / --grid-hover-text) tema via blok SSOT di akhir file. */
+
+/* 3. SELECTED ROW (Mengalahkan #divMainGrid + :nth-child(odd/even)) */
+
+/* ==========================================================================
+   GRID ROW SPACING SYSTEM — SSOT (app-theme.css)
+   ==========================================================================
+   Variabel kepadatan grid (row height, padding sel, font, header) didefinisikan
+   SEKALI di sini untuk SEMUA tema, lalu dipakai rule di bawah. Helper JS
+   (GRID_ROW_H di js-func/mainFunction.js) membaca --grid-row-h saat load
+   sehingga CSS & JS selalu sinkron dari satu sumber.
+   ========================================================================== */
+
+/* Varian kompak: grid di dalam popup kecil / form detail memakai tinggi lebih pendek.
+   Cara pakai: tambahkan class "grid-compact" pada panel grid. */
+
+/* Sel grid: padding + font + line-height menentukan tinggi aktual baris.
+   box-sizing border-box agar border-bottom 1px dihitung di dalam tinggi sel,
+   sehingga tinggi row konsisten = var(--grid-row-h) tanpa loncat saat scroll. */
+/* Header grid: tinggi konsisten + padding sama seperti sel */
+/* Garis pemisah antar-row: tipis & halus (bukan blok warna) */
+/* Kolom checkbox: padding vertikal sama, horizontal kecil agar ikon tetap center */
+/* Kolom angka: rata kanan + angka lebar tetap (tabular) */
+
+/* ==========================================================================
+   GRID ROW STATE SYSTEM — SSOT (app-theme.css)
+   ==========================================================================
+   Satu blok pamungkas untuk seluruh state baris grid ExtJS 3.4.1:
+   normal, zebra (.x-grid3-row-alt), hover (.x-grid3-row-over),
+   selected (.x-grid3-row-selected), dan kombinasi hover+selected.
+   Warna latar diterapkan pada SEMUA level (row, row-table, td/cell,
+   cell-inner) agar tidak ada lapisan yang menutupi warna state.
+   Tema dibaca dari html[data-theme] (light/dark) via variabel
+   --grid-row-bg, --grid-row-alt, --grid-hover-bg, --grid-selected-bg,
+   --grid-selected-text yang didefinisikan di blok palet di atas.
+   Semua !important di sini sengaja: untuk mengalahkan override lama
+   (rgba gelap, #A8D5A2, #1d4ed8, dsb.) yang sebelumnya menimpa state.
+   ========================================================================== */
+
+/* Variabel hover/selected per tema (fallback aman bila blok palet belum mendefinisikannya).
+   Skema warna persis palet badge status GRN:
+   - DARK  : HOVER #18352c/teks #6ee7b7/border #34d399 ("Diterima Penuh");
+             SELECTED #3b1d26/teks #f87171/border #ef4444 ("BELUM BAYAR");
+             HOVER+SELECTED #4c2330/teks #fca5a5.
+   - LIGHT : HOVER #d1fae5/teks #065f46/border #10b981;
+             SELECTED #fee2e2/teks #991b1b/border #ef4444;
+             HOVER+SELECTED #fecaca/teks #7f1d1d. */
+
+/* --- 1. BARIS NORMAL (row, table, sel, inner) --- */
+
+/* --- 1b. ZEBRA via :nth-child (ExtJS tidak selalu memberi .x-grid3-row-alt;
+        rule lama #divMainGrid … :nth-child(even) memakai !important juga,
+        jadi selector di sini sengaja setara kuatnya dan diletakkan SETELAH
+        blok lama sehingga menang dalam source order pada specificity sama) --- */
+
+/* --- 2. BARIS ZEBRA / SELANG-SELING --- */
+
+/* --- 3. HOVER (row yang sedang di-over, BELUM dipilih) --- */
+
+/* Indikator kiri halus saat hover (border-left 3px aksen hijau) */
+
+/* --- 4. SELECTED (termasuk zebra yang dipilih, dan :nth-child odd/even) --- */
+
+/* Teks di dalam sel selected (span/a/link) tetap terbaca */
+
+/* --- 5. HOVER + SELECTED bersamaan: versi selected lebih terang, teks tetap terbaca --- */
+
+/* --- 6. Indikator kiri pada row terpilih (inset merah agar tetap jelas saat hover+selected) --- */
+
+/* --- 7. getRowClass kustom (aging/stock) tetap menandai teks,
+         tapi latar hover/selected tetap ditangani rule di atas --- */
+
+/* --- 8. Pengecualian grid ber-class kustom .x-grid3-hd-row-user-* (mis. m.supplier
+        dTeal, PO costs 3f474c): blok lama per-grid (mis. .x-grid3-hd-row-user-dTeal
+        .x-grid3-row-over/.x-grid3-row-selected .x-grid3-cell) DIHAPUS dari atas,
+        sehingga warna state di sini PASTI mengikuti var(--grid-*) tema.
+        Selector sengaja memakai :not() agar menang melawan sisa override
+        ber-specificity setara yang mungkin masih ada di blok lama. --- */
+
+/* --- 9. HOVER+SELECTED untuk grid kustom .x-grid3-hd-row-user-*: versi lebih terang --- */
+
+/* ==========================================================================
+   10. TABEL HTML BIASA (non-ExtJS): hover & selected seragam
+   Dipakai tabel polos di halaman report/detail (mis. .proyek-dtl-table,
+   .detail-panel-container, #poDtlContainer) agar nuansa sama dengan grid.
+   ========================================================================== */
+
+/* ==========================================================================
+   SMART GRN MULTIMODAL - AI Vision Extraction UI
+   ========================================================================== */
+
+/* Match Status Colors */
+
+/* Approval Badge Styles */
+
+/* Modal styles for upload */
+
+/* Two-column detail layout */
+
+/* Smart GRN Grid specific overrides */
+
+/* Button styles for Smart GRN */
+
+/* Empty message styling */
+
+/* ========================================
+   Smart GRN Multimodal - Detail View Styles
+   ======================================== */
+
+/* Detail panel container - already exists, override for Smart GRN */
+
+/* Match status colors for grid rows */
+
+/* Item match status styling */
+
+/* Approval badges - using existing badge classes */
+
+/* Two-column detail layout */
+
+/* Modal styles for Smart GRN upload */
+
+/* Image preview in detail panel */
+
+/* PO comparison grid styling */
+
+
+/* ============================================================================
+   SMART GRN MODULE - Button & Modal Styling
+   Fixes: Button proportions, MessageBox styling, ExtJS grid cells
+   ============================================================================ */
+
+/* ExtJS 3.4.1 Button proportions - fixed width for consistent layout */
+
+/* Upload File button - primary button styling */
+
+/* Smart GRN Dialog/MessageBox button styling */
+
+/* OK button in MessageBox - green/primary style */
+
+/* Cancel button in MessageBox - secondary/gray style */
+
+/* Upload File toolbar button - specific styling */
+
+/* Grid cell text color fixes for better readability */
+
+/* Grid cell hover state */
+
+/* Status badges */
+
+/* Status indicators */
+
+/* Detail panel styling */
+
+/* Image/File preview styling */
+
+/* Empty message styling */
+
+/* ============================================================================
+   SMART GRN MODULE - Button & Input File Styling (v2)
+   Spesifik untuk router?id=175 - Smart GRN Multimodal
+   ============================================================================ */
+
+/* File input styling - modern dark theme */
+
+/* File selector button - ExtJS style */
+/* File input - make visible in forms */
+
+/* File input text styling - show selected filename */
+
+/* Hide the default file input text and style the container */
+
+/* Firefox file input button */
+
+/* Custom file input button styling */
+
+/* Modal Window Footer Buttons - Batal & Proses AI Ekstraksi */
+
+/* Cancel/Batal button - secondary neutral dark */
+
+/* Primary Action Button - Proses AI Ekstraksi */
+
+/* MessageBox Buttons - OK, Yes, No */
+
+/* MessageBox OK button - primary */
+
+/* MessageBox Yes button - secondary */
+
+/* MessageBox No/Cancel button - neutral */
+
+/* Toolbar Upload File Button */
+
+/* Toolbar button inner content alignment */
+
+/* Icon styling for toolbar button */
+
+/* Modal Window Close Button */
+
+/* Form Field Label alignment */
+
+/* Form field wrapper alignment */
+
+/* ExtJS grid toolbar item spacing */
+
+/* ComboBox loading text styling */
+
+/* Processing message styling */
+
+
+/* ==========================================================
+   SMART GRN 3-WAY MATCH STYLES
+   Added: 2026-12-17
+   ========================================================== */
+
+/* Header Cards - 4-kartu ringkasan */
+
+/* Detail View Layout */
+
+/* AI Evaluation Panel */
+
+/* 3-Way Match Grid */
+
+/* Status badges */
+
+/* Smart GRN status badges */
+
+
+/* Fix Toolbar Menu Icon & Text Alignment for #smartAlloc */
+
+/* [UNIFIED-GRID-ALIGNMENT] */
+
+/* Modul Kesiapan Proyek (router?id=178) */
+
+/* Banner & Alert Peringatan Anggaran (m.proyek.js) */
+
+/* Sticky Summary Bar Modal AI/Edit Task (m.proyek.js) */
+
+
+/* === AI REVIEW MODAL REDESIGN === */
+
+
+/* === GLOBAL MULTI-LINE GRID HEADER (ANTI-TERPOTONG) === */
+
+
+/* ==========================================================================
+   MODAL EDITOR HEADER & SPACING POLISH (ELEGAN & PROPORSIONAL)
+   ========================================================================== */
+
+/* [FIX-GRID-HEADER-ALIGN] */
+
+/* [FIX-MODAL-TITLE-LINE] */
+
+
+/* === [FIX 2026-12-22] VIEW EDITOR: garis judul & header grid === */
+/* 1. Lebar judul mengikuti teksnya; yang tersisa hanya garis aksen biru selebar judul */
+
+/* 2. Header grid editor: satu warna, garis 1px seragam, teks di tengah vertikal */
+/* tinggi header mengikuti isi agar garis bawah tidak terpotong *//* ============================================================================
+   RAB-MONITOR — APPLICATION THEME
+   Reconstructed from kode_proyek_bersih(3).txt
+
+   Scope:
+   - Legacy application layout and typography
+   - ExtJS 3.4.1 grids, forms, windows, and controls
+   - Application themes and theme switcher
+   - Dashboard, navigation, and shared components
+   - Module-specific styles
+   - Unified buttons and modal header controls
+
+   Maintenance notes:
+   - Rule order is intentionally preserved to retain the existing cascade.
+   - Confirmed truncated JavaScript fragments and extraction debris were removed.
+   - No PHP, JavaScript, or application behavior was changed.
+   ============================================================================ */
+
+/* DASHBOARD SCROLL PRIORITY */
+html.dashboard-scope,
+body.dashboard-scope {
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    height: auto !important;
+    min-height: 100vh !important;
+    max-height: none !important;
+}
+
+
+/* ==========================================================
+   CORE LEGACY LAYOUT & TOOLBAR RESTORATION
+   ========================================================== */
+
+
+/* --- Layout Base from css/mainCSS.css --- */
+html, body {margin: 0; height: 100%;}
+body {
+	margin      : 0px;
+	background: rgba(75, 136, 55, .9);
+	background: -webkit-radial-gradient(800px 400px at 0px 0px, rgb(0, 243, 255) 5%, transparent 100%), -webkit-radial-gradient(800px 400px at 100% 100%, rgb(194, 255, 65) 5%, transparent 100%), -webkit-linear-gradient( to left, rgba(255, 212, 0, 0.8), rgba(0, 149, 255, 0.8)), url(../img/veil.jpg) center center,no-repeat;
+	background: radial-gradient(800px 400px at 0px 0px, rgb(0, 243, 255) 5%, transparent 100%), radial-gradient(800px 400px at 100% 100%, rgb(194, 255, 65) 5%, transparent 100%), linear-gradient( to left, rgba(255, 212, 0, 0.8), rgba(0, 149, 255, 0.8)), url(../img/veil.jpg) center center,no-repeat;
+	color       : #666;
+	font-family : 'Lato Light', serif;
+	font-size   : 13px;
+	margin      : 0;
+	padding     : 0;
+  max-height  : 100%;
+	overflow    : hidden;
+	/*-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;*/
+}
+::-webkit-scrollbar {width: 10px;}
+/* Track */
+::-webkit-scrollbar-track {
+    -webkit-box-shadow   : inset 0 0 6px rgba(0,0,0,0.3);
+    -webkit-border-radius: 5px;
+    border-radius        : 5px;
+}
+/* Handle */
+::-webkit-scrollbar-thumb {
+    -webkit-border-radius: 5px;
+    border-radius: 5px;
+    background: rgba(65,64,62,0.8);
+    -webkit-box-shadow: inset 0 0 6px rgba(0,0,0,0.5);
+}
+::-webkit-scrollbar-thumb:window-inactive {background: rgba(49, 63, 148, 0.3); }
+
+.x-form-label-top .x-form-item {padding-bottom: 0px;}
+.x-form-label-top .x-form-element {padding-top: 0px;}
+.x-shadow .xsml, .x-shadow .xsmr, .x-shadow .xsmc { background-image: none; }
+.columncss{
+    color:red;
+    font-weight: bold;
+    font-style: italic;
+}
+
+.material-icons {
+  font-display: auto;
+  font-family: 'Material Icons';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;  /* Preferred icon size */
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+  text-transform: none;
+  letter-spacing: normal;
+
+  /* Support for all WebKit browsers. */
+  -webkit-font-smoothing: antialiased;
+  /* Support for Safari and Chrome. */
+  text-rendering: optimizeLegibility;
+  /* Support for Firefox. */
+  -moz-osx-font-smoothing: grayscale;
+  /* Support for IE. */
+  font-feature-settings: 'liga';
+}
+
+.material-icons.md-12 { font-size: 12px; }
+.material-icons.md-14 { font-size: 14px; }
+.material-icons.md-16 { font-size: 16px; }
+.material-icons.md-18 { font-size: 18px; }
+.material-icons.md-20 { font-size: 20px; }
+.material-icons.md-22 { font-size: 22px; }
+.material-icons.md-24 { font-size: 24px; }
+.material-icons.md-26 { font-size: 26px; }
+.material-icons.md-28 { font-size: 28px; }
+.material-icons.md-30 { font-size: 30px; }
+.material-icons.md-32 { font-size: 32px; }
+.material-icons.md-36 { font-size: 36px; }
+.material-icons.md-48 { font-size: 48px; }
+
+.material-icons.md-dark { color: rgba(0, 0, 0, 0.54); }
+.material-icons.md-dark.md-inactive { color: rgba(0, 0, 0, 0.26); }
+
+.material-icons.md-light { color: rgba(255, 255, 255, 1); }
+.material-icons.md-light.md-inactive { color: rgba(255, 255, 255, 0.3); }
+
+.material-icons.white {color: #fff;}
+.material-icons.red {color: #E8194C;}
+.material-icons.green {color: #4EB24E;}
+.material-icons.blue {color: #0000FF;}
+.material-icons.grey {color: #808080;}
+.material-icons.purple {color: #923679;}
+.material-icons.yellow {color: yellow;}
+.material-icons.dkblue {color: #00008B;}
+.material-icons.orange {color: #8A6223;}
+.material-icons.black {color: #000;}
+
+
+.material-icons.C212121 {color: #212121;}
+.material-icons.whtred {color: #FFF;}
+.material-icons.whtred:hover{color: #E8194C;}
+
+.material-icons.whtgreen {color: #FFF;}
+.material-icons.whtgreen:hover{color: #4EB24E;}
+
+.material-icons.whtblue {color: #FFF;}
+.material-icons.whtblue:hover{color: #0000FF;}
+
+.material-icons.purplewht {color: #A24689;}
+.material-icons.purplewht:hover{color: #FFF;}
+
+.material-icons.blackred {color: #000;}
+.material-icons.blackred:hover{color: #E8194C;}
+
+.material-icons.greyred {color: #999;}
+.material-icons.greyred:hover{color: #E8194C;}
+.material-icons.greyred:active{color: #E8194C;}
+.material-icons.greyred:focus{color: #E8194C;}
+.material-icons.greyred:visited{color: #E8194C;}
+
+/*disable all button image*/
+.x-btn-over .x-btn-mc em.x-btn-split, .x-btn-click .x-btn-mc em.x-btn-split, .x-btn-menu-active .x-btn-mc em.x-btn-split, .x-btn-pressed .x-btn-mc em.x-btn-split {
+		background-image: none !important;
+}
+
+.x-btn-over .x-btn-mc em.x-btn-split-bottom, .x-btn-click .x-btn-mc em.x-btn-split-bottom, .x-btn-menu-active .x-btn-mc em.x-btn-split-bottom, .x-btn-pressed .x-btn-mc em.x-btn-split-bottom {
+		background-image: none !important;
+}
+
+.x-toolbar .x-btn-over .x-btn-mc em.x-btn-split, .x-toolbar .x-btn-click .x-btn-mc em.x-btn-split,
+.x-toolbar .x-btn-menu-active .x-btn-mc em.x-btn-split, .x-toolbar .x-btn-pressed .x-btn-mc em.x-btn-split
+{background-image: none !important;}
+
+.x-toolbar .x-btn-over .x-btn-mc em.x-btn-split-bottom, .x-toolbar .x-btn-click .x-btn-mc em.x-btn-split-bottom,
+.x-toolbar .x-btn-menu-active .x-btn-mc em.x-btn-split-bottom, .x-toolbar .x-btn-pressed .x-btn-mc em.x-btn-split-bottom
+{background-image: none !important;}
+
+.x-panel-body-noheader, .x-panel-noborder, .x-panel-bwrap, .x-grid-panel, .x-panel {border: none !important;}
+.x-panel-body, .x-form {color : #FFF !important; border: none !important;}
+.x-panel-header {
+  color: #000;
+  background-color: #fff;
+  border-color: transparent;
+  background-image: none;
+}
+.x-panel-header-text {font-family: Bri; font-size: 18px;}
+
+input[type="radio"],
+input[type="checkbox"] {
+  position: relative;
+  -moz-appearance: none;
+  -webkit-appearance: none;
+  appearance: none;
+  outline: none;
+}
+.regular-checkbox {
+	-webkit-appearance: none;
+  background-color: transparent;
+  border: 1px solid #9e9e9e !important;
+  padding: 7px;
+  border-radius: 3px !important;
+  display: inline-block;
+  position: relative;
+
+}
+.regular-checkbox:active, .regular-checkbox:checked:active {}
+.regular-checkbox:checked {
+	background-color: transparent;
+	border: 1px solid #adb8c0 !important;
+}
+.regular-checkbox:checked:after {
+	content: '\2713\0020';
+	font-size: 16px;
+	font-weight: bolder;
+	position: absolute;
+	top: -3px;
+	left: 0px;
+	color: rgba(247,71,76);
+}
+.big-checkbox {
+	padding: 18px;
+}
+.big-checkbox:checked:after {
+	font-size: 28px;
+	left: 6px;
+}
+.x-form-check-wrap input { vertical-align: middle; }
+
+.regular-radio {
+	background-color: transparent;
+	border: none !important;
+	padding: 6px;
+  border-radius: 10px !important;
+	display: inline-block;
+	position: relative;
+	box-shadow: 0 0 2px rgba(0,0,0,1), inset 0px -1px 1px -1px rgba(0,0,0,0);
+}
+.regular-radio:checked:after {
+	content: ' ';
+  width: 10px;
+  height: 10px;
+  border-radius: 10px;
+  position: absolute;
+  top: 1px;
+  background: transparent;
+  box-shadow: inset 0px 0px 10px rgba(247,71,76);
+  left: 1px;
+  font-size: initial;
+}
+.regular-radio:checked {
+	background-color: transparent;
+	color: transparent;
+	border: 1px solid #adb8c0 !important;
+	box-shadow: 0 1px 2px rgba(0,0,0,0), inset 0px -15px 10px -12px rgba(0,0,0,0);
+}
+.regular-radio:active, .regular-radio:checked:active {
+	box-shadow: 0 1px 2px rgba(0,0,0,0.05), inset 0px 1px 3px rgba(0,0,0,0.1);
+}
+.big-radio {
+	padding: 16px;
+}
+.big-radio:checked:after {
+	width: 24px;
+	height: 24px;
+	left: 4px;
+	top: 4px;
+}
+.X-form-radio-group .x-form-field {margin: 0 5px;}
+.X-form-radio-group .x-form-check-wrap {line-height: normal; height: auto;}
+
+.x-grid3-check-col {
+  background:none;
+  background-repeat: no-repeat;
+  background-size: 18px 18px !important;
+}
+.x-grid3-check-col-on {
+  background:none;
+  background-repeat: no-repeat;
+  background-size: 18px 18px !important;
+}
+.x-grid3-check-col, .x-grid3-check-col-on {padding-top: 4px;}
+.x-grid3-body .x-grid3-check-col-td .x-grid3-cell-inner {padding: var(--grid-cell-h-px, 12px) 6px; text-align: center;}
+
+/*end of disable all button image*/
+.x-grid3-hd-row td, .x-grid3-header-offset, .x-grid3-header {
+	font-family: sans-serif !important;
+  text-transform: capitalize;
+	margin: 0 0 0 0 !important;
+	padding: 0 0 0 0 !important;
+}
+.x-grid3-header { background-image: none; }
+.x-grid3-hd-inner {padding: var(--grid-cell-px, 12px); border: none !important;}
+.x-grid3-scroller, .x-grid3-row {border: none !important;}
+.x-grid3-row td {font-family: sans-serif;}
+.x-grid3-cell-inner {padding: var(--grid-cell-h-px, 12px) var(--grid-cell-px, 12px); border: none !important;}
+.x-grid3-hd.x-grid3-cell {border-bottom: none;}
+.x-panel-body, .x-grid3 {background-color: rgba(0, 0, 0, .0);}
+.x-grid3-header-offset {background-color: rgba(0, 0, 0, .0) !important;}
+.x-grid3-scroller, .x-grid3-row { background-color: rgba(0, 0, 0, .0); }
+.x-grid3 table { border-color: rgba(0, 0, 0, .0); }
+/*linear-gradient( to left, #bf953f, #fcf6ba, #b38728,#fbf5b7,#aa771c);*/
+.x-grid3-hd-row td, .x-grid3-header, .x-grid3-header-inner {
+	background-color: rgba(0, 0, 0, .2);
+	color: #ffff00;
+	font-size: .8rem;
+	font-weight: lighter;
+}
+.x-grid3-header, .x-grid3-header-inner {
+  background: rgba(0, 0, 0, .1);
+	/*background: linear-gradient( to right, rgba(191, 149, 63, 1), rgba(252, 246, 186, 1), rgba(179, 135, 40, 1), rgba(251, 245, 183, 1), rgba(170, 119, 28, 1));*/
+}
+td.x-grid3-hd-over .x-grid3-hd-inner, td.sort-desc .x-grid3-hd-inner, td.sort-asc .x-grid3-hd-inner, td.x-grid3-hd-menu-open .x-grid3-hd-inner {
+    background-color: transparent;
+    background-image: none;
+}
+.x-grid3-row td {color: #FFF; font-size: var(--grid-font-size, 13.5px); }
+.x-grid3-row-alt {background-color: rgba(0, 0, 0, .1); }
+.x-grid3-cell-selected {
+    background-color: rgba(112,194,178,.3)!important;
+    color: #000;
+}
+.x-grid3-col.x-grid3-cell {border: none !important}
+.x-grid3-col.x-grid3-cell {border: 1px solid transparent;}
+/* [SSOT] Warna latar .x-grid3-row-over & .x-grid3-row-selected diatur secara terpusat
+   oleh blok "GRID ROW STATE SYSTEM — SSOT" di akhir file ini (var --grid-hover-bg /
+   --grid-selected-bg per tema). Rule lama hard-coded dihilangkan agar tidak menimpa. */
+.x-grid3-row-over {background-image: none;}
+.x-grid3-row-over .x-grid3-cell {border: none !important;}
+.x-grid3-row-over .x-grid3-cell {border: 1px solid transparent;}
+.x-grid3-row-selected .x-grid3-cell {border: none !important;}
+.x-grid3-row-selected .x-grid3-cell {border: 1px solid transparent;}
+.x-panel-bbar .x-toolbar, .x-panel-tbar .x-toolbar {background-color: rgba(0, 0, 0, .2);}
+.x-toolbar div.xtb-text {background-color: rgba(255, 115, 46, .0); color: #fff;}
+.x-tbar-page-number {background-color: rgba(255, 115, 46, .0) !important; color: #fff;}
+.x-tbar-page-first:hover, .x-tbar-page-prev:hover, .x-tbar-page-next:hover, .x-tbar-page-last:hover, .x-tbar-loading:hover {
+  background-color: rgba(255, 115, 46, .9) !important;
+  border: 1px solid #ffff00 !important;
+}
+/*Grid Summary */
+.x-grid-group-hd div.x-grid-group-title {
+	background-color: #E6F3FA;
+	color           : red;
+	font-family     : 'Lato Light', sans-serif !important;
+	font-size       : 13px !important;
+	background      : transparent no-repeat 3px 3px;
+	padding         : 0 0 5px 5px;
+}
+.x-grid3-summary-row td{padding: 0 0 0 0 !important;}
+/*end of Grid Summary */
+
+/* disable the red mark indicating a dirty record in EditorGridPanel*/
+.x-grid3-dirty-cell {background-image: none;}
+
+/* grid checkcolumn padding header */
+.x-grid3-hd-addCheckColumn {padding: 4px 3px 4px 5px;}
+
+/* Misc color for grid header*/
+/****************/
+/*.x-grid3-hd-row-user-ECECEC .x-grid3-hd-row td, .x-grid3-hd-row-user-ECECEC .x-grid3-header-offset, .x-grid3-hd-row-user-ECECEC .x-grid3-header, .x-grid3-hd-row-user-ECECEC .x-grid3-header-inner {font-size: 13px !important; background-color: #ECECEC !important; color: #00604f;}
+.x-grid3-hd-row-user-ECECEC .x-grid3-hd-row td {border-left-color: #F6F6F6; border-right-color: #D8D8D8;}
+.x-grid3-hd-row-user-ECECEC .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-ECECEC .x-panel-tbar .x-toolbar {background-color: #ECECEC;}
+.x-grid3-hd-row-user-ECECEC .x-toolbar div.xtb-text {background-color: #ECECEC;}
+.x-grid3-hd-row-user-ECECEC .x-tbar-page-number {background-color: #ECECEC !important;}
+
+.x-grid3-hd-row-user-ECECEC .x-tbar-page-first, .x-grid3-hd-row-user-ECECEC .x-item-disabled .x-tbar-page-first {background-image: url(../img/icon/btn_first_black.png)!important; border: 1px solid #000 !important;}
+.x-grid3-hd-row-user-ECECEC .x-tbar-page-prev, .x-grid3-hd-row-user-ECECEC .x-item-disabled .x-tbar-page-prev {background-image: url(../img/icon/btn_prev_black.png)!important; border: 1px solid #000 !important;}
+.x-grid3-hd-row-user-ECECEC .x-tbar-page-next, .x-grid3-hd-row-user-ECECEC .x-item-disabled .x-tbar-page-next {background-image: url(../img/icon/btn_next_black.png)!important; border: 1px solid #000 !important;}
+.x-grid3-hd-row-user-ECECEC .x-tbar-page-last, .x-grid3-hd-row-user-ECECEC .x-item-disabled .x-tbar-page-last {background-image: url(../img/icon/btn_last_black.png)!important; border: 1px solid #000 !important;}
+.x-grid3-hd-row-user-ECECEC .x-tbar-loading, .x-grid3-hd-row-user-ECECEC .x-item-disabled .x-tbar-loading {background-image: url(../img/icon/loop_black.png)!important; border: 1px solid #000 !important;}
+.x-grid3-hd-row-user-ECECEC .x-tbar-page-first:hover, .x-grid3-hd-row-user-ECECEC .x-tbar-page-prev:hover, .x-grid3-hd-row-user-ECECEC .x-tbar-page-next:hover, .x-grid3-hd-row-user-ECECEC .x-tbar-page-last:hover, .x-grid3-hd-row-user-ECECEC .x-tbar-loading:hover {background-color: #ffc2eb !important; border: 1px solid #000 !important;}
+.x-grid3-hd-row-user-ECECEC .x-toolbar div.xtb-text, .x-grid3-hd-row-user-ECECEC .x-tbar-page-number {color: #000;}
+/****************/
+/*.x-grid3-hd-row-user-343434 .x-grid3-hd-row td, .x-grid3-hd-row-user-343434 .x-grid3-header-offset, .x-grid3-hd-row-user-343434 .x-grid3-header, .x-grid3-hd-row-user-343434 .x-grid3-header-inner {font-size: 13px !important; background-color: #343434 !important; color: #d9d9d9;}
+.x-grid3-hd-row-user-343434 .x-grid3-hd-row td {border-left-color: #202020; border-right-color: #484848;}
+.x-grid3-hd-row-user-343434 .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-343434 .x-panel-tbar .x-toolbar {background-color: #343434;}
+.x-grid3-hd-row-user-343434 .x-toolbar div.xtb-text {background-color: #343434;}
+.x-grid3-hd-row-user-343434 .x-tbar-page-number {background-color: #343434 !important;}
+.x-grid3-hd-row-user-343434 .x-panel-header {color: #d9d9d9; background-color: #484848; border-bottom: solid 1px #202020}
+/****************//*f65d59*/
+/*.x-grid3-hd-row-user-f65d59 .x-grid3-hd-row td, .x-grid3-hd-row-user-f65d59 .x-grid3-header-offset, .x-grid3-hd-row-user-f65d59 .x-grid3-header, .x-grid3-hd-row-user-f65d59 .x-grid3-header-inner {font-size: 13px !important; background-color: #f65d59 !important; color: #fff;}
+.x-grid3-hd-row-user-f65d59 .x-grid3-hd-row td {border-left-color: #f43934; border-right-color: #f8817e;}
+.x-grid3-hd-row-user-f65d59 .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-f65d59 .x-panel-tbar .x-toolbar {background-color: #f65d59;}
+.x-grid3-hd-row-user-f65d59 .x-toolbar div.xtb-text {background-color: #f65d59;}
+.x-grid3-hd-row-user-f65d59 .x-tbar-page-number {background-color: #f65d59 !important;}
+.x-grid3-hd-row-user-f65d59 .x-panel-header {color: #fff; background-color: #f65d59; border-bottom: solid 1px #f54b46}
+/****************/
+/*.x-grid3-hd-row-user-252525 .x-grid3-hd-row td, .x-grid3-hd-row-user-252525 .x-grid3-header-offset, .x-grid3-hd-row-user-252525 .x-grid3-header, .x-grid3-hd-row-user-252525 .x-grid3-header-inner {font-size: 13px !important; background-color: #252525 !important; color: #d9d9d9;}
+.x-grid3-hd-row-user-252525 .x-grid3-hd-row td {border-left-color: #111; border-right-color: #393939;}
+.x-grid3-hd-row-user-252525 .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-252525 .x-panel-tbar .x-toolbar {background-color: #252525;}
+.x-grid3-hd-row-user-252525 .x-toolbar div.xtb-text {background-color: #252525;}
+.x-grid3-hd-row-user-252525 .x-tbar-page-number {background-color: #252525 !important;}
+.x-grid3-hd-row-user-252525 .x-panel-header {color: #d9d9d9; background-color: #252525; border-bottom: solid 1px #2b2b2b}
+.x-grid3-hd-row-user-252525 .x-grid3-col.x-grid3-cell {color: #3f3f3f;}
+/****************/
+/*.x-grid3-hd-row-user-666 .x-grid3-hd-row td, .x-grid3-hd-row-user-666 .x-grid3-header-offset, .x-grid3-hd-row-user-666 .x-grid3-header, .x-grid3-hd-row-user-666 .x-grid3-header-inner {font-size: 13px !important; background-color: #666 !important; color: #d9d9d9;}
+.x-grid3-hd-row-user-666 .x-grid3-hd-row td {border-left-color: #535353; border-right-color: #7a7a7a;}
+.x-grid3-hd-row-user-666 .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-666 .x-panel-tbar .x-toolbar {background-color: #666;}
+.x-grid3-hd-row-user-666 .x-toolbar div.xtb-text {background-color: #666;}
+.x-grid3-hd-row-user-666 .x-tbar-page-number {background-color: #666 !important;}
+.x-grid3-hd-row-user-666 .x-panel-header {color: #d9d9d9; background-color: #666; border-bottom: solid 1px #7a7a7a}
+/****************/
+/*.x-grid3-hd-row-user-2092ee .x-grid3-hd-row td, .x-grid3-hd-row-user-2092ee .x-grid3-header-offset, .x-grid3-hd-row-user-2092ee .x-grid3-header, .x-grid3-hd-row-user-2092ee .x-grid3-header-inner {font-size: 13px !important; background-color: #2092ee !important; color: #fff;}
+.x-grid3-hd-row-user-2092ee .x-grid3-hd-row td {border-left-color: #44a4f1; border-right-color: #2092ee;}
+.x-grid3-hd-row-user-2092ee .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-2092ee .x-panel-tbar .x-toolbar {background-color: #2092ee;}
+.x-grid3-hd-row-user-2092ee .x-toolbar div.xtb-text {background-color: #2092ee;}
+.x-grid3-hd-row-user-2092ee .x-tbar-page-number {background-color: #2092ee !important;}
+.x-grid3-hd-row-user-2092ee .x-panel-header {color: #fff; background-color: #44a4f1; border-bottom: solid 1px #2092ee}
+
+.x-grid3-hd-row-user-2092ee .x-grid3-scroller, .x-grid3-hd-row-user-2092ee .x-grid3-row {background-color: #fff; border: none !important; color: #073455 !important;}
+.x-grid3-hd-row-user-2092ee .x-grid3-row-alt {background-color:#e8f4fd; color: #073455 !important;}
+
+.x-grid3-hd-row-user-2092ee .x-grid3-row-over .x-grid3-cell {background-color: var(--grid-hover-bg, #0b558b) !important; color: var(--grid-hover-text, #fff) !important; border-left: 1px solid #0a4a79 !important; border-right: 1px solid #0b558b !important; border-bottom: 1px solid #0b558b !important;}
+/****************/
+.x-grid3-hd-row-user-FA9939 .x-grid3-hd-row td, .x-grid3-hd-row-user-FA9939 .x-grid3-header-offset, .x-grid3-hd-row-user-FA9939 .x-grid3-header, .x-grid3-hd-row-user-FA9939 .x-grid3-header-inner {font-size: 13px !important; background-color: #7d2328 !important; color: #FFF;}
+.x-grid3-hd-row-user-FA9939 .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-FA9939 .x-panel-tbar .x-toolbar {background-color: #7d2328;}
+.x-grid3-hd-row-user-FA9939 .x-toolbar div.xtb-text {background-color: #7d2328;}
+.x-grid3-hd-row-user-FA9939 .x-tbar-page-number {background-color: #7d2328 !important;}
+.x-grid3-hd-row-user-FA9939 .x-grid3-scroller, .x-grid3-hd-row-user-FA9939 .x-grid3-row {background-color: #fef9f3; border: none;}
+.x-grid3-hd-row-user-FA9939 .x-grid3-row-alt {background-color: rgba(129, 149, 162, .1);}
+.x-grid3-hd-row-user-FA9939 .x-grid3-row-selected .x-grid3-cell {color: var(--grid-selected-text, #000) !important;}
+/****************/
+.x-grid3-hd-row-user-48B66A .x-grid3-hd-row td, .x-grid3-hd-row-user-48B66A .x-grid3-header-offset, .x-grid3-hd-row-user-48B66A .x-grid3-header, .x-grid3-hd-row-user-48B66A .x-grid3-header-inner {font-size: 13px !important; background-color: #1b3e42 !important; color: #fff;}
+.x-grid3-hd-row-user-48B66A .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-48B66A .x-panel-tbar .x-toolbar {background-color: #1b3e42;}
+.x-grid3-hd-row-user-48B66A .x-toolbar div.xtb-text {background-color: #1b3e42;}
+.x-grid3-hd-row-user-48B66A .x-tbar-page-number {background-color: #1b3e42 !important;}
+.x-grid3-hd-row-user-48B66A .x-grid3-scroller, .x-grid3-hd-row-user-48B66A .x-grid3-row {background-color: #f1fef5; border: none;}
+.x-grid3-hd-row-user-48B66A .x-grid3-row-alt {background-color: rgba(129, 149, 162, .1);}
+/****************/
+.x-grid3-hd-row-user-3f474c .x-grid3-hd-row td, .x-grid3-hd-row-user-3f474c .x-grid3-header-offset, .x-grid3-hd-row-user-3f474c .x-grid3-header, .x-grid3-hd-row-user-3f474c .x-grid3-header-inner {font-size: 13px !important; background-color: #3f474c !important; color: #fff;}
+.x-grid3-hd-row-user-3f474c .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-3f474c .x-panel-tbar .x-toolbar {background-color: #3f474c;}
+.x-grid3-hd-row-user-3f474c .x-toolbar div.xtb-text {background-color: #3f474c;}
+.x-grid3-hd-row-user-3f474c .x-tbar-page-number {background-color: #3f474c !important;}
+.x-grid3-hd-row-user-3f474c .x-grid3-scroller, .x-grid3-hd-row-user-3f474c .x-grid3-row {background-color: #eae7e3; border: none;}
+.x-grid3-hd-row-user-3f474c .x-grid3-col.x-grid3-cell {color: #000;}
+.x-grid3-hd-row-user-3f474c .x-grid3-row-alt .x-grid3-cell {background-color: rgba(143, 164, 177, 0.1);}
+/****************/
+/* standart darkThm*/
+/* Header */
+/*.x-grid3-hd-row-user-darkThm .x-grid3-hd-row td, .x-grid3-hd-row-user-darkThm .x-grid3-header-offset, .x-grid3-hd-row-user-darkThm .x-grid3-header, .x-grid3-hd-row-user-darkThm .x-grid3-header-inner {background-color: #f50057 !important; color: #fff;}
+.x-grid3-hd-row-user-darkThm .x-grid3-hd-row td {border-left-color: #f50057; border-right-color: #e10050;}
+/* Bottom bar */
+/*.x-grid3-hd-row-user-darkThm .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-darkThm .x-panel-tbar .x-toolbar {background-color: #2e313a;}
+.x-grid3-hd-row-user-darkThm .x-toolbar div.xtb-text {background-color: #2e313a;}
+.x-grid3-hd-row-user-darkThm .x-tbar-page-number {background-color: #2e313a !important;}
+
+.x-grid3-hd-row-user-darkThm .x-grid3-scroller, .x-grid3-hd-row-user-darkThm .x-grid3-row {background-color: #33333c; border: none;}
+.x-grid3-hd-row-user-darkThm .x-grid3-row-alt {background-color:#37373f;}
+
+.x-grid3-hd-row-user-darkThm .x-grid3-col.x-grid3-cell {border-left: 1px solid #454551; border-right: 1px solid #212127; border-bottom: 1px solid #454551;}
+/* Text Color */
+/*.x-grid3-hd-row-user-darkThm .x-grid3-row td {color: #FFF;}
+/* Hover */
+/*.x-grid3-hd-row-user-darkThm .x-grid3-row-over .x-grid3-cell {background-color: #0037ac !important; color: #fff !important;}
+.x-grid3-hd-row-user-darkThm .x-grid3-row-over .x-grid3-cell {border-left: 1px solid #0037ac !important; border-right: 1px solid #0044d3 !important; border-bottom: 1px solid #0037ac !important;}
+/* Selected */
+/*.x-grid3-hd-row-user-darkThm .x-grid3-row-selected .x-grid3-cell {background-color: #90b448 !important; color: #fff !important;}
+.x-grid3-hd-row-user-darkThm .x-grid3-row-selected .x-grid3-cell {border-left: 1px solid #90b448 !important;; border-right: 1px solid #7a983d !important; border-bottom: 1px solid #90b448 !important;}
+/* standart darkThm*/
+/* standart dTeal*/
+/*.x-grid3-hd-row-user-dTeal .x-grid3-hd-row td, .x-grid3-hd-row-user-dTeal .x-grid3-header-offset, .x-grid3-hd-row-user-dTeal .x-grid3-header, .x-grid3-hd-row-user-dTeal .x-grid3-header-inner {background-color: #ffd04b !important; color: #000;}
+.x-grid3-hd-row-user-dTeal .x-grid3-hd-row td {border-left-color: #ffd04b; border-right-color: #ffc110;}
+.x-grid3-hd-row-user-dTeal .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-dTeal .x-panel-tbar .x-toolbar {background-color: #212a30;}
+.x-grid3-hd-row-user-dTeal .x-toolbar div.xtb-text {background-color: #212a30;}
+.x-grid3-hd-row-user-dTeal .x-tbar-page-number {background-color: #212a30 !important;}
+.x-grid3-hd-row-user-dTeal .x-grid3-scroller, .x-grid3-hd-row-user-dTeal .x-grid3-row {background-color: #212a30; border: none;}
+.x-grid3-hd-row-user-dTeal .x-grid3-row-alt {background-color:#192025; }
+.x-grid3-hd-row-user-dTeal .x-grid3-col.x-grid3-cell {border-left: 1px solid #212a30; border-right: 1px solid #192025; border-bottom: 1px solid #212a30;}
+.x-grid3-hd-row-user-dTeal .x-grid3-row td {color: #FFF;}
+/* [SSOT] Override per-grid dTeal (#80b246 hover / #ff4b45 selected) DIHAPUS agar
+   warna state konsisten tema via blok "GRID ROW STATE SYSTEM — SSOT" di akhir file.
+   Grid ini (m.supplier) tetap memakai class header kustom; hanya warna baris yang diseragamkan. */
+/* standart dTeal*/
+/* standart dBlue*/
+/*.x-grid3-hd-row-user-dBlue .x-grid3-hd-row td, .x-grid3-hd-row-user-dBlue .x-grid3-header-offset, .x-grid3-hd-row-user-dBlue .x-grid3-header, .x-grid3-hd-row-user-dBlue .x-grid3-header-inner {font-size: 13px !important; background-color: #271eda !important; color: #fff;}
+.x-grid3-hd-row-user-dBlue .x-grid3-hd-row td {border-left-color: #271eda; border-right-color: #2119b8;}
+
+.x-grid3-hd-row-user-dBlue .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-dBlue .x-panel-tbar .x-toolbar {background-color: #08062e;}
+.x-grid3-hd-row-user-dBlue .x-toolbar div.xtb-text {background-color: #08062e;}
+.x-grid3-hd-row-user-dBlue .x-tbar-page-number {background-color: #08062e !important;}
+
+.x-grid3-hd-row-user-dBlue .x-grid3-scroller, .x-grid3-hd-row-user-dBlue .x-grid3-row {background-color: #02020b; border: none;}
+.x-grid3-hd-row-user-dBlue .x-grid3-row-alt {background-color:#192025; }
+.x-grid3-hd-row-user-dBlue .x-grid3-col.x-grid3-cell {border-left: 1px solid #02020b; border-right: 1px solid #192025; border-bottom: 1px solid #02020b;}
+.x-grid3-hd-row-user-dBlue .x-grid3-row td {color: #FFF;}
+.x-grid3-hd-row-user-dBlue .x-grid3-row-over .x-grid3-cell {background-color: var(--grid-hover-bg, #80b246) !important; color: var(--grid-hover-text, #000) !important;}
+.x-grid3-hd-row-user-dBlue .x-grid3-row-over .x-grid3-cell {border-left: 1px solid #80b246 !important; border-right: 1px solid #628835 !important; border-bottom: 1px solid #80b246 !important;}
+
+.x-grid3-hd-row-user-dBlue .x-grid3-row-selected .x-grid3-cell {background-color: var(--grid-selected-bg, #ff4b45) !important; color: var(--grid-selected-text, #fff) !important;}
+.x-grid3-hd-row-user-dBlue .x-grid3-row-selected .x-grid3-cell {border-left: 1px solid #ff4b45 !important; border-right: 1px solid #f60800 !important; border-bottom: 1px solid #ff4b45 !important;}
+/* standart dBlue*/
+/* standart dRed*/
+/*.x-grid3-hd-row-user-dRed .x-grid3-hd-row td, .x-grid3-hd-row-user-dRed .x-grid3-header-offset, .x-grid3-hd-row-user-dRed .x-grid3-header, .x-grid3-hd-row-user-dRed .x-grid3-header-inner {font-size: 13px !important; background-color: #510239 !important; color: #fff;}
+.x-grid3-hd-row-user-dRed .x-grid3-hd-row td {border-left-color: #7a0051; border-right-color: #2c001d;}
+.x-grid3-hd-row-user-dRed .x-panel-bbar .x-toolbar, .x-grid3-hd-row-user-dRed .x-panel-tbar .x-toolbar {background-color: #510239;}
+.x-grid3-hd-row-user-dRed .x-toolbar div.xtb-text {background-color: #510239;}
+.x-grid3-hd-row-user-dRed .x-tbar-page-number {background-color: #510239 !important;}
+.x-grid3-hd-row-user-dRed .x-grid3-scroller, .x-grid3-hd-row-user-dRed .x-grid3-row {background-color: #600c47; border: none;}
+.x-grid3-hd-row-user-dRed .x-grid3-row-alt {background-color:#75065a;}
+.x-grid3-hd-row-user-dRed .x-grid3-col.x-grid3-cell {border-left: 1px solid #770354; border-right: 1px solid #2b011e; border-bottom: 1px solid #770354;}
+.x-grid3-hd-row-user-dRed .x-grid3-row td {color: #fff;}
+.x-grid3-hd-row-user-dRed .x-grid3-row-over .x-grid3-cell {background-color: var(--grid-hover-bg, #000) !important; color: var(--grid-hover-text, #fff) !important;}
+.x-grid3-hd-row-user-dRed .x-grid3-row-over .x-grid3-cell {border-left: 1px solid #222 !important; border-right: 1px solid #0b0208 !important; border-bottom: 1px solid #000 !important;}
+
+.x-grid3-hd-row-user-dRed .x-grid3-row-selected .x-grid3-cell {background-color: var(--grid-selected-bg, #e7002b) !important; color: var(--grid-selected-text, #fff) !important;}
+.x-grid3-hd-row-user-dRed .x-grid3-row-selected .x-grid3-cell {border-left: 1px solid #ff0f3c !important; border-right: 1px solid #c00024 !important; border-bottom: 1px solid #e7002b !important;}
+/* standart dRed*/
+
+.grid-red-row .x-grid3-cell { background-color: rgba(255, 0, 0, .3) !important; }
+.grid-yellow-row .x-grid3-cell { background-color: rgba(255, 255, 0, .3) !important; }
+.grid-purple-row .x-grid3-cell { background-color: rgba(128, 0, 128, .3) !important; }
+.grid-green-row .x-grid3-cell { background-color: rgba(0, 255, 0, .3) !important; }
+.grid-blue-row .x-grid3-cell { background-color: rgba(0, 0, 255, .3) !important; }
+.grid-silver-row .x-grid3-cell { background-color: rgba(102, 102, 102, .3) !important; }
+
+.grid-red-text .x-grid3-cell {color: #e30b5d;}
+.grid-blue-text .x-grid3-cell {color: #007fff;}
+.grid-green-text .x-grid3-cell {color: #228b22;}
+.grid-yellow-text .x-grid3-cell {color: #ffb300;}
+.grid-592720-text .x-grid3-cell {color: #296c49;}
+/****************/
+img.header-icon-grid {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  margin-top: -10px;
+  margin-left: -10px;
+}
+/****************/
+.x-form-field-wrap .x-form-trigger {
+  background-image    : url(../img/icon/btn_combo_black.png) !important;
+  background-size     : 9px 6px !important;
+  background-repeat   : no-repeat;
+  border-bottom-color : transparent !important;
+  height              : 12px;
+  width               : 15px;
+  top                 : 6px;
+  right               : 0px;
+  opacity             : .5;
+}
+.x-form-field-wrap .x-form-trigger-over {background-position: 0px 0px;}
+.x-trigger-wrap-focus .x-form-trigger {background-position: 0px 0px;}
+.x-form-field-wrap .x-form-trigger-click {background-position: 0px 0px;}
+.x-form-field-wrap .x-form-trigger:hover {
+  background-image: url(../img/icon/btn_combo_black.png) !important;
+  background-repeat: no-repeat;
+  background-size: 9px 6px !important;
+  border-bottom-color: transparent !important;
+  height: 15px;
+  width: 15px;
+  top: 6px;
+  opacity: 1;
+}
+.x-form-field-wrap .x-form-trigger:active {
+  background-image: url(../img/icon/btn_combo_black.png) !important;
+  background-repeat: no-repeat;
+  background-size: 9px 6px !important;
+  border-bottom-color: transparent !important;
+  height: 15px;
+  width: 15px;
+  top: 6px;
+  opacity: 1;
+}
+
+.x-form-field-wrap .x-form-date-trigger {
+  background-image : url(../img/icon/date_black.png) !important;
+  background-size     : 17px 17px !important;
+  height              : 17px !important;
+  width               : 17px !important;
+  top                 : 2px !important;
+  right               : 0px !important;
+}
+
+.x-form-field-wrap .x-form-date-trigger:hover {
+  background-image : url(../img/icon/date_black.png) !important;
+  background-size     : 17px 17px !important;
+}
+
+.x-form-field-wrap .x-form-date-trigger:active {
+  background-image : url(../img/icon/date_black.png) !important;
+  background-size     : 17px 17px !important;
+}
+
+/*.x-trigger-wrap-focus{border: 1px solid #FFC1C1;}*/
+.x-form-item label {
+	color      : #009688;
+  font-style  : normal;
+  font-size   : .8rem;
+  font-family : FelbridgeR;
+  margin      : 0 0 0 5px;
+}
+checkbox.x-form-check-wrap {margin-top: 12px;}
+.x-form-text, textarea.x-form-field {background-color: #FFF;}
+textarea.x-form-field {
+  border: 1px solid #D4EFDD;
+  border-radius: 5px;
+  background-image: none;
+  margin-left: 5px;
+  font-family: sans-serif !important;
+  text-align: left;
+  font-size: .9rem;
+  color: #666;
+}
+/* Grid editor combo setting */
+.x-grid-editor .x-trigger-wrap-focus {border-bottom: none; width: inherit !important;}
+.x-grid-editor .x-form-field-wrap {margin: 9px 4px;}
+
+
+/* Extjs 3.4 Date Picker setting */
+.x-menu .x-date-picker {border-color: #000; width: 250px;}
+.x-date-menu {border-color: #efefef;}
+.ext-webkit table.x-date-inner {width: 250px;}
+
+.x-date-left, .x-date-right {
+    background-image: none;
+    background-color: #f6f6f6;
+    color           : #000;
+    font-family     : 'Material Icons';
+    font-size       : 23px;
+}
+.x-date-right a, .x-date-left a {
+  background-image: none;
+  background-color: #f6f6f6;
+  color: #000;
+  -moz-opacity: 1;
+  opacity: 1;
+  filter: alpha(opacity=100);
+}
+.x-date-right a {padding-right: 8px;}
+.x-date-left a {padding-left: 2px;}
+.x-date-left a:hover, .x-date-right a:hover {color: #E80000;}
+.x-date-left a:before {content: "chevron_left";}
+.x-date-right a:before {content: "chevron_right";}
+
+.x-date-middle {
+  background-image: none;
+  color           : #FFF;
+  background-color: #f6f6f6;
+  font            : bold 11px "sans serif",tahoma,verdana,helvetica;
+  padding         : 0px !important;
+  width           : auto;
+}
+.x-date-middle .x-btn-text {
+		font-size       : 18px;
+		font-family     : Bri;
+		/*font-weight   : bolder;*/
+		background-image: none;
+		color           : #000 !important;
+    background-color: #f6f6f6;
+}
+.x-date-middle .x-btn-ml,
+.x-date-middle .x-btn-mr,
+.x-date-middle .x-btn-tc,
+.x-date-middle .x-btn-tl,
+.x-date-middle .x-btn-tr,
+.x-date-middle .x-btn-bc,
+.x-date-middle .x-btn-bl,
+.x-date-middle .x-btn-br {
+		background-image : none;
+}
+.x-date-middle .x-btn-mc {
+	background-image : none;
+	background-color: #f6f6f6 !important;
+	padding: 10px !important;
+	border: solid 1px #f6f6f6 !important;
+  border: none;
+	width: auto;
+}
+.x-date-middle .x-btn-over .x-btn-mc, .x-date-middle .x-btn-over .x-btn-text {
+  color: #e80000 !important;
+  border-radius: 5px;
+}
+
+.x-date-inner th {
+  background-color: #f6f6f6;
+  background-image: none;
+  border-bottom-color: #A3BAD9;
+  /*font: bolder 14px HelveticaNeue;*/
+  font: 14px HelveticaNeue;
+  color: #acacac;
+}
+.x-date-inner .x-date-selected a {
+  background-image: none;
+  background-color: #eb1478;
+  border-color: #eb1478;
+  border-radius: 5px;
+  padding: 5px;
+  color: #fff;
+}
+.x-date-inner th span {
+    display: block;
+    padding: 5px;
+    padding-right: 7px;
+}
+.x-date-inner a {
+  font: normal 14px HelveticaNeue;
+  color: #000;
+  border: 1px solid transparent;
+  padding: 5px 10px 5px 5px;
+}
+.x-date-inner .x-date-today a {
+  background-color: transparent;
+  border: 1px solid #1a73c9;
+  border-radius: 5px;
+  padding: 5px;
+  color: #000;
+}
+.x-date-inner td {padding: 1px; border: 1px solid transparent;}
+.x-date-inner a:hover, .x-date-inner .x-date-disabled a:hover {
+  color           : #000;
+  background-color: transparent;
+  border          : 1px solid #666;
+  border-radius   : 5px;
+}
+
+.x-date-bottom {
+		border-top-color: #A3BAD9;
+		background-color: #FFF;
+		background-image: none;
+}
+.x-date-bottom .x-btn-text {
+		font-size       : 16px;
+		font-family     : Bri;
+		/*font-weight   : bolder;*/
+		background-image: none;
+		color           : #FFF;
+}
+.x-date-bottom .x-btn-ml,
+.x-date-bottom .x-btn-mr,
+.x-date-bottom .x-btn-tc,
+.x-date-bottom .x-btn-tl,
+.x-date-bottom .x-btn-tr,
+.x-date-bottom .x-btn-bc,
+.x-date-bottom .x-btn-bl,
+.x-date-bottom .x-btn-br {
+		background-image : none;
+}
+.x-date-bottom .x-btn-mc {
+  background-image : none;
+  background-color : #33a2d4 !important;
+  border-radius    : 5px;
+  padding          : 10px !important;
+  width            : auto;
+}
+.x-date-bottom .x-btn-over .x-btn-mc{background-color: #E8194C !important;}
+
+.x-date-mp-btns {
+		background-color: #FFF;
+		background-image:  none;
+}
+.x-date-mp td {font: bolder 16px Bri;}
+.x-date-mp-btns button {
+		border: none !important;
+		/*font: bolder 18px Bri;*/
+    font: 18px Bri;
+		padding: 5px 15px;
+}
+
+.x-date-mp-ok {
+	margin-right     : 3px;
+	color: #FFF !important;
+  background-color: #43a047 !important;
+  border: solid 1px #43a047 !important;
+  border-radius: 5px;
+}
+.x-date-mp-ok:hover {
+  margin-right     : 3px;
+  color            : #FFF !important;
+  background-color : #43a047 !important;
+  opacity          : .8 !important;
+}
+
+.x-date-mp-cancel {
+  color            : #fff !important;
+  background-color : #e53935 !important;
+  border         

@@ -144,6 +144,9 @@ if ($formAccess === null) {
         'stock.card.m.php'          => array('stock.card.php'),
         'supplier.payment.list.print.php' => array('supplier.payment.php'),
         'supplier.payment.print.php'      => array('supplier.payment.php'),
+        'project.payment.list.print.php'  => array('project.payment.php'),
+        'project.payment.print.php'       => array('project.payment.php'),
+        'm.proyek.print.php'              => array('m.proyek.php'),
         'dashboardQ.php'                    => array('dashboard.php'),
         'm.user.roleCRD.php'     => array('m.user.role.php'),
         'm.user.systemCRD.php'   => array('m.user.system.php'),
@@ -155,6 +158,8 @@ if ($formAccess === null) {
         'inventory.status.php'   => array('inventory.recon.php', 'stock.card.php'),
         // Smart GRN Multimodal - AI Vision extraction endpoint
         'smart_grnCRD.php'       => array('smart_grn.php'),
+        'grnCRD.php'             => array('grn.php'),
+        'project_readinessCRD.php' => array('project_readiness.php'),
     );
     $endpointCandidates = array_values(array_unique(array_merge(
         array($urlFile, $cleanUrlFile),

@@ -25,8 +25,10 @@ $appBase = rtrim(BASE_URL, '/') . '/';
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 
+<link rel="stylesheet" href="../css/project.progress.m.css?v=<?= @filemtime(__DIR__ . '/../css/project.progress.m.css') ?: time() ?>">
+<script>document.documentElement.setAttribute('data-theme', localStorage.getItem('app_theme') || 'dark');</script>
 </head>
-<body>
+<body class="pm">
 
 <header>
     <button id="btnBack" class="btn-back hidden">&larr;</button>
@@ -55,7 +57,10 @@ $appBase = rtrim(BASE_URL, '/') . '/';
             <label for="fDate">📅 Tanggal Laporan</label>
             <input type="date" id="fDate">
 
-            <label>📈 Persentase Progress</label>
+            <label for="fTask">🧱 Task Proyek</label>
+            <select id="fTask"></select>
+
+            <label>📈 Progress Task (%)</label>
             <div class="row" style="align-items:center">
                 <input type="range" id="fRange" min="0" max="100" value="0" style="flex:2">
                 <div style="flex:1;text-align:right">
@@ -67,7 +72,7 @@ $appBase = rtrim(BASE_URL, '/') . '/';
             <label for="fNotes">📝 Catatan</label>
             <textarea id="fNotes" rows="3" placeholder="Deskripsi pekerjaan yang sudah selesai..."></textarea>
 
-            <label>📸 Foto Bukti (maks 5)</label>
+            <label>📸 Foto Bukti (wajib, maks 5; foto pertama diperiksa AI)</label>
             <div class="row">
                 <button id="btnPhoto" class="sec" type="button">+ Tambah Foto</button>
                 <button id="btnGps" class="sec" type="button">📍 Lokasi: -</button>
@@ -105,10 +110,6 @@ $appBase = rtrim(BASE_URL, '/') . '/';
 window.formAccess = <?php echo json_encode(intval($_SESSION["FormAccess"] ?? 0)); ?>;
 window.APP_BASE_URL = <?php echo json_encode($appBase); ?>;
 </script>
-<script type="text/javascript" src="<?= htmlspecialchars($appBase, ENT_QUOTES, "UTF-8") ?>js/project.progress.m.js"></script>
-<script>
-const savedTheme = localStorage.getItem('app_theme') || 'dark';
-document.documentElement.setAttribute('data-theme', savedTheme);
-</script>
+<script type="text/javascript" src="<?= htmlspecialchars($appBase, ENT_QUOTES, "UTF-8") ?>js/project.progress.m.js?v=<?= @filemtime(__DIR__ . '/../js/project.progress.m.js') ?: time() ?>"></script>
 </body>
 </html>
