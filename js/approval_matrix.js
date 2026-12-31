@@ -382,3 +382,63 @@ Ext.onReady(function () {
         document.getElementById('approvalDtlContainer').style.display = 'none';
     }
 });
+Ext.onReady(function () {
+    setTimeout(function () {
+        var gc = document.getElementById('divMainGrid'); if (!gc || !gc.parentNode) return;
+        var parent = gc.parentNode;
+        var bar = document.createElement('div'); bar.className = 'apv-tabs';
+        bar.innerHTML = '<button type="button" id="apvTabInbox" class="apv-tab active">📥 Kotak Approval Pengadaan (PR &amp; PO)</button>' +
+                        '<button type="button" id="apvTabRule" class="apv-tab">⚙️ Matriks Approval Berjenjang</button>';
+        var box = document.createElement('div'); box.id = 'apvInboxBox'; box.className = 'apv-box';
+        parent.insertBefore(bar, gc); parent.insertBefore(box, gc);
+
+        function toggleMatrixElems(show) {
+            Array.from(parent.children).forEach(function (el) {
+                if (el === bar || el === box) return;
+                if (!show) { if (el.style.display !== 'none') { el.dataset.prevD = el.style.display || 'block'; el.style.display = 'none'; } }
+                else if (el.dataset.prevD) { el.style.display = el.dataset.prevD === 'block' ? '' : el.dataset.prevD; delete el.dataset.prevD; }
+            });
+        }
+
+        window.actApprovalDoc = function (id, docNo, toStatus) {
+            Ext.Msg.confirm('Konfirmasi Approval', 'Ubah status dokumen <b>' + Ext.util.Format.htmlEncode(docNo) + '</b> menjadi <b>' + toStatus + '</b>?', function (btn) {
+                if (btn !== 'yes') return;
+                Ext.Ajax.request({
+                    url: '../php-crud/poCRD.php', method: 'POST', params: { task: 'change_status', id: id, to: toStatus },
+                    success: function (r) { var res = Ext.decode(r.responseText || '{}'); Ext.Msg.alert(res.success ? 'Sukses' : 'Ditolak Aturan Dokumen', res.message || ''); loadInbox(); }
+                });
+            });
+        };
+
+        function loadInbox() {
+            box.innerHTML = '<div style="padding:14px;color:#38bdf8;">Memuat antrean approval PR &amp; PO...</div>';
+            Ext.Ajax.request({ url: '../php-crud/poCRD.php', params: { task: 'list_pos', limit: 200 }, success: function (r) {
+                var res = Ext.decode(r.responseText || '{}'), all = res.data || [];
+                var pend = all.filter(function (x) { var s = String(x.status || ''); return s === 'Diajukan' || s === 'Submitted' || s === 'PR Submitted' || s === 'Draft'; });
+                var prCnt = pend.filter(function (x) { return String(x.po_number || '').indexOf('PR-') === 0; }).length;
+                var poCnt = pend.length - prCnt;
+                var enc = Ext.util.Format.htmlEncode, fmt = function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); };
+                var tr = !pend.length ? '<tr><td colspan="7" style="padding:18px;text-align:center;color:#94a3b8;">Tidak ada antrean PR maupun PO yang menunggu persetujuan.</td></tr>' : pend.map(function (x) {
+                    var isPr = String(x.po_number || '').indexOf('PR-') === 0;
+                    var badge = isPr ? '<span style="padding:2px 8px;border-radius:999px;background:rgba(168,85,247,0.18);border:1px solid #a855f7;color:#d8b4fe;font-size:11px;font-weight:700;">PR</span>'
+                                     : '<span style="padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.18);border:1px solid #38bdf8;color:#7dd3fc;font-size:11px;font-weight:700;">PO</span>';
+                    var canAct = String(x.status) === 'Diajukan' || String(x.status) === 'Submitted' || String(x.status) === 'PR Submitted';
+                    var btns = canAct
+                        ? '<button type="button" onclick="actApprovalDoc(' + x.id + ',\'' + enc(x.po_number) + '\',\'Disetujui\')" style="background:#16a34a;color:#fff;border:0;padding:4px 10px;border-radius:4px;cursor:pointer;font-weight:700;font-size:11.5px;">✔ Approve</button> ' +
+                          '<button type="button" onclick="actApprovalDoc(' + x.id + ',\'' + enc(x.po_number) + '\',\'Dibatalkan\')" style="background:#dc2626;color:#fff;border:0;padding:4px 8px;border-radius:4px;cursor:pointer;font-size:11.5px;">✖ Tolak</button>'
+                        : '<span style="font-size:11px;color:#94a3b8;">Menunggu Diajukan</span>';
+                    return '<tr><td>' + badge + ' <b>' + enc(x.po_number) + '</b></td><td>' + enc(x.project_name || '-') + '</td><td>' + enc(x.supplier_name || '-') + '</td><td>' + enc(x.po_date || '-') + '</td><td style="text-align:right;font-weight:700;">Rp ' + fmt(x.grand_total || x.total_amount || 0) + '</td><td style="text-align:center;"><b>' + enc(x.status) + '</b></td><td style="text-align:center;">' + btns + '</td></tr>';
+                }).join('');
+                box.innerHTML = '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">' +
+                    '<div><b style="font-size:14.5px;color:#38bdf8;">📥 Kotak Approval Terpadu (PR &amp; PO)</b><div style="font-size:12px;color:#94a3b8;">Antrean PR: <b style="color:#d8b4fe;">' + prCnt + '</b> &bull; Antrean PO: <b style="color:#7dd3fc;">' + poCnt + '</b> &bull; Aturan validasi tetap berjalan sesuai jenis dokumen</div></div>' +
+                    '<div style="display:flex;gap:8px;"><button type="button" id="apvRefBtn" class="apv-tab active" style="padding:5px 12px;font-size:12px;">🔄 Refresh</button><a href="router?id=24" target="_blank" class="apv-tab" style="padding:5px 12px;font-size:12px;text-decoration:none;">Buka Modul PO/PR (id=24) ↗</a></div></div>' +
+                    '<div style="overflow-x:auto;max-height:420px;"><table class="apv-tbl"><thead><tr><th>Jenis &amp; No. Dokumen</th><th>Proyek</th><th>Supplier</th><th>Tanggal</th><th style="text-align:right;">Total Nilai</th><th style="text-align:center;">Status</th><th style="text-align:center;">Keputusan</th></tr></thead><tbody>' + tr + '</tbody></table></div>';
+                document.getElementById('apvRefBtn').onclick = loadInbox;
+            }});
+        }
+
+        document.getElementById('apvTabInbox').onclick = function () { this.className = 'apv-tab active'; document.getElementById('apvTabRule').className = 'apv-tab'; toggleMatrixElems(false); box.style.display = 'block'; loadInbox(); };
+        document.getElementById('apvTabRule').onclick = function () { this.className = 'apv-tab active'; document.getElementById('apvTabInbox').className = 'apv-tab'; toggleMatrixElems(true); box.style.display = 'none'; };
+        toggleMatrixElems(false); loadInbox();
+    }, 150);
+});
