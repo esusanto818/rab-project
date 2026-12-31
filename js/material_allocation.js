@@ -525,7 +525,7 @@ Ext.onReady(function () {
                             mainDs.reload();
                             if (prItems.length > 0) {
                                 sessionStorage.setItem('pr_draft_from_allocation', Ext.util.JSON.encode({ project_id: detectedProjectId, project_name: detectedProjectName || '', notes: '[AUTO-ALLOCATE] Kekurangan dari Smart Alokasi (' + (detectedProjectName || '') + ')', items: prItems }));
-                                Ext.Msg.alert('Alokasi Tersimpan & Perlu PR', (res.message || 'Alokasi tersimpan.') + '<br><br>Terdapat <b>' + prItems.length + ' item kurang stok</b>. Klik <b>OK</b> untuk masuk ke Purchase Requisition (PR).', function () { window.location.href = 'router?id=138&project_id=' + detectedProjectId; });
+                                Ext.Msg.alert('Alokasi Tersimpan & Perlu PR', (res.message || 'Alokasi tersimpan.') + '<br><br>Terdapat <b>' + prItems.length + ' item kurang stok</b>. Klik <b>OK</b> untuk masuk ke Purchase Requisition (PR).', function () { window.location.href = 'router?id=24&project_id=' + detectedProjectId; });
                             } else {
                                 Ext.Msg.alert('Sukses', res.message || 'Semua stok teralokasi.', function () { smartAllocWin.hide(); });
                             }
@@ -615,7 +615,7 @@ Ext.onReady(function () {
         var rows = window._mpLastRows || [], chosen = [];
         document.querySelectorAll('.mp-chk:checked').forEach(function (c) { var it = rows[parseInt(c.getAttribute('data-idx'), 10)]; if (it) chosen.push(it); });
         if (!chosen.length) { Ext.Msg.alert('Peringatan', 'Centang minimal 1 material untuk diterbitkan PR/PO.'); return; }
-        window.open('router?id=138&project_id=' + pid, '_blank');
+        window.open('router?id=24&project_id=' + pid, '_blank');
     }
 
     function toggleAllocElems(show) { Array.from(parent.children).forEach(function(el){ if(el===bar || el===box) return; if(!show){ if(el.style.display!=='none'){ el.dataset.prevDisp = el.style.display || 'block'; el.style.display = 'none'; } } else if(el.dataset.prevDisp){ el.style.display = el.dataset.prevDisp === 'block' ? '' : el.dataset.prevDisp; delete el.dataset.prevDisp; } }); }
