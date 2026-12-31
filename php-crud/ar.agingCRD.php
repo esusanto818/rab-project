@@ -252,13 +252,13 @@ try {
             $q = trim((string)($_REQUEST['query'] ?? ''));
             $sql = "SELECT si.id, si.invoice_no, si.invoice_date, si.due_date, COALESCE(si.total_amount,0) AS total_amount,
                            COALESCE(si.paid_amount,0) AS paid_amount, GREATEST(COALESCE(si.total_amount,0)-COALESCE(si.paid_amount,0),0) AS outstanding,
-                           si.status, COALESCE(sc.contract_no,'-') AS contract_no, COALESCE(p.name,'-') AS project_name,
-                           COALESCE(v.supplier_name, v.name, 'Subkontraktor') AS subcon_name
+                           si.status, COALESCE(sc.spk_no,'-') AS contract_no, COALESCE(p.name,'-') AS project_name,
+                           COALESCE(v.supplier_name, 'Subkontraktor') AS subcon_name
                       FROM public.subcon_invoices si
                       LEFT JOIN public.subcon_contracts sc ON sc.id = si.contract_id
                       LEFT JOIN public.projects p ON p.id = sc.project_id
-                      LEFT JOIN public.suppliers v ON v.id = sc.supplier_id
-                     WHERE (:q = '' OR si.invoice_no ILIKE :ql OR p.name ILIKE :ql OR COALESCE(v.supplier_name,v.name,'') ILIKE :ql)
+                      LEFT JOIN public.suppliers v ON v.id = sc.subcontractor_id
+                     WHERE (:q = '' OR si.invoice_no ILIKE :ql OR p.name ILIKE :ql OR COALESCE(v.supplier_name,'') ILIKE :ql)
                      ORDER BY si.invoice_date DESC, si.id DESC";
             $st = $db->prepare($sql); $st->execute([':q' => $q, ':ql' => "%{$q}%"]);
             $rows = $st->fetchAll(PDO::FETCH_ASSOC);
