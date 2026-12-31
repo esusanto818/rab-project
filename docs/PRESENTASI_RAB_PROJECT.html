@@ -1,0 +1,115 @@
+
+<!-- SLIDE 4 -->
+<section class="slide">
+  <div><div class="kicker">SENJATA #1 — PENGENDALIAN MATERIAL &amp; GUDANG</div><h2>Benteng <span class="grad">Anti-Kebocoran Material</span> &amp; WMS FIFO</h2></div>
+  <div class="grid2">
+    <div class="card"><h3>🛡️ Hard-Lock Plafon RAB</h3><p>Total anggaran RAB dilarang melebihi nilai kontrak. Penambahan volume hanya dapat dilakukan melalui dokumen <strong>Adendum / Variation Order (VO)</strong> yang disetujui.</p></div>
+    <div class="card"><h3>📋 SPK-Gated &amp; Payment-Gated Issuing</h3><p>Kuota SPK terbuka proporsional sesuai pembayaran termin klien (<code>% Bayar × 2</code>). Dropdown pengeluaran gudang hanya menampilkan item yang terdaftar di SPK terbit.</p></div>
+    <div class="card"><h3>🏭 Pelacakan FIFO &amp; Lokasi Bin / Rak</h3><p>Setiap penerimaan (<em>W/H Receiving</em>) dan pengeluaran (<em>Warehouse Issuing</em>) dicatat hingga level rak penyimpanan (mis. <code>A1-01</code>) dengan valuasi HPP FIFO otomatis.</p></div>
+    <div class="card"><h3>🔄 Material Leftover (Retur Sisa Lapangan)</h3><p>Sisa material proyek yang dikembalikan ke rak gudang otomatis menambah stok fisik, mengurangi realisasi pemakaian proyek, dan membuat jurnal balik persediaan.</p></div>
+  </div>
+</section>
+
+<!-- SLIDE 5 -->
+<section class="slide">
+  <div><div class="kicker">SENJATA #2 — KENDALI WAKTU, BIAYA &amp; KONTRAK</div><h2>Keputusan Direksi Berbasis <span class="grad">Data Real-Time</span>, Bukan Perkiraan</h2></div>
+  <div class="grid2">
+    <div class="card"><h3>📈 Kurva-S &amp; Gantt Chart WBS</h3><p>Membandingkan <strong>Rencana Kumulatif (%)</strong> vs <strong>Realisasi Fisik (%)</strong> dan <strong>Serapan Biaya (%)</strong> per minggu/bulan, lengkap dengan timeline jadwal pekerjaan dan penanda SPK.</p></div>
+    <div class="card"><h3>⚖️ Earned Value Management (SPI, CPI, EAC)</h3><p>Menghitung otomatis indeks jadwal (<code>SPI</code>), efisiensi biaya (<code>CPI</code>), dan estimasi biaya akhir proyek (<code>EAC</code>) langsung dari transaksi aktual tanpa rekap manual.</p></div>
+    <div class="card"><h3>🏦 Buku Besar Arus Kas Proyek (Cashflow)</h3><p>Memantau arus kas masuk (pelunasan termin &amp; retur material) vs arus kas keluar (pengeluaran gudang, pembayaran subkon, &amp; petty cash) per proyek secara real-time.</p></div>
+    <div class="card"><h3>📑 Adendum / VO &amp; Pelepasan Retensi</h3><p>Persetujuan VO otomatis memperbarui nilai kontrak &amp; tanggal selesai proyek. Pelepasan retensi masa pemeliharaan otomatis menerbitkan invoice tagihan baru + jurnal.</p></div>
+  </div>
+</section>
+
+<!-- SLIDE 6 -->
+<section class="slide">
+  <div><div class="kicker">SENJATA #3 — DIGITALISASI LAPANGAN &amp; AI</div><h2>Mobile <span class="grad2">Daily Site Report</span> &amp; Validasi Foto <span class="grad">AI Vision</span></h2></div>
+  <div class="grid2">
+    <div class="card">
+      <h3>📱 PWA Offline-First untuk Pelaksana Lapangan</h3>
+      <ul>
+        <li><strong>Tetap Jalan Tanpa Sinyal:</strong> Klaim progres &amp; foto tersimpan di perangkat (IndexedDB) dan terkirim otomatis saat sinyal tersedia.</li>
+        <li><strong>Auto-Weather GPS &amp; Jam Terhenti:</strong> Mengambil suhu &amp; kondisi cuaca otomatis dari koordinat GPS + pencatatan jam keterlambatan hujan.</li>
+        <li><strong>Stepper Tenaga Kerja &amp; K3:</strong> Pencatatan cepat jumlah Tukang, Kenek, Mandor, checklist APD K3, peralatan, &amp; cetak <strong>PDF Laporan Harian</strong>.</li>
+      </ul>
+    </div>
+    <div class="card" style="border-color:#10b981;">
+      <h3 style="color:#10b981;">🤖 Pra-Analisa Foto vs Task (AI Vision)</h3>
+      <p style="margin-bottom:12px;">Sebelum klaim disimpan, AI Vision memeriksa apakah foto bukti benar-benar sesuai dengan pekerjaan yang dilaporkan:</p>
+      <div style="background:#051525;border:1px solid #10b981;border-radius:10px;padding:14px;font-size:13px;color:#a7f3d0;">
+        <strong>✔ FOTO SESUAI TASK (Atap &amp; Penutup)</strong><br>
+        <em>Terdeteksi: Pemasangan insulasi aluminium foil dan rangka atap baja ringan sesuai dengan pekerjaan yang dilaporkan.</em>
+      </div>
+      <p style="margin-top:10px;font-size:13px;color:#fca5a5;">⚠ Jika foto tidak relevan (mis. foto galian untuk task pengecatan), sistem otomatis menolak klaim (0%).</p>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 7 -->
+<section class="slide">
+  <div><div class="kicker">SENJATA #4 — ZERO-MANUAL ACCOUNTING</div><h2>Operasional Jalan, <span class="grad">Jurnal Akuntansi Terbentuk Otomatis 100%</span></h2></div>
+  <table>
+    <thead><tr><th>Modul Transaksi</th><th>Dokumen</th><th>Jurnal Otomatis (Debit / Kredit)</th><th>Dampak Laporan Keuangan</th></tr></thead>
+    <tbody>
+      <tr><td><strong>W/H Receiving</strong></td><td><code>WHR-...</code></td><td>Dr 1500 Persediaan / Cr 2600 GRN Clearing</td><td>Nilai stok gudang bertambah akurat (FIFO)</td></tr>
+      <tr><td><strong>Warehouse Issuing</strong></td><td><code>GI-...</code></td><td>Dr 1700 WIP Proyek / Cr 1500 Persediaan</td><td>Biaya material langsung tercatat ke proyek</td></tr>
+      <tr><td><strong>Material Leftover</strong></td><td><code>MLO-...</code></td><td>Dr 1500 Persediaan / Cr 1700 WIP Proyek</td><td>Retur sisa otomatis mengurangi biaya proyek</td></tr>
+      <tr><td><strong>Subkon &amp; Petty Cash</strong></td><td><code>SKP / PC</code></td><td>Dr 1700 WIP Proyek / Cr Hutang Subkon / Kas</td><td>Seluruh biaya non-material &amp; lapangan tercatat</td></tr>
+      <tr><td><strong>Termin &amp; Retensi</strong></td><td><code>INV / PPAY</code></td><td>Dr Piutang / Cr Pendapatan &amp; PPN Keluaran</td><td>Laba Rugi per proyek &amp; Neraca real-time</td></tr>
+    </tbody>
+  </table>
+  <div class="card"><p>✓ Dilengkapi proteksi anti-duplikasi jurnal, penguncian akun kontrol (AR &amp; Persediaan), serta <em>drill-down</em> langsung dari Neraca &amp; Laba Rugi ke Buku Besar (General Ledger).</p></div>
+</section>
+
+<!-- SLIDE 8 -->
+<section class="slide">
+  <div><div class="kicker">PERBANDINGAN NILAI INVESTASI</div><h2>Mengapa Kontraktor Memilih <span class="grad">RAB-PROJECT</span>?</h2></div>
+  <table>
+    <thead><tr><th>Kriteria Evaluasi</th><th style="color:#10b981;">RAB-PROJECT</th><th>Akuntansi Umum + Excel</th><th>ERP Konstruksi Impor</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Kontrol Kebocoran Material</strong></td><td style="color:#10b981;font-weight:700;">✓ Hard-Lock (SPK, DP &amp; Progres)</td><td>❌ Manual &amp; Rawan Selisih</td><td>⚠ Butuh Kustomisasi Mahal</td></tr>
+      <tr><td><strong>Kurva-S, EVM &amp; Cashflow Proyek</strong></td><td style="color:#10b981;font-weight:700;">✓ Otomatis dari Transaksi Harian</td><td>❌ Rekap Manual di Excel</td><td>⚠ Sebagian Modul Tambahan</td></tr>
+      <tr><td><strong>Mobile Field + AI Vision + Cuaca</strong></td><td style="color:#10b981;font-weight:700;">✓ Tersedia (PWA Offline + AI)</td><td>❌ Tidak Ada</td><td>❌ Tidak Ada</td></tr>
+      <tr><td><strong>Kesesuaian Pajak &amp; Alur SPK ID</strong></td><td style="color:#10b981;font-weight:700;">✓ 100% Konteks Indonesia</td><td>✓ Pajak Umum</td><td>⚠ Perlu Penyesuaian</td></tr>
+      <tr><td><strong>Waktu Implementasi</strong></td><td style="color:#10b981;font-weight:700;">✓ Cepat (1–2 Minggu Siap Pakai)</td><td>✓ Cepat (Hanya Keuangan)</td><td>❌ Lama (3–6 Bulan)</td></tr>
+      <tr><td><strong>Skema Biaya &amp; Kepemilikan</strong></td><td style="color:#10b981;font-weight:700;">✓ Self-Hosted (Bebas Tambah User)</td><td>⚠ Langganan per User/Bulan</td><td>❌ Lisensi Ratusan Juta</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- SLIDE 9 -->
+<section class="slide">
+  <div><div class="kicker">IMPLEMENTASI CEPAT &amp; LANGKAH SELANJUTNYA</div><h2>Siap Digunakan dalam <span class="grad">1–2 Minggu</span> Tanpa Mengganggu Proyek Berjalan</h2></div>
+  <div class="grid3">
+    <div class="card"><h3>Minggu 1: Setup &amp; Migrasi</h3><p>Konfigurasi COA, aturan jurnal otomatis (<em>Fiscal Config</em>), master gudang/rak, serta impor data awal proyek, RAB, &amp; material.</p></div>
+    <div class="card"><h3>Minggu 2: Pelatihan per Peran</h3><p>Pelatihan terfokus untuk Estimator/QS (RAB &amp; SPK), Logistik/Gudang (PO, GRN, FIFO), Pelaksana Lapangan (Mobile AI), &amp; Finance.</p></div>
+    <div class="card"><h3>Go-Live &amp; Pendampingan</h3><p>Pendampingan langsung transaksi proyek berjalan hingga laporan keuangan pertama terbit seimbang + dukungan teknis lokal.</p></div>
+  </div>
+  <div class="card" style="background:linear-gradient(90deg, rgba(34,211,238,0.16), rgba(243,156,18,0.16));border-color:#22d3ee;text-align:center;">
+    <h3 style="font-size:22px;margin-bottom:6px;">Jadwalkan Sesi Demo Langsung dengan Data Proyek Anda</h3>
+    <p style="font-size:16px;color:#fff;">📧 <strong>eddy.dev1302@gmail.com</strong> &nbsp;|&nbsp; 💬 <strong>+62 812-3178-8177</strong> &nbsp;|&nbsp; 📍 Sidoarjo, Jawa Timur, Indonesia</p>
+  </div>
+</section>
+
+</div>
+<div class="nav">
+  <button onclick="go(-1)">◀ Prev</button>
+  <span id="pg">1 / 9</span>
+  <button onclick="go(1)">Next ▶</button>
+  <button onclick="window.print()" style="background:#f39c12;">🖨️ PDF</button>
+</div>
+<script>
+  let idx = 0; const slides = document.querySelectorAll('.slide');
+  function go(d) {
+    slides[idx].classList.remove('active');
+    idx = (idx + d + slides.length) % slides.length;
+    slides[idx].classList.add('active');
+    document.getElementById('pg').textContent = (idx + 1) + ' / ' + slides.length;
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ') go(1);
+    if (e.key === 'ArrowLeft') go(-1);
+  });
+</script>
+</body>
+</html>
