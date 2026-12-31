@@ -22,7 +22,7 @@ Ext.onReady(function () {
     // CSS Tombol Ikon Aksi Satu Baris
     /* [CSS-UNIFIED] Style dipindahkan ke css/app-theme.css */
 
-    document.getElementById("mainHeaderText").innerHTML = "Progress <em>Proyek</em>";
+    document.getElementById("mainHeaderText").innerHTML = "Progress <em>Proyek &amp; Subkon</em>";
 
     var APP_BASE_URL = window.APP_BASE_URL || '/';
   var CRD = APP_BASE_URL + 'php-crud/project.progressCRD.php';
@@ -685,6 +685,8 @@ Ext.onReady(function () {
         }});
     }
 
-    document.getElementById('pgTabInt').onclick = function () { this.className = 'pg-tab active'; document.getElementById('pgTabSub').className = 'pg-tab'; gc.style.display = 'block'; subBox.style.display = 'none'; };
-    document.getElementById('pgTabSub').onclick = function () { this.className = 'pg-tab active'; document.getElementById('pgTabInt').className = 'pg-tab'; gc.style.display = 'none'; subBox.style.display = 'block'; loadSubconInspections(); };
+    function togglePgMain(show){ document.querySelectorAll('.pg-kpi-strip,.pg-split-wrap,.pr-kpi-strip,.pr-split-wrap,#divMainGrid').forEach(function(el){ if(el.id!=='pgSubconBox') el.style.display = show ? '' : 'none'; }); }
+    document.getElementById('pgTabInt').onclick = function () { this.className = 'pg-tab active'; document.getElementById('pgTabSub').className = 'pg-tab'; togglePgMain(true); subBox.style.display = 'none'; };
+    document.getElementById('pgTabSub').onclick = function () { this.className = 'pg-tab active'; function togglePgMain(show){ document.querySelectorAll('.pg-kpi-strip,.pg-split-wrap,.pr-kpi-strip,.pr-split-wrap,#divMainGrid').forEach(function(el){ if(el.id!=='pgSubconBox') el.style.display = show ? '' : 'none'; }); }
+    document.getElementById('pgTabInt').className = 'pg-tab'; togglePgMain(false); subBox.style.display = 'block'; loadSubconInspections(); };
 })();

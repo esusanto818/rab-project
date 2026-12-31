@@ -618,8 +618,8 @@ Ext.onReady(function () {
         window.open('router?id=138&project_id=' + pid, '_blank');
     }
 
-    function toggleAllocElems(show) { document.querySelectorAll('.al-proj-bar,.al-kpi-strip,.al-split-wrap,.pr-kpi-strip,.pr-split-wrap,#divMainGrid').forEach(function(el){ if(el.id!=='mpPlanContainer') el.style.display = show ? '' : 'none'; }); }
+    function toggleAllocElems(show) { Array.from(parent.children).forEach(function(el){ if(el===bar || el===box) return; if(!show){ if(el.style.display!=='none'){ el.dataset.prevDisp = el.style.display || 'block'; el.style.display = 'none'; } } else if(el.dataset.prevDisp){ el.style.display = el.dataset.prevDisp === 'block' ? '' : el.dataset.prevDisp; delete el.dataset.prevDisp; } }); }
     document.getElementById('mpTabAlloc').onclick = function () { this.className = 'mp-tab active'; document.getElementById('mpTabPlan').className = 'mp-tab'; toggleAllocElems(true); box.style.display = 'none'; };
-    document.getElementById('mpTabPlan').onclick = function () { this.className = 'mp-tab active'; function toggleAllocElems(show) { document.querySelectorAll('.al-proj-bar,.al-kpi-strip,.al-split-wrap,.pr-kpi-strip,.pr-split-wrap,#divMainGrid').forEach(function(el){ if(el.id!=='mpPlanContainer') el.style.display = show ? '' : 'none'; }); }
+    document.getElementById('mpTabPlan').onclick = function () { this.className = 'mp-tab active'; function toggleAllocElems(show) { Array.from(parent.children).forEach(function(el){ if(el===bar || el===box) return; if(!show){ if(el.style.display!=='none'){ el.dataset.prevDisp = el.style.display || 'block'; el.style.display = 'none'; } } else if(el.dataset.prevDisp){ el.style.display = el.dataset.prevDisp === 'block' ? '' : el.dataset.prevDisp; delete el.dataset.prevDisp; } }); }
     document.getElementById('mpTabAlloc').className = 'mp-tab'; toggleAllocElems(false); box.style.display = 'block'; loadPlanningTab(); };
 })();
