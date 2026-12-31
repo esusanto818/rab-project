@@ -22,28 +22,7 @@
                   Tidak ada lagi tombol cetak saat status prepared (surat jalan dicetak setelah barang dikonfirmasi dikirim).
 */
 
-    // [NEW] Tombol Lihat Alokasi Proyek
-    function addAllocationToolbar() {
-        var tb = document.createElement('div');
-        tb.style.cssText = 'padding: 5px; margin-bottom: 5px; border-bottom: 1px solid #ccc;';
 
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.innerHTML = 'Lihat Alokasi Proyek';
-        btn.onclick = function() {
-            if (dataRecord && dataRecord.issue_type === 'PROJECT' && dataRecord.project_id) {
-                window.open('router?id=176&project_id=' + dataRecord.project_id, '_blank');
-            } else {
-                showErr('Pilih issue jenis "Proyek" yang memiliki data proyek.');
-            }
-        };
-        tb.appendChild(btn);
-
-        var gridContainer = document.getElementById('divMainGrid');
-        if (gridContainer && gridContainer.parentNode) {
-            gridContainer.parentNode.insertBefore(tb, gridContainer);
-        }
-    }
 
     // [NEW] Cek URL params untuk auto-load
     function checkAutoLoad() {
@@ -82,7 +61,6 @@
 
 Ext.onReady(function () {
     Ext.QuickTips.init();
-    addAllocationToolbar();
     checkAutoLoad();
     // [NEW] gaya dialog konfirmasi pengiriman agar terbaca di tema gelap
     /* [CSS-UNIFIED] Style dipindahkan ke css/app-theme.css */
@@ -105,9 +83,28 @@ Ext.onReady(function () {
     var EPS = 0.00005;       // toleransi qty
 
     var dataRecord = null;   // baris issue terpilih di grid utama
+    function addAllocationToolbar() {
+        var tb = document.createElement('div');
+        tb.style.cssText = 'padding: 6px 4px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px;';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.innerHTML = 'Lihat Alokasi Proyek';
+        btn.style.cssText = 'padding: 5px 12px; border-radius: 5px; cursor: pointer; font-weight: 600;';
+        btn.onclick = function() {
+            if (dataRecord && (dataRecord.issue_type === 'PROJECT' || !dataRecord.issue_type) && dataRecord.project_id) {
+                window.open('router?id=176&project_id=' + dataRecord.project_id, '_blank');
+            } else {
+                showErr('Klik salah satu baris issue jenis "Proyek" di tabel terlebih dahulu.');
+            }
+        };
+        tb.appendChild(btn);
+        var gc = document.getElementById('divMainGrid');
+        if (gc && gc.parentNode) { gc.parentNode.insertBefore(tb, gc); }
+    }
+    addAllocationToolbar();
     var hdrForm = null, matBar = null;
     var fProject, fWh, fDate, fMandor, fRemark, fMat;
-    var fSpk;                // [SPK][NEW] pilihan SPK (wajib untuk issue ke proyek)
+    var fSpk, fSpkTask;                // [SPK][NEW] pilihan SPK (wajib untuk issue ke proyek)
 
     function getFormAccess() {
         return (typeof formAccess !== 'undefined') ? formAccess : (window.formAccess || 0);
@@ -589,6 +586,7 @@ Ext.onReady(function () {
         url: CRD, baseParams: { action: 'lookup_spk' }, root: 'data', fields: ['id', 'spk_no', 'foreman', 'label'],
         listeners: { exception: storeError }
     });
+    var spkTaskDs = new Ext.data.JsonStore({ url: CRD, baseParams: { action: 'lookup_spk_tasks' }, root: 'data', fields: ['id', 'task_name', 'status', 'label'], listeners: { exception: storeError } });
     var warehouseDs = new Ext.data.JsonStore({
         url: CRD, baseParams: { action: 'lookup_warehouses' }, root: 'data', fields: ['id', 'code', 'name'],
         listeners: { exception: storeError }
@@ -718,6 +716,8 @@ Ext.onReady(function () {
 
     (function injectExtraUI() {
         var g = document.getElementById('editorFormGrid');
+        var oldMain = document.getElementById('editorFormMain');
+        if (oldMain) { oldMain.style.display = 'none'; }
         if (g && !document.getElementById('whHdrForm')) {
             var hdr = document.createElement('div');
             hdr.id = 'whHdrForm';
@@ -750,11 +750,12 @@ Ext.onReady(function () {
             triggerAction: 'all', forceSelection: true, allowBlank: false, anchor: '95%', emptyText: 'Pilih proyek dulu (SPK Diterbitkan)',
             listeners: {
                 select: function (combo, rec) {
-                    itemDs.removeAll(); fMat.clearValue();
-                    if (rec && !fMandor.getValue()) { fMandor.setValue(rec.get('foreman') || ''); }      // mandor default dari SPK
+                    itemDs.removeAll(); fMat.clearValue(); if (fSpkTask) { fSpkTask.clearValue(); spkTaskDs.removeAll(); }
+                    if (rec) { spkTaskDs.load({ params: { spk_id: rec.get('id') } }); if (!fMandor.getValue()) { fMandor.setValue(rec.get('foreman') || ''); } }      // mandor default dari SPK
                 }
             }
         });
+        fSpkTask = new myComboField({ fieldLabel: 'Task SPK', store: spkTaskDs, displayField: 'label', valueField: 'id', mode: 'local', triggerAction: 'all', forceSelection: false, allowBlank: true, anchor: '95%', emptyText: 'Semua Task SPK (opsional pilih 1 task)', listeners: { select: function () { itemDs.removeAll(); fMat.clearValue(); } } });
         fDate = new Ext.form.DateField({ fieldLabel: 'Tanggal', format: 'd/m/Y', value: new Date(), allowBlank: false, width: 120 });
         fMandor = new myTextField({ fieldLabel: 'Mandor Penerima', anchor: '95%' });
         fRemark = new myTextField({ fieldLabel: 'Catatan', anchor: '95%' });
@@ -767,7 +768,7 @@ Ext.onReady(function () {
             border: false,
             layout: 'column',
             bodyStyle: 'padding:4px 2px 0 2px',
-            items: [col(0.5, [fProject, fSpk, fWh]), col(0.5, [fDate, fMandor, fRemark])]
+            items: [col(0.5, [fProject, fSpk, fSpkTask, fWh]), col(0.5, [fDate, fMandor, fRemark])]
         });
 
         fMat = new myComboField({
@@ -782,7 +783,8 @@ Ext.onReady(function () {
                     if (!fSpk.getValue()) { showErr('Pilih SPK terlebih dahulu.'); return false; }                 // [SPK]
                     materialDs.baseParams.project_id = fProject.getValue();
                     materialDs.baseParams.warehouse_id = fWh.getValue();
-                    materialDs.baseParams.spk_id = fSpk.getValue();                                                  // [SPK]
+                    materialDs.baseParams.spk_id = fSpk.getValue();
+                    materialDs.baseParams.task_id = fSpkTask ? (fSpkTask.getValue() || 0) : 0;                                                  // [SPK]
                 }
             }
         });
@@ -790,20 +792,27 @@ Ext.onReady(function () {
             renderTo: 'whMatBar',
             border: false,
             autoHeight: true,
-            layout: 'column',
-            bodyStyle: 'padding:2px',
+            bodyStyle: 'padding:6px 2px 4px 2px',
             items: [
-                { columnWidth: 0.35, layout: 'form', border: false, hideLabels: true, items: [fMat] },
-                { width: 142, border: false, bodyStyle: 'padding-left:6px',
-                  items: [new Ext.Button({ text: '+ Tambah Material', autoWidth: true, handler: addMaterial })] },
-                { width: 142, border: false, bodyStyle: 'padding-left:6px',
-                  items: [new Ext.Button({ text: '+ Semua Material', autoWidth: true, handler: addAllMaterials })] },
-                { width: 138, border: false, bodyStyle: 'padding-left:6px',
-                  items: [new Ext.Button({ text: 'History SPK', autoWidth: true, handler: showSpkHistory })] },
-                { columnWidth: 0.30, border: false, bodyStyle: 'padding:2px 0 0 8px; font-size:11px',
-                  html: 'Batas issue = min(stok gudang, RAB +5% - sudah di-issue). Qty melewati RAB (tapi masih +5%) ditandai allowance.' }
+                {
+                    layout: 'column', border: false,
+                    items: [
+                        { columnWidth: 1, layout: 'form', border: false, hideLabels: true, items: [fMat] },
+                        { width: 410, border: false, bodyStyle: 'padding-left:8px',
+                          html: '<div style="display:flex;gap:6px;align-items:center;"><button type="button" id="btnWhAddMat" style="height:26px;padding:0 12px;background:#0284c7;color:#fff;border:none;border-radius:4px;font-weight:600;cursor:pointer;">+ Tambah Material</button><button type="button" id="btnWhAddAll" style="height:26px;padding:0 12px;background:#0d9488;color:#fff;border:none;border-radius:4px;font-weight:600;cursor:pointer;">+ Semua Material</button><button type="button" id="btnWhHistSpk" style="height:26px;padding:0 12px;background:#334155;color:#fff;border:1px solid #475569;border-radius:4px;font-weight:600;cursor:pointer;">History SPK</button></div>' }
+                    ]
+                },
+                {
+                    border: false, bodyStyle: 'padding:4px 2px 2px 2px; font-size:11px; opacity:0.85',
+                    html: 'Batas issue = min(stok gudang, RAB +5% - sudah di-issue). Qty melewati RAB (tapi masih +5%) ditandai allowance.'
+                }
             ]
         });
+        setTimeout(function(){
+            var b1 = document.getElementById('btnWhAddMat'); if (b1) b1.onclick = addMaterial;
+            var b2 = document.getElementById('btnWhAddAll'); if (b2) b2.onclick = addAllMaterials;
+            var b3 = document.getElementById('btnWhHistSpk'); if (b3) b3.onclick = showSpkHistory;
+        }, 50);
     }
 
     function showSpkHistory() {
@@ -841,7 +850,7 @@ Ext.onReady(function () {
         Ext.Ajax.request({
             url: CRD,
             method: 'POST',
-            params: { action: 'lookup_materials', project_id: pid, warehouse_id: wid, spk_id: spkId, query: '' },
+            params: { action: 'lookup_materials', project_id: pid, warehouse_id: wid, spk_id: spkId, task_id: (fSpkTask ? (fSpkTask.getValue() || 0) : 0), query: '' },
             success: function (resp) {
                 var res;
                 try {
@@ -884,8 +893,7 @@ Ext.onReady(function () {
     }
 
     function onProjectChange() {
-        fSpk.clearValue();                                                    // [SPK] muat SPK Diterbitkan milik proyek ini
-        spkDs.removeAll();
+        fSpk.clearValue(); spkDs.removeAll(); if (fSpkTask) { fSpkTask.clearValue(); spkTaskDs.removeAll(); }
         spkDs.load({ params: { project_id: fProject.getValue() } });
         fWh.clearValue();
         itemDs.removeAll();
@@ -933,7 +941,7 @@ Ext.onReady(function () {
         warehouseDs.removeAll();
         fMat.clearValue();
         fDate.setValue(new Date()); fMandor.setValue(''); fRemark.setValue('');
-        fSpk.clearValue(); spkDs.removeAll();       // [SPK]
+        fSpk.clearValue(); spkDs.removeAll(); if (fSpkTask) { fSpkTask.clearValue(); spkTaskDs.removeAll(); }       // [SPK]
         itemDs.removeAll();
         projectDs.load();
     };

@@ -262,14 +262,18 @@ try {
                            g.vehicle_plate_no, g.driver_name, g.supplier_do_no,      -- [NEW] No. DO Supplier
                            g.approval_status, g.approved_by, g.approved_at, g.approved_note,
                            g.sj_photo_path, g.sj_photo_hash, TO_CHAR(g.sj_photo_uploaded_at, 'YYYY-MM-DD HH24:MI:SS') AS sj_photo_uploaded_at,
-                           p.po_number AS po_ref_no, g.po_id, s.id AS supplier_id, s.name AS supplier_name,
+                           CASE WHEN g.is_client_supplied THEN 'Titipan Klien' ELSE p.po_number END AS po_ref_no,
+                           g.po_id, g.project_id, g.is_client_supplied, s.id AS supplier_id,
+                           CASE WHEN g.is_client_supplied THEN 'Klien: ' || COALESCE(pr.name, '-') ELSE s.name END AS supplier_name,
                            (SELECT COALESCE(SUM(qty_received),0) FROM grn_dtl d WHERE d.grn_hdr_id = g.id) AS total_qty,
                            (SELECT COALESCE(SUM(qty_received * unit_cost),0) FROM grn_dtl d WHERE d.grn_hdr_id = g.id) AS total_amount,
                            (SELECT COALESCE(SUM(qty_received * unit_cost_base),0) FROM grn_dtl d WHERE d.grn_hdr_id = g.id) AS total_base,
-                           UPPER(TRIM(cur.init)) AS currency_code, COALESCE(NULLIF(g.exch_rate,0),1) AS exch_rate
+                           CASE WHEN g.is_client_supplied THEN 'IDR' ELSE UPPER(TRIM(cur.init)) END AS currency_code,
+                           COALESCE(NULLIF(g.exch_rate,0),1) AS exch_rate
                     FROM grn_hdr g
                     LEFT JOIN purchase_orders p ON p.id = g.po_id
                     LEFT JOIN m_suppliers s ON s.id = g.supplier_id
+                    LEFT JOIN projects pr ON pr.id = g.project_id
                     LEFT JOIN m_currency cur ON cur.id = g.currency_id
                     ORDER BY g.grn_date DESC, g.id DESC";
             $result = pg_query_params($sql, []);
@@ -288,16 +292,24 @@ try {
                               'currency' => GrnCurrencyInfo(0, $grn_id)]);
             break;
 
-                case 'read_client_supplied_items':
-            $sql = "SELECT bi.id AS po_dtl_id, bi.material_id AS item_id, bi.item_name, bi.unit,
-                           100 AS qty_ordered, 0 AS unit_price,
-                           0 AS qty_received, 100 AS sisa_qty_po, 110 AS qty_max_allowed,
-                           110 AS qty_receivable_max, 100 AS qty_received_this_grn,
-                           0 AS unit_cost_this_grn, 0 AS unit_price_dpp, 'NONE' AS ppn_mode, 0 AS ppn_rate
-                    FROM budget_items bi
-                    LIMIT 5";
+                case 'list_client_supplied_projects':
+            $sql = "SELECT id, name FROM projects WHERE id IN (SELECT DISTINCT project_id FROM budget_items WHERE material_source = 'CLIENT_SUPPLIED')";
             $result = pg_query_params($sql, []);
-            PgOrFail($result, 'Gagal load daftar material client-supplied');
+            PgOrFail($result, 'Gagal load daftar proyek client-supplied');
+            echo json_encode(['success' => true, 'data' => pg_fetch_all($result) ?: []]);
+            break;
+
+        case 'read_client_supplied_items':
+            $project_id = (int)($_REQUEST['project_id'] ?? 0);
+            $sql = "SELECT id AS po_dtl_id, material_id AS item_id, item_name, unit,
+                           qty_plan AS qty_ordered, 0 AS unit_price,
+                           0 AS qty_received, qty_plan AS sisa_qty_po, 0 AS qty_max_allowed,
+                           qty_plan AS qty_receivable_max, qty_plan AS qty_received_this_grn,
+                           0 AS unit_cost_this_grn, 0 AS unit_price_dpp, 'NONE' AS ppn_mode, 0 AS ppn_rate
+                    FROM budget_items
+                    WHERE project_id = $1 AND material_source = 'CLIENT_SUPPLIED' AND qty_plan > COALESCE((SELECT SUM(gd.qty_received) FROM grn_dtl gd JOIN grn_hdr gh ON gh.id = gd.grn_hdr_id WHERE gd.budget_item_id = budget_items.id AND COALESCE(LOWER(gh.status),'') NOT IN ('cancelled','canceled','dibatalkan','void','reversed')), 0)";
+            $result = pg_query_params($sql, [$project_id]);
+            PgOrFail($result, 'Gagal load material client-supplied');
             echo json_encode(['success' => true, 'totalCount' => pg_num_rows($result), 'data' => pg_fetch_all($result) ?: []]);
             break;
 
@@ -368,6 +380,21 @@ try {
             $veh         = GrnCleanVehicle($_REQUEST['vehicle_plate_no'] ?? '', $_REQUEST['driver_name'] ?? '');
             $doNo        = GrnCleanDo($_REQUEST['supplier_do_no'] ?? '');      // [NEW] No. DO Supplier
 
+            $is_cs = ((int)($_REQUEST['is_client_supplied'] ?? 0) === 1);
+            $project_id = (int)($_REQUEST['project_id'] ?? 0);
+            if ($is_cs) {
+                if (!$project_id) throw new Exception('Proyek belum dipilih');
+                pg_query('BEGIN'); SetPgAppUser();
+                PgOrFail(pg_query("SELECT pg_advisory_xact_lock(hashtext('grn_create'))"), 'Gagal mengunci GRN');
+                $ref_no = CreateRefNo('grn_hdr', 'ref_no', 'GRN');
+                $hdrResult = pg_query_params("INSERT INTO grn_hdr (ref_no, grn_date, po_id, supplier_id, project_id, is_client_supplied, status, remark, created_by, created_at, currency_id, exch_rate, vehicle_plate_no, driver_name, supplier_do_no, approval_status) VALUES ($1,$2,NULL,NULL,$3,true,'open',$4,$5,NOW(),NULL,1,$6,$7,$8,'APPROVED') RETURNING id", [$ref_no, $grn_date, $project_id, $remark, $created_by, $veh['plate'], $veh['driver'], $doNo]);
+                PgOrFail($hdrResult, 'Gagal insert grn_hdr CS');
+                $grn_hdr_id = pg_fetch_result($hdrResult, 0, 'id');
+                InsertGrnItems($grn_hdr_id, $arrItems, 0, 1.0, true, $project_id);
+                pg_query('COMMIT');
+                echo json_encode(['success' => true, 'message' => "GRN {$ref_no} berhasil disimpan. Lanjutkan W/H Receiving.", 'id' => $grn_hdr_id, 'ref_no' => $ref_no, 'approval_status' => 'APPROVED']);
+                break;
+            }
             if (!$po_id) throw new Exception('PO belum dipilih');
 
             if (!$supplier_id) {
@@ -727,13 +754,26 @@ function GrnCleanDo($do) {
     return $do;
 }
 
-function InsertGrnItems($grn_hdr_id, $arrItems, $exclude_grn_hdr_id, $rate = 1.0) {
+function InsertGrnItems($grn_hdr_id, $arrItems, $exclude_grn_hdr_id, $rate = 1.0, $is_cs = false, $project_id = 0) {
     $any_line = false; $hdrDateRes = pg_query_params("SELECT TO_CHAR(grn_date, 'YYMMDD') AS ymd FROM grn_hdr WHERE id = $1", [$grn_hdr_id]); $lotYmd = ($hdrDateRes && ($dr = pg_fetch_assoc($hdrDateRes)) && !empty($dr['ymd'])) ? $dr['ymd'] : date('ymd'); $seqRes = pg_query_params("SELECT COALESCE(MAX(NULLIF(SUBSTRING(lot_no FROM '[0-9]+$'), '')::int), 0) FROM grn_dtl WHERE lot_no LIKE $1", ["LOT-{$lotYmd}-%"]); $lotSeq = $seqRes ? (int)pg_fetch_result($seqRes, 0, 0) : 0;
 
     foreach ($arrItems as $it) {
         $qty = (float)($it['qty_received'] ?? 0);
         if ($qty <= 0) continue;
 
+        if ($is_cs) {
+            $biId = (int)($it['po_dtl_id'] ?? 0);
+            $biRes = pg_query_params("SELECT id, material_id, item_name, qty_plan, material_source FROM budget_items WHERE id = $1 AND project_id = $2", [$biId, $project_id]);
+            $biRow = $biRes ? pg_fetch_assoc($biRes) : null;
+            if (!$biRow || strtoupper(trim((string)$biRow['material_source'])) !== 'CLIENT_SUPPLIED') throw new Exception('Item bukan Material Titipan Klien yang valid.');
+            $prevRes = pg_query_params("SELECT COALESCE(SUM(gd.qty_received),0) FROM grn_dtl gd JOIN grn_hdr gh ON gh.id = gd.grn_hdr_id WHERE gd.budget_item_id = $1 AND gh.id <> $2 AND COALESCE(LOWER(gh.status),'') NOT IN ('cancelled','canceled','dibatalkan','void','reversed')", [$biId, $exclude_grn_hdr_id]);
+            $sisaMax = max((float)$biRow['qty_plan'] - (float)pg_fetch_result($prevRes, 0, 0), 0.0);
+            if ($qty > $sisaMax + 0.0001) throw new Exception("Qty GRN untuk {$biRow['item_name']} ({$qty}) melebihi sisa pagu RAB (sisa maksimal: " . round($sisaMax, 4) . ")");
+            $lotSeq++; $rawLot = 'LOT-' . $lotYmd . '-' . str_pad((string)$lotSeq, 3, '0', STR_PAD_LEFT);
+            $dtlResult = pg_query_params("INSERT INTO grn_dtl (grn_hdr_id, po_item_id, budget_item_id, item_id, item_name, qty_received, unit_cost, unit_cost_base, lot_no, expiry_date, remark) VALUES ($1,NULL,$2,$3,$4,$5,0,0,$6,NULL,$7)", [$grn_hdr_id, $biId, $biRow['material_id'], $biRow['item_name'], $qty, $rawLot, $it['remark'] ?? null]);
+            PgOrFail($dtlResult, 'Gagal insert grn_dtl CS');
+            $any_line = true; continue;
+        }
         $poResult = pg_query_params("SELECT pi.qty AS po_qty, pi.unit_price, po.ppn_mode, po.ppn_rate,
                                             COALESCE(bi.material_source, 'COMPANY') AS material_source
                                        FROM po_items pi JOIN purchase_orders po ON po.id = pi.po_id

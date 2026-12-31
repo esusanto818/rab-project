@@ -114,22 +114,43 @@ Ext.onReady(function () {
     }
 
     // ------------------------------------------------------------
-    // 0. Panel detail (di bawah grid utama)
+    // 0. Split-View Layout (36% Daftar Proyek Kiri + 64% Detail Progress Kanan)
     // ------------------------------------------------------------
     var gridContainer = document.getElementById('divMainGrid');
-    var GridMainHeight = maxGridHeight(document.getElementById('divMainGrid'));
-    var mainHeight = Math.round(GridMainHeight * 0.5);
-    var DtlHeight = Math.round(GridMainHeight - mainHeight - 30);
+    var parentEl = gridContainer.parentNode;
+    var screenH = window.innerHeight || document.documentElement.clientHeight || 700;
+    var splitH = Math.max(520, screenH - 185);
+    var mainHeight = splitH;
+    var DtlHeight = splitH;
+
+    var kpiStripEl = document.createElement('div');
+    kpiStripEl.className = 'pr-kpi-strip';
+    kpiStripEl.innerHTML =
+        '<div class="pr-kpi-card" id="pgKpiAll" style="cursor:pointer;" title="Klik tampilkan semua proyek"><div><div class="pr-kpi-label">Total Proyek</div><div class="pr-kpi-val" id="pgKpiTotal">0</div><div class="pr-kpi-sub" id="pgKpiTotalSub">-</div></div><div class="pr-kpi-icon" style="background:rgba(56,189,248,0.15);color:#38bdf8;">&#128193;</div></div>' +
+        '<div class="pr-kpi-card" id="pgKpiPend" style="cursor:pointer;" title="Klik filter proyek dengan klaim menunggu verifikasi"><div><div class="pr-kpi-label">Menunggu Verifikasi</div><div class="pr-kpi-val" id="pgKpiPending" style="color:#fbbf24;">0 Klaim</div><div class="pr-kpi-sub" id="pgKpiPendingSub">-</div></div><div class="pr-kpi-icon" style="background:rgba(245,158,11,0.15);color:#fbbf24;">&#9203;</div></div>' +
+        '<div class="pr-kpi-card"><div><div class="pr-kpi-label">Rata-rata Progress Fisik</div><div class="pr-kpi-val" id="pgKpiAvgProg" style="color:#38bdf8;">0%</div><div class="pr-kpi-sub">Terverifikasi lapangan</div></div><div class="pr-kpi-icon" style="background:rgba(56,189,248,0.15);color:#38bdf8;">&#128200;</div></div>' +
+        '<div class="pr-kpi-card"><div><div class="pr-kpi-label">Total Nilai Hasil (EV)</div><div class="pr-kpi-val" id="pgKpiEv" style="color:#34d399;font-size:18px;">Rp 0</div><div class="pr-kpi-sub" id="pgKpiCostSub">Biaya aktual: Rp 0</div></div><div class="pr-kpi-icon" style="background:rgba(16,185,129,0.15);color:#34d399;">&#10004;</div></div>';
+
+    var splitWrapEl = document.createElement('div');
+    splitWrapEl.className = 'pr-split-wrap';
+    var leftColEl = document.createElement('div');
+    var rightColEl = document.createElement('div');
+
+    parentEl.insertBefore(kpiStripEl, gridContainer);
+    parentEl.insertBefore(splitWrapEl, gridContainer);
+    leftColEl.appendChild(gridContainer);
+    splitWrapEl.appendChild(leftColEl);
+    splitWrapEl.appendChild(rightColEl);
 
     var dtlDiv = document.createElement('div');
     dtlDiv.id = 'progDtlContainer';
-    dtlDiv.className = 'detail-panel-container';
-    dtlDiv.style.display = 'none';
-    dtlDiv.style.maxHeight = DtlHeight;
+    dtlDiv.className = 'pr-task-card';
+    dtlDiv.style.height = DtlHeight + 'px';
+    dtlDiv.style.maxHeight = DtlHeight + 'px';
     dtlDiv.style.overflowY = 'auto';
-    if (gridContainer && gridContainer.parentNode) {
-        gridContainer.parentNode.insertBefore(dtlDiv, gridContainer.nextSibling);
-    }
+    dtlDiv.style.marginBottom = '0';
+    dtlDiv.innerHTML = '<div class="pr-task-hdr"><span>Monitoring Progress &amp; Riwayat Klaim</span></div><div style="padding:24px;text-align:center;color:#94a3b8;">Pilih proyek di panel kiri untuk melihat Earned Value dan riwayat klaim progress.</div>';
+    rightColEl.appendChild(dtlDiv);
 
     function loadDetail(projectId) {
         ajax({ task: 'list_log', project_id: projectId }, function (res) {
@@ -153,29 +174,28 @@ Ext.onReady(function () {
         var noBudget = !(d.budget_base > 0);
         var canReport = getFormAccess() >= ACCESS_REPORT && (d.status === 'Belum Mulai' || d.status === 'Berjalan' || d.status === 'Tertunda');
         var canReset = getFormAccess() >= ACCESS_RESET && (d.progress > 0 || rows.length > 0);
-        var resetBtnHtml = canReset ? '<button type="button" id="pgResetBtn" style="margin-right:8px;padding:6px 14px;background:#8e2b22;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:bold;">&#8634; Reset Progress (0%)</button>' : '';
-        var reportBar = '<div style="padding:2px 2px 8px 2px; text-align:right">' + resetBtnHtml +
-            (canReport
-                ? '<button type="button" id="pgReportBtn">+ Lapor Progress</button>'
-                : '<span style="font-size:11px">' + (getFormAccess() < ACCESS_REPORT ? 'Anda tidak memiliki akses melapor progress.' : 'Proyek berstatus ' + enc(d.status) + ': progress tidak dapat dilaporkan.') + '</span>') +
-            '</div>';
-        
-        var html = '<h3 class="detail-title">Progress: ' + enc(d.name) + ' &mdash; ' + (d.cpi_status === 'OK' ? 'Efisien (Sesuai Anggaran)' : (d.cpi_status === 'KUNING' ? 'Waspada (Biaya Mendekati Batas)' : (d.cpi_status === 'MERAH' ? (d.progress <= 0 ? 'Biaya Awal (Biaya Keluar, Fisik 0%)' : 'Over Budget (Biaya Melampaui Hasil)') : (d.cpi_status === 'NO BUDGET' ? 'Tanpa RAB' : 'Belum Ada Biaya')))) + '</h3>' +
-                   '<hr class="detail-hr" />' + reportBar +
-                   '<div style="padding:6px 10px; margin:0 2px 10px 2px; ; line-height:1.7">' +
-                   (noBudget
-                       ? '<span >Budget proyek belum diisi di Master Proyek - indeks biaya tidak dapat dihitung.</span><br>'
-                       : 'Budget (setara): <b>' + fmtAmt(d.budget_base) + '</b> &nbsp;|&nbsp; Progress terverifikasi: <b>' + d.progress + '%</b>' +
-                         ' &nbsp;|&nbsp; Nilai hasil: <b>' + fmtAmt(d.earned_value) + '</b><br>') +
-                   'Biaya aktual: <b>' + fmtAmt(d.cost_actual) + '</b> (material ' + fmtAmt(d.cost_material) + ' + lain ' + fmtAmt(d.cost_other) + ')' +
-                   (d.cost_pct !== null ? ' &nbsp;|&nbsp; Biaya / Budget: <b>' + fmtAmt(d.cost_pct) + '%</b>' : '') +
-                   ' &nbsp;|&nbsp; <span >Indeks biaya: <b>' + fmtCpi(d.cpi) + '</b></span>' +
-                   '<br><span style="font-size:11px">Indeks biaya = nilai hasil / biaya aktual. Di bawah ' + fmtCpi(thresholds.yellow) +
-                   ' kuning, di bawah ' + fmtCpi(thresholds.red) + ' merah (biaya melaju lebih cepat dari pekerjaan).</span></div>' +
-                   '<table class="detail-table" width="100%" cellSpacing="0" cellPadding="0"><thead><tr class="header-row">' +
+        var resetBtnHtml = canReset ? '<button type="button" id="pgResetBtn" style="padding:6px 12px;background:#8e2b22;color:#fff;border:1px solid #b91c1c;border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;">&#8634; Reset (0%)</button>' : '';
+        var reportBtnHtml = canReport
+            ? '<button type="button" id="pgReportBtn" class="pr-btn-all-mat" style="background:#0284c7;border-color:#38bdf8;">+ Lapor Progress</button>'
+            : '<span style="font-size:11px;color:#94a3b8;">' + (getFormAccess() < ACCESS_REPORT ? 'Read-only' : 'Status: ' + enc(d.status)) + '</span>';
+        var cpiTitle = (d.cpi_status === 'OK' ? 'Efisien (Sesuai Anggaran)' : (d.cpi_status === 'KUNING' ? 'Waspada (Mendekati Batas)' : (d.cpi_status === 'MERAH' ? (d.progress <= 0 ? 'Biaya Awal (Fisik 0%)' : 'Over Budget') : (d.cpi_status === 'NO BUDGET' ? 'Tanpa RAB' : 'Belum Ada Biaya'))));
+
+        var html = '<div class="pr-task-hdr">' +
+                   '<span>Progress: ' + enc(d.name) + ' (' + d.progress + '%) &mdash; <span style="color:#7dd3fc;">' + cpiTitle + '</span></span>' +
+                   '<div style="display:flex;gap:8px;align-items:center;">' + resetBtnHtml + reportBtnHtml + '</div></div>' +
+                   '<div style="padding:12px 14px;">' +
+                   '<div class="pj-meta-grid">' +
+                   '<div class="pj-meta-box"><div class="pj-meta-lbl">Budget Setara &amp; Progress</div><div class="pj-meta-val">' + (noBudget ? 'Belum diisi' : 'Rp ' + fmtAmt(d.budget_base)) + ' <span style="color:#38bdf8;">(' + d.progress + '%)</span></div></div>' +
+                   '<div class="pj-meta-box"><div class="pj-meta-lbl">Nilai Hasil (Earned Value)</div><div class="pj-meta-val" style="color:#34d399;">Rp ' + fmtAmt(d.earned_value) + '</div></div>' +
+                   '<div class="pj-meta-box"><div class="pj-meta-lbl">Biaya Aktual &amp; Indeks (CPI)</div><div class="pj-meta-val">Rp ' + fmtAmt(d.cost_actual) + ' <span style="color:#fbbf24;">(CPI: ' + fmtCpi(d.cpi) + ')</span></div></div>' +
+                   '</div>' +
+                   '<div style="font-size:11.5px;color:#94a3b8;margin-bottom:10px;">Rincian biaya: Material <b>Rp ' + fmtAmt(d.cost_material) + '</b> + Lainnya <b>Rp ' + fmtAmt(d.cost_other) + '</b>' +
+                   (d.cost_pct !== null ? ' &bull; Rasio Biaya/Budget: <b>' + fmtAmt(d.cost_pct) + '%</b>' : '') +
+                   ' &bull; Ambang CPI: Kuning &lt; ' + fmtCpi(thresholds.yellow) + ', Merah &lt; ' + fmtCpi(thresholds.red) + '</div>' +
+                   '<table class="pr-task-tbl" width="100%" cellSpacing="0" cellPadding="0"><thead><tr>' +
                    '<th align="left">Tanggal</th><th align="left">Task Proyek</th><th align="right">Klaim</th><th align="left">SPK By</th><th align="left">Progress Update By</th><th align="left">Bukti</th>' +
                    '<th align="left">Catatan</th><th align="center">Status</th><th align="left">Verifikasi</th><th align="center">Aksi</th></tr></thead><tbody>';
-        
+
         if (!rows.length) {
             html += '<tr><td colspan="10" style="padding:15px; text-align:center">Belum ada klaim progress. Klik "+ Lapor Progress" untuk mengajukan; verifikasi dilakukan pengguna lain (akses level 3).</td></tr>';
         }
@@ -231,7 +251,7 @@ Ext.onReady(function () {
                     '<td align="left">' + ver + '</td>' +
                     '<td align="center" style="white-space:nowrap">' + acts + '</td></tr>';
         });
-        html += '</tbody></table>';
+        html += '</tbody></table></div>';
         dtlDiv.innerHTML = html;
         dtlDiv.style.display = 'block';
 
@@ -262,69 +282,99 @@ Ext.onReady(function () {
         { name: 'cpi_status' }, { name: 'pending_count', type: 'int' }
     ];
 
+    function updateProgressKpis() {
+        var total = mainDs.getCount(), running = 0, pendClaims = 0, pendProjs = 0, sumProg = 0, sumEv = 0, sumCost = 0;
+        mainDs.each(function (r) {
+            if ((r.get('status') || '') === 'Berjalan') running++;
+            var p = parseInt(r.get('pending_count'), 10) || 0;
+            if (p > 0) { pendClaims += p; pendProjs++; }
+            sumProg += parseFloat(r.get('progress')) || 0;
+            sumEv += parseFloat(r.get('earned_value')) || 0;
+            sumCost += parseFloat(r.get('cost_actual')) || 0;
+        });
+        var avgProg = total > 0 ? Math.round(sumProg / total) : 0;
+        var setT = function (id, txt) { var el = document.getElementById(id); if (el) el.innerHTML = txt; };
+        setT('pgKpiTotal', total + ' Proyek');
+        setT('pgKpiTotalSub', running + ' sedang berjalan');
+        setT('pgKpiPending', pendClaims + ' Klaim');
+        setT('pgKpiPendingSub', pendProjs > 0 ? ('Di ' + pendProjs + ' proyek') : 'Semua sudah diverifikasi');
+        setT('pgKpiAvgProg', avgProg + '%');
+        setT('pgKpiEv', 'Rp ' + Ext.util.Format.number(sumEv, '0,000'));
+        setT('pgKpiCostSub', 'Biaya aktual: Rp ' + Ext.util.Format.number(sumCost, '0,000'));
+    }
+
     mainDs = new Ext.data.Store({
-        url: CRD,
-        idProperty: 'id',
-        baseParams: { task: 'list_projects' },
+        url: CRD, idProperty: 'id', baseParams: { task: 'list_projects' },
         reader: new Ext.data.JsonReader({ root: 'data', totalProperty: 'totalCount' }, projField),
         listeners: {
             load: function (store) {
                 var t = (store.reader.jsonData || {}).thresholds;
                 if (t) { thresholds = t; }
+                updateProgressKpis();
+                if (store.getCount() > 0 && !dataRecord) {
+                    gridMain.getSelectionModel().selectFirstRow();
+                    var first = store.getAt(0);
+                    if (first) { dataRecord = first.data; loadDetail(dataRecord.id); }
+                }
             },
             exception: function (proxy, type, action, options, response) {
                 var msg = 'Gagal memuat data dari server.';
-                try { var r = Ext.util.JSON.decode(response.responseText); if (r && r.message) msg = r.message; }
-                catch (e) { msg += ' (respons bukan JSON, cek error_log PHP)'; }
+                try { var r = Ext.util.JSON.decode(response.responseText); if (r && r.message) msg = r.message; } catch (e) {}
                 Ext.Msg.alert('Gagal', msg);
             }
         }
     });
     mainDs.load();
 
+    setTimeout(function () {
+        var bAll = document.getElementById('pgKpiAll'), bPend = document.getElementById('pgKpiPend');
+        if (bAll) bAll.onclick = function () { mainDs.clearFilter(); };
+        if (bPend) bPend.onclick = function () { mainDs.filterBy(function (r) { return (parseInt(r.get('pending_count'), 10) || 0) > 0; }); };
+    }, 100);
+    window.addEventListener('resize', function () {
+        var nh = Math.max(520, (window.innerHeight || 700) - 185);
+        if (gridMain && gridMain.setHeight) gridMain.setHeight(nh);
+        if (dtlDiv) { dtlDiv.style.height = nh + 'px'; dtlDiv.style.maxHeight = nh + 'px'; }
+    });
+
     var gridMain = new Ext.grid.GridPanel({
-        store: mainDs,
-        renderTo: 'divMainGrid',
-        height: mainHeight,
+        store: mainDs, renderTo: 'divMainGrid', title: 'Daftar Proyek & Progress', height: mainHeight,
         columns: [
-            { header: 'Proyek', dataIndex: 'name', width: 210, renderer: CellWrap },
-            { header: 'Status', dataIndex: 'status', width: 85, align: 'center' },
-            { header: 'Progress (terverifikasi)', dataIndex: 'progress', width: 110, align: 'center', renderer: function (v) { return '<b>' + (v || 0) + '%</b>'; } },
-            { header: 'Budget (setara)', dataIndex: 'budget_base', width: 130, align: 'right', renderer: function (v) { return fmtAmt(v); } },
-            { header: 'Nilai Hasil', dataIndex: 'earned_value', width: 120, align: 'right', renderer: function (v) { return fmtAmt(v); } },
-            { header: 'Biaya Aktual', dataIndex: 'cost_actual', width: 120, align: 'right', renderer: function (v) { return fmtAmt(v); } },
-            { header: 'Biaya / Budget', dataIndex: 'cost_pct', width: 90, align: 'right', renderer: function (v) { return (v === null || v === undefined) ? '-' : fmtAmt(v) + '%'; } },
-            { header: 'Indeks Biaya', dataIndex: 'cpi', width: 85, align: 'right', renderer: function (v) { return fmtCpi(v); } },
-            {
-                header: 'Indikator', dataIndex: 'cpi_status', width: 195, align: 'center',
-                renderer: function (v, meta, rec) {
-                    var prog = rec ? Number(rec.get('progress') || 0) : 0;
-                    var cpi = rec && rec.get('cpi') !== null ? Number(rec.get('cpi')).toFixed(2) : '-';
-                    var box = 'display:inline-block;padding:3px 9px;border-radius:7px;line-height:1.25;text-align:left;white-space:nowrap;';
-                    var sub = '<div style="font-size:10px;font-weight:400;opacity:0.9;margin-top:1px;">';
-                    if (v === 'OK') return '<span style="' + box + 'background:#065f46;color:#6ee7b7;border:1px solid #10b981;"><b>&#10003; Efisien</b>' + sub + 'Biaya sesuai progres (CPI ' + cpi + ')</div></span>';
-                    if (v === 'KUNING') return '<span style="' + box + 'background:#78350f;color:#fcd34d;border:1px solid #f59e0b;"><b>&#9888; Waspada</b>' + sub + 'Biaya mendekati batas (CPI ' + cpi + ')</div></span>';
-                    if (v === 'MERAH' && prog <= 0) return '<span style="' + box + 'background:#7c2d12;color:#fdba74;border:1px solid #f97316;"><b>&#9203; Biaya Awal</b>' + sub + 'Biaya keluar, fisik masih 0%</div></span>';
-                    if (v === 'MERAH') return '<span style="' + box + 'background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;"><b>&#10005; Over Budget</b>' + sub + 'Biaya melampaui hasil (CPI ' + cpi + ')</div></span>';
-                    if (v === 'NO BUDGET') return '<span style="' + box + 'background:#1e293b;color:#94a3b8;border:1px solid #475569;"><b>&#9675; Tanpa RAB</b>' + sub + 'Budget proyek belum diisi</div></span>';
-                    return '<span style="' + box + 'background:#0f172a;color:#64748b;border:1px solid #334155;"><b>&#8226; Belum Ada Biaya</b></span>';
-                }
-            },
-            {
-                header: 'Menunggu Verifikasi', dataIndex: 'pending_count', width: 110, align: 'center',
-                renderer: function (v) { return v > 0 ? '<span style="font-weight:bold">' + v + ' klaim</span>' : '-'; }
-            }
+            { header: 'Proyek & Status', dataIndex: 'name', width: 175, renderer: function (v, meta, rec) {
+                var st = rec.get('status') || '-';
+                var bg = st === 'Selesai' ? '#16a34a' : (st === 'Berjalan' ? '#0284c7' : '#475569');
+                var bgt = parseFloat(rec.get('budget_base')) || 0;
+                return '<div style="font-weight:700;font-size:13.5px;line-height:1.3;">' + enc(v || '') + '</div>' +
+                       '<div style="margin-top:3px;display:flex;align-items:center;gap:6px;"><span style="display:inline-block;padding:1px 7px;border-radius:10px;font-size:10px;font-weight:700;background:' + bg + ';color:#fff;">' + enc(st) + '</span>' +
+                       '<span style="font-size:11px;color:#94a3b8;">Bgt: ' + Ext.util.Format.number(bgt, '0,000') + '</span></div>';
+            }},
+            { header: 'Progress & Hasil', dataIndex: 'progress', width: 120, align: 'center', renderer: function (v, meta, rec) {
+                var pct = parseInt(v, 10) || 0, ev = parseFloat(rec.get('earned_value')) || 0;
+                var barCol = pct >= 100 ? '#16a34a' : (pct > 0 ? '#0284c7' : '#64748b');
+                return '<div style="font-weight:700;font-size:12px;">' + pct + '%</div>' +
+                       '<div class="pr-pbar-bg"><div class="pr-pbar-fill" style="width:' + Math.min(100, pct) + '%;background:' + barCol + ';"></div></div>' +
+                       '<div style="font-size:10.5px;color:#34d399;margin-top:3px;">EV: ' + Ext.util.Format.number(ev, '0,000') + '</div>';
+            }},
+            { header: 'Indikator & Antrean', dataIndex: 'cpi_status', width: 125, align: 'center', renderer: function (v, meta, rec) {
+                var prog = rec ? Number(rec.get('progress') || 0) : 0;
+                var pend = rec ? (parseInt(rec.get('pending_count'), 10) || 0) : 0;
+                var badge = '<span style="display:inline-block;padding:2px 7px;border-radius:6px;font-size:10.5px;background:#0f172a;color:#94a3b8;border:1px solid #334155;">Belum Ada Biaya</span>';
+                if (v === 'OK') badge = '<span style="display:inline-block;padding:2px 7px;border-radius:6px;font-size:10.5px;background:#065f46;color:#6ee7b7;border:1px solid #10b981;">&#10003; Efisien</span>';
+                else if (v === 'KUNING') badge = '<span style="display:inline-block;padding:2px 7px;border-radius:6px;font-size:10.5px;background:#78350f;color:#fcd34d;border:1px solid #f59e0b;">&#9888; Waspada</span>';
+                else if (v === 'MERAH' && prog <= 0) badge = '<span style="display:inline-block;padding:2px 7px;border-radius:6px;font-size:10.5px;background:#7c2d12;color:#fdba74;border:1px solid #f97316;">&#9203; Biaya Awal</span>';
+                else if (v === 'MERAH') badge = '<span style="display:inline-block;padding:2px 7px;border-radius:6px;font-size:10.5px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;">&#10005; Over Budget</span>';
+                else if (v === 'NO BUDGET') badge = '<span style="display:inline-block;padding:2px 7px;border-radius:6px;font-size:10.5px;background:#1e293b;color:#94a3b8;border:1px solid #475569;">Tanpa RAB</span>';
+                var pendHtml = pend > 0 ? '<div style="margin-top:3px;"><span style="display:inline-block;padding:1px 6px;border-radius:10px;font-size:10px;font-weight:700;background:#d97706;color:#fff;">' + pend + ' menunggu</span></div>' : '';
+                return badge + pendHtml;
+            }}
         ],
-        viewConfig: { forceFit: true },
-        loadMask: true,
-        listeners: {
-            rowclick: function (grid, rowIndex) {
-                var rec = grid.getStore().getAt(rowIndex);
-                if (!rec) return;
-                dataRecord = rec.data;
-                loadDetail(dataRecord.id);
-            }
-        }
+        stripeRows: true, viewConfig: { forceFit: true, scrollOffset: 0 }, loadMask: true,
+        listeners: { rowclick: function (grid, rowIndex) {
+            var rec = grid.getStore().getAt(rowIndex);
+            if (!rec) return;
+            dataRecord = rec.data;
+            loadDetail(dataRecord.id);
+        }}
     });
 
     editDataDisable();
@@ -456,7 +506,20 @@ Ext.onReady(function () {
             xhr.onerror = function () { uploading--; renderProofs(); Ext.Msg.alert('Gagal', 'Koneksi ke server gagal saat mengunggah.'); };
             xhr.send(fd);
         };
-        var fProofBtn = new Ext.Button({ text: '+ Unggah Foto / PDF Bukti...', minWidth: 220, handler: function () { fileInput.click(); } });
+        var fProofRow = {
+            xtype: 'box',
+            autoEl: {
+                tag: 'div',
+                style: 'padding-left:160px;margin-bottom:10px;',
+                html: '<button type="button" id="pgUploadBtn" class="app-btn-dark" style="padding:6px 14px !important;font-size:12.5px !important;">+ Unggah Foto / PDF Bukti...</button>'
+            },
+            listeners: {
+                afterrender: function () {
+                    var b = document.getElementById('pgUploadBtn');
+                    if (b) b.onclick = function () { fileInput.click(); };
+                }
+            }
+        };
         renderProofs();
 
         var fAiResult = new Ext.form.DisplayField({
@@ -518,7 +581,7 @@ Ext.onReady(function () {
             items: new Ext.form.FormPanel({
                 border: false, labelWidth: 155, bodyStyle: 'padding:14px', autoScroll: true,
                 items: (isEdit && editClaim.status === 'Dikembalikan' && editClaim.verify_note ? [{ xtype: 'displayfield', hideLabel: true, style: 'margin-bottom:8px;padding:8px 10px;border-radius:6px;background:rgba(249,115,22,0.16);border:1px solid #f97316;color:#fed7aa;', value: '<b>&#8617; Catatan Revisi Verifikator:</b> ' + enc(editClaim.verify_note) }] : []).concat([{ xtype: 'displayfield', hideLabel: true, style: 'margin-bottom:8px;color:#cbd5e1;', value: 'Pilih <b>Task Proyek</b> & unggah foto bukti. AI Vision akan memverifikasi kesesuaian foto dengan task (jika tidak sesuai, foto tetap disimpan dengan progress <b>0%</b>).' },
-                        fTask, fDate, fPct, fProofList, fProofBtn, fEvid, fNote, fAiResult])
+                        fTask, fDate, fPct, fProofList, fProofRow, fEvid, fNote, fAiResult])
             }),
             buttons: [btnSubmit, btnClose],
             listeners: { close: function () {

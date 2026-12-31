@@ -245,9 +245,15 @@ Ext.onReady(function () {
             forceSelection: true, allowBlank: false, anchor: '95%',
             listeners: { select: function () { editStore.removeAll(); fMat.clearValue(); } }
         });
+        var binDs = jsonStore('lookup_bins', ['id', 'code', 'name', 'label']);
+        var fBin = new Ext.form.ComboBox({
+            fieldLabel: 'Bin / Rak Tujuan', store: binDs, displayField: 'label', valueField: 'id', mode: 'local', triggerAction: 'all',
+            forceSelection: true, allowBlank: false, anchor: '95%', emptyText: 'Pilih gudang dulu...'
+        });
         var fWh = new Ext.form.ComboBox({
             fieldLabel: 'Gudang Tujuan', store: warehouseDs, displayField: 'name', valueField: 'id', mode: 'local', triggerAction: 'all',
-            forceSelection: true, allowBlank: false, anchor: '95%'
+            forceSelection: true, allowBlank: false, anchor: '95%',
+            listeners: { select: function () { fBin.clearValue(); binDs.removeAll(); binDs.load({ params: { warehouse_id: fWh.getValue() } }); } }
         });
         var fDate = new Ext.form.DateField({ fieldLabel: 'Tanggal', format: 'd/m/Y', value: new Date(), allowBlank: false, width: 120 });
         var fRemark = new Ext.form.TextField({ fieldLabel: 'Catatan', anchor: '95%' });
@@ -316,12 +322,13 @@ Ext.onReady(function () {
         var form = new Ext.form.FormPanel({
             region: 'north', height: 110, border: false, layout: 'column', bodyStyle: 'padding:8px 6px 0 6px',
             items: [
-                { columnWidth: 0.5, layout: 'form', border: false, labelWidth: 110, items: [fProject, fWh, fDate] },
-                { columnWidth: 0.5, layout: 'form', border: false, labelWidth: 110, items: [fRemark] }
+                { columnWidth: 0.5, layout: 'form', border: false, labelWidth: 110, items: [fProject, fWh, fBin] },
+                { columnWidth: 0.5, layout: 'form', border: false, labelWidth: 110, items: [fDate, fRemark] }
             ]
         });
         function doSaveLeftover() {
             if (!fProject.getValue() || !fWh.getValue() || !fDate.getValue()) { showErr('Proyek, gudang tujuan, dan tanggal wajib diisi.'); return; }
+            if (binDs.getCount() > 0 && !fBin.getValue()) { showErr('Bin / Rak Tujuan wajib dipilih agar stok per rak sinkron saat opname.'); return; }
             var arr = [], err = '';
             editStore.each(function (r) {
                 var q = parseFloat(r.get('qty')) || 0;
@@ -330,7 +337,7 @@ Ext.onReady(function () {
             });
             if (err) { showErr(err); return; }
             if (!arr.length) { showErr('Tambahkan minimal satu material.'); return; }
-            ajax({ task: 'save', project_id: fProject.getValue(), warehouse_id: fWh.getValue(), doc_date: ymd(fDate.getValue()),
+            ajax({ task: 'save', project_id: fProject.getValue(), warehouse_id: fWh.getValue(), bin_location_id: fBin.getValue() || '', doc_date: ymd(fDate.getValue()),
                    remark: fRemark.getValue(), details: Ext.util.JSON.encode(arr) }, function (res) {
                 if (res.success) { win.close(); Ext.Msg.alert('Sukses', res.message); loadAll(); }
                 else showErr(res.message || 'Proses gagal.');

@@ -140,11 +140,27 @@ Ext.onReady(function () {
         Ext.Msg.alert('Gagal', msg);
     }
 
-    // Perhitungan tinggi layar responsif
     var screenH = window.innerHeight || document.documentElement.clientHeight || 700;
-    var mainGridH = Math.round(screenH * 0.5);
-    var mainDetailH = Math.round(screenH * 0.40);
-    var editorGridH = 380; // Tinggi tetap untuk grid task di dalam editor agar muat dan bisa digeser
+    var splitH = Math.max(520, screenH - 185);
+    var mainGridH = splitH, mainDetailH = splitH, editorGridH = 380;
+    var divMainEl = document.getElementById('divMainGrid');
+    var parentEl = divMainEl.parentNode;
+    var kpiStripEl = document.createElement('div');
+    kpiStripEl.className = 'pr-kpi-strip';
+    kpiStripEl.innerHTML =
+        '<div class="pr-kpi-card" id="pjKpiAll" style="cursor:pointer;" title="Tampilkan semua proyek"><div><div class="pr-kpi-label">Total Proyek Aktif</div><div class="pr-kpi-val" id="pjKpiTotal">0</div><div class="pr-kpi-sub" id="pjKpiTotalSub">-</div></div><div class="pr-kpi-icon" style="background:rgba(56,189,248,0.15);color:#38bdf8;">&#128193;</div></div>' +
+        '<div class="pr-kpi-card"><div><div class="pr-kpi-label">Total Nilai Kontrak</div><div class="pr-kpi-val" id="pjKpiContract" style="color:#38bdf8;font-size:18px;">Rp 0</div><div class="pr-kpi-sub">Plafon kontrak terdaftar</div></div><div class="pr-kpi-icon" style="background:rgba(56,189,248,0.15);color:#38bdf8;">&#128196;</div></div>' +
+        '<div class="pr-kpi-card"><div><div class="pr-kpi-label">Total Anggaran RAB</div><div class="pr-kpi-val" id="pjKpiRab" style="color:#34d399;font-size:18px;">Rp 0</div><div class="pr-kpi-sub" id="pjKpiRabSub">0% dari kontrak</div></div><div class="pr-kpi-icon" style="background:rgba(16,185,129,0.15);color:#34d399;">&#128202;</div></div>' +
+        '<div class="pr-kpi-card" id="pjKpiRun" style="cursor:pointer;" title="Filter proyek Berjalan"><div><div class="pr-kpi-label">Rata-rata Progres</div><div class="pr-kpi-val" id="pjKpiProg" style="color:#fbbf24;">0%</div><div class="pr-kpi-sub" id="pjKpiProgSub">-</div></div><div class="pr-kpi-icon" style="background:rgba(245,158,11,0.15);color:#fbbf24;">&#9889;</div></div>';
+    var splitWrapEl = document.createElement('div');
+    splitWrapEl.className = 'pr-split-wrap';
+    var leftColEl = document.createElement('div');
+    var rightColEl = document.createElement('div');
+    parentEl.insertBefore(kpiStripEl, divMainEl);
+    parentEl.insertBefore(splitWrapEl, divMainEl);
+    leftColEl.appendChild(divMainEl);
+    splitWrapEl.appendChild(leftColEl);
+    splitWrapEl.appendChild(rightColEl);
 
     // 1. Stores
     var clientDs = new Ext.data.Store({
@@ -207,51 +223,74 @@ Ext.onReady(function () {
     });
     mainDs.load();
 
-    // 2. Main Grid
-    var gridMain = new Ext.grid.GridPanel({
-        store: mainDs,
-        renderTo: 'divMainGrid',
-        height: mainGridH,
-        columns: [
-            { header: 'Nama Proyek', dataIndex: 'name', width: 180, renderer: CellWrap },
-            { header: 'Klien', dataIndex: 'client_name', width: 140, renderer: CellWrap },
-            { header: 'PIC / PM', dataIndex: 'pic_name', width: 120, renderer: CellWrap },
-            { header: 'Lokasi', dataIndex: 'location_name', width: 120, renderer: CellWrap },
-            { header: 'Tgl Mulai', dataIndex: 'start_date', width: 90, renderer: Ext.util.Format.dateRenderer('d/m/Y') },
-            { header: 'Tgl Selesai', dataIndex: 'end_date', width: 90, renderer: Ext.util.Format.dateRenderer('d/m/Y') },
-            {
-                header: 'Budget', dataIndex: 'budget', width: 120, align: 'right',
-                renderer: function (v, meta, rec) { return (rec.get('budget_currency_code') || 'IDR') + ' ' + fmtRp(v); }
-            },
-            {
-                header: 'Total RAB', dataIndex: 'total_rab', width: 130, align: 'right',
-                renderer: function (v, meta, rec) {
-                    var cv = parseFloat(rec.get('contract_value')) || 0;
-                    var col = (cv > 0 && v > cv) ? '#ff8a80' : '#4dd0e1';
-                    return '<span style="color:' + col + ';font-weight:600">Rp ' + fmtRp(v) + '</span>';
-                }
-            },
-            {
-                header: 'Nilai Kontrak (Plafon)', dataIndex: 'contract_value', width: 130, align: 'right',
-                renderer: function (v) { return 'Rp ' + fmtRp(v); }
-            },
-            { header: 'Progress (%)', dataIndex: 'progress', width: 80, align: 'center', renderer: function(v){ return (v || 0) + '%'; } },
-            { header: 'Status', dataIndex: 'status', width: 90, align: 'center' }
-        ],
-        stripeRows : true,
-        viewConfig: { forceFit: true },
-        loadMask: true,
-        listeners: {
-            rowclick: function (grid, rowIndex) {
-                var rec = grid.getStore().getAt(rowIndex);
-                if (rec) {
-                    dataRecord = rec.data;
-                    mainBtnEnable('#deleteData');
-                    editDataEnable();
-                    loadMainDetailPanel(dataRecord.id);
-                }
-            }
+    function updateProjectKpis() {
+        var total = mainDs.getCount(), running = 0, notStarted = 0, sumContract = 0, sumRab = 0, sumProg = 0;
+        mainDs.each(function (r) {
+            var st = r.get('status') || '';
+            if (st === 'Berjalan') running++; else if (st === 'Belum Mulai') notStarted++;
+            sumContract += parseFloat(r.get('contract_value')) || 0;
+            sumRab += parseFloat(r.get('total_rab')) || 0;
+            sumProg += parseFloat(r.get('progress')) || 0;
+        });
+        var pctRab = sumContract > 0 ? Math.round(sumRab / sumContract * 100) : 0;
+        var avgProg = total > 0 ? Math.round(sumProg / total) : 0;
+        var setT = function (id, txt) { var el = document.getElementById(id); if (el) el.innerHTML = txt; };
+        setT('pjKpiTotal', total + ' Proyek');
+        setT('pjKpiTotalSub', running + ' Berjalan, ' + notStarted + ' Persiapan');
+        setT('pjKpiContract', 'Rp ' + Ext.util.Format.number(sumContract, '0,000'));
+        setT('pjKpiRab', 'Rp ' + Ext.util.Format.number(sumRab, '0,000'));
+        setT('pjKpiRabSub', pctRab + '% dari kontrak');
+        setT('pjKpiProg', avgProg + '%');
+        setT('pjKpiProgSub', 'Rata-rata progres seluruh proyek');
+    }
+    mainDs.on('load', function () {
+        updateProjectKpis();
+        if (mainDs.getCount() > 0 && !dataRecord) {
+            gridMain.getSelectionModel().selectFirstRow();
+            var first = mainDs.getAt(0);
+            if (first) { dataRecord = first.data; mainBtnEnable('#deleteData'); editDataEnable(); loadMainDetailPanel(dataRecord.id); }
         }
+    });
+    window.addEventListener('resize', function () {
+        var nh = Math.max(520, (window.innerHeight || 700) - 185);
+        if (gridMain && gridMain.setHeight) gridMain.setHeight(nh);
+        if (mainDtlDiv) { mainDtlDiv.style.height = nh + 'px'; mainDtlDiv.style.maxHeight = nh + 'px'; }
+    });
+    setTimeout(function () {
+        var bAll = document.getElementById('pjKpiAll'), bRun = document.getElementById('pjKpiRun');
+        if (bAll) bAll.onclick = function () { mainDs.clearFilter(); };
+        if (bRun) bRun.onclick = function () { mainDs.filter('status', 'Berjalan'); };
+    }, 100);
+
+    // 2. Main Grid (Kiri 36%)
+    var gridMain = new Ext.grid.GridPanel({
+        store: mainDs, renderTo: 'divMainGrid', title: 'Daftar Proyek & Kontrak', height: mainGridH,
+        columns: [
+            { header: 'Proyek & Klien', dataIndex: 'name', width: 175, renderer: function (v, meta, rec) {
+                var cl = rec.get('client_name') || '-', loc = rec.get('location_name') || '';
+                return '<div style="font-weight:700;font-size:13.5px;line-height:1.3;">' + Ext.util.Format.htmlEncode(v || '') + '</div>' +
+                       '<div style="font-size:11.5px;color:#94a3b8;margin-top:2px;">' + Ext.util.Format.htmlEncode(cl) + (loc ? ' &bull; ' + Ext.util.Format.htmlEncode(loc) : '') + '</div>';
+            }},
+            { header: 'Kontrak & RAB', dataIndex: 'contract_value', width: 135, align: 'right', renderer: function (v, meta, rec) {
+                var rab = parseFloat(rec.get('total_rab')) || 0, cv = parseFloat(v) || 0;
+                var col = (cv > 0 && rab > cv) ? '#f87171' : '#38bdf8';
+                return '<div style="font-size:12px;font-weight:700;">K: ' + Ext.util.Format.number(cv, '0,000') + '</div>' +
+                       '<div style="font-size:11.5px;color:' + col + ';margin-top:2px;">RAB: ' + Ext.util.Format.number(rab, '0,000') + '</div>';
+            }},
+            { header: 'Progres & Status', dataIndex: 'progress', width: 110, align: 'center', renderer: function (v, meta, rec) {
+                var pct = parseInt(v, 10) || 0, st = rec.get('status') || '-';
+                var barCol = pct >= 100 ? '#16a34a' : (pct > 0 ? '#0284c7' : '#64748b');
+                var bgBadge = st === 'Selesai' ? '#16a34a' : (st === 'Berjalan' ? '#0284c7' : '#475569');
+                return '<div style="font-weight:700;font-size:12px;">' + pct + '%</div>' +
+                       '<div class="pr-pbar-bg"><div class="pr-pbar-fill" style="width:' + Math.min(100, pct) + '%;background:' + barCol + ';"></div></div>' +
+                       '<div style="margin-top:4px;"><span style="display:inline-block;padding:1px 7px;border-radius:10px;font-size:10.5px;font-weight:700;background:' + bgBadge + ';color:#fff;">' + Ext.util.Format.htmlEncode(st) + '</span></div>';
+            }}
+        ],
+        stripeRows: true, viewConfig: { forceFit: true, scrollOffset: 0 }, loadMask: true,
+        listeners: { rowclick: function (grid, rowIndex) {
+            var rec = grid.getStore().getAt(rowIndex);
+            if (rec) { dataRecord = rec.data; mainBtnEnable('#deleteData'); editDataEnable(); loadMainDetailPanel(dataRecord.id); }
+        }}
     });
 
     // Printing seluruh daftar proyek (toolbar kanan atas).
@@ -263,32 +302,22 @@ Ext.onReady(function () {
     };
 
     // ------------------------------------------------------------
-    // 3. Main Screen Detail Panel (Untuk AI Sub-Task di Layar Utama)
-    // ------------------------------------------------------------
-    var gridContainer = document.getElementById('divMainGrid');
+    // 3. Main Screen Detail Panel (Kanan 64%)
     var mainDtlDiv = document.createElement('div');
     mainDtlDiv.id = 'projMainDtlContainer';
-    mainDtlDiv.style.display = 'none';
+    mainDtlDiv.className = 'pr-task-card';
     mainDtlDiv.style.height = mainDetailH + 'px';
     mainDtlDiv.style.maxHeight = mainDetailH + 'px';
     mainDtlDiv.style.overflowY = 'auto';
-    mainDtlDiv.style.marginTop = '15px';
-    mainDtlDiv.style.padding = '14px';
-    mainDtlDiv.style.background = '#0d1821';
-    mainDtlDiv.style.border = '1px solid #1f3a4b';
-    mainDtlDiv.style.borderRadius = '6px';
-
-    if (gridContainer && gridContainer.parentNode) {
-        gridContainer.parentNode.insertBefore(mainDtlDiv, gridContainer.nextSibling);
-    }
+    mainDtlDiv.style.marginBottom = '0';
+    mainDtlDiv.innerHTML = '<div class="pr-task-hdr"><span>Detail Proyek & Monitoring Task</span></div><div style="padding:24px;text-align:center;color:#94a3b8;">Pilih salah satu proyek di daftar kiri...</div>';
+    rightColEl.appendChild(mainDtlDiv);
 
     var mainTaskStore = new Ext.data.Store({
-        url: CRD,
-        baseParams: { task: 'read_tasks' },
+        url: CRD, baseParams: { task: 'read_tasks' },
         reader: new Ext.data.JsonReader({ root: 'data', idProperty: 'id' }, [
             { name: 'id' }, { name: 'task_name' }, { name: 'description' }, { name: 'materials' }, { name: 'expenses' }, { name: 'items' },
-            { name: 'total_max', type: 'float' }, { name: 'total_min', type: 'float' },
-            { name: 'start_date' }, { name: 'end_date' }, { name: 'status' }
+            { name: 'total_max', type: 'float' }, { name: 'total_min', type: 'float' }, { name: 'start_date' }, { name: 'end_date' }, { name: 'status' }
         ])
     });
 
@@ -296,13 +325,9 @@ Ext.onReady(function () {
         mainTaskStore.load({
             params: { project_id: projectId },
             callback: function (records) {
-                // [AUTO-INV] muat tagihan proyek, lalu render task + tagihan sekaligus
                 Ext.Ajax.request({
                     url: CRD, method: 'POST', params: { task: 'read_invoices', project_id: projectId },
-                    success: function (resp) {
-                        var o = {}; try { o = Ext.util.JSON.decode(resp.responseText); } catch (e) {}
-                        renderMainDetailPanel(records, o.data || []);
-                    },
+                    success: function (resp) { var o = {}; try { o = Ext.util.JSON.decode(resp.responseText); } catch (e) {} renderMainDetailPanel(records, o.data || []); },
                     failure: function () { renderMainDetailPanel(records, []); }
                 });
             }
@@ -311,81 +336,75 @@ Ext.onReady(function () {
 
     function renderMainDetailPanel(records, invoices) {
         if (!dataRecord) return;
+        var enc = Ext.util.Format.htmlEncode;
         var scopeTxt = dataRecord.project_scope || 'Belum ada spesifikasi teknis.';
-        
-        var html = '<div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:8px">' +
-                   '<h3 style="margin:0; font-size:18px">Detail & Sub-Task Proyek AI: ' + Ext.util.Format.htmlEncode(dataRecord.name) + '</h3>' +
-                   '<span style="font-size:14px; white-space:nowrap">Poin Kontrak: <b>Rp ' + fmtRp(dataRecord.contract_value) + '</b></span>' +
+        var dtStart = dataRecord.start_date ? (dataRecord.start_date.format ? dataRecord.start_date.format('d/m/Y') : String(dataRecord.start_date)) : '-';
+        var dtEnd = dataRecord.end_date ? (dataRecord.end_date.format ? dataRecord.end_date.format('d/m/Y') : String(dataRecord.end_date)) : '-';
+
+        var html = '<div class="pr-task-hdr"><span>Detail Proyek: ' + enc(dataRecord.name) + ' (' + (dataRecord.progress || 0) + '%)</span>' +
+                   '<button type="button" id="btnPrintProjectTasks" class="pr-btn-all-mat">Print Task</button></div>' +
+                   '<div style="padding:12px 14px;">' +
+                   '<div class="pj-meta-grid">' +
+                   '<div class="pj-meta-box"><div class="pj-meta-lbl">Klien & Lokasi</div><div class="pj-meta-val">' + enc(dataRecord.client_name || '-') + ' &bull; ' + enc(dataRecord.location_name || '-') + '</div></div>' +
+                   '<div class="pj-meta-box"><div class="pj-meta-lbl">PIC / PM & Periode</div><div class="pj-meta-val">' + enc(dataRecord.pic_name || '-') + ' (' + enc(dtStart) + ' - ' + enc(dtEnd) + ')</div></div>' +
+                   '<div class="pj-meta-box"><div class="pj-meta-lbl">Kontrak / Total RAB</div><div class="pj-meta-val" style="color:#38bdf8;">Rp ' + Ext.util.Format.number(dataRecord.contract_value || 0, '0,000') + ' <span style="color:#34d399;font-size:12px;">(RAB: Rp ' + Ext.util.Format.number(dataRecord.total_rab || 0, '0,000') + ')</span></div></div>' +
                    '</div>' +
-                   '<div style="text-align:left; margin:0 0 12px 0">' +
-                   '<button type="button" id="btnPrintProjectTasks">Print Task</button>' +
-                   '</div>' +
-                   '<div style="padding:10px; margin-bottom:12px">' +
-                   '<b style="font-size:15px">Definisi / Lingkup Proyek:</b>' +
-                   '<div style="font-size:15px; margin-top:4px; line-height:18px">' + Ext.util.Format.htmlEncode(scopeTxt) + '</div>' +
-                   '</div>' +
+                   '<div style="background:#091524;border:1px solid #1e3a5f;border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;color:#cbd5e1;">' +
+                   '<b style="color:#38bdf8;">Lingkup Pekerjaan:</b> ' + enc(scopeTxt) + '</div>' +
                    plafonBanner() +
-                   '<table class="proyek-dtl-table" width="100%" cellSpacing="0" cellPadding="8" style="border-collapse:collapse; font-size:13.5px; table-layout:fixed">' +
-                   '<thead><tr>' +
-                   '<th style="width:16%; text-align:left">Nama Sub-Task (WBS)</th>' +
-                   '<th style="width:24%; text-align:left">Deskripsi Pekerjaan</th>' +
-                   '<th style="width:14%; text-align:left">Material Task</th>' +
-                   '<th style="width:11%; text-align:left">Biaya / Jasa</th>' +
-                   '<th style="width:11%; text-align:right">Estimasi (Max)</th>' +
-                   '<th style="width:8%; text-align:center; white-space:nowrap">Tgl Mulai</th>' +
-                   '<th style="width:8%; text-align:center; white-space:nowrap">Tgl Selesai</th>' +
-                   '<th style="width:8%; text-align:center; white-space:nowrap">Status</th>' +
-                   '</tr></thead><tbody>';
+                   '<div class="pj-tab-bar">' +
+                   '<button type="button" class="pj-tab-btn is-active" data-pjtab="wbs">WBS & Task Material (' + (records ? records.length : 0) + ')</button>' +
+                   '<button type="button" class="pj-tab-btn" data-pjtab="inv">Tagihan & Termin Klien (' + (invoices ? invoices.length : 0) + ')</button>' +
+                   '</div>' +
+                   '<div id="pjTabPane_wbs">' +
+                   '<table class="pr-task-tbl" width="100%" cellspacing="0" cellpadding="0"><thead><tr>' +
+                   '<th style="width:26%;">Task WBS & Jadwal</th><th style="width:28%;">Material Task</th><th style="width:20%;">Biaya / Jasa</th>' +
+                   '<th style="width:15%;text-align:right;">Estimasi (Max)</th><th style="width:11%;text-align:center;">Status</th></tr></thead><tbody>';
 
         if (!records || !records.length) {
-            html += '<tr><td colspan="8" style="padding:15px; text-align:center; opacity:0.7">Belum ada analisis sub-task AI untuk proyek ini. Klik <b>Edit</b> untuk membuat rincian task.</td></tr>';
+            html += '<tr><td colspan="5" style="padding:18px;text-align:center;color:#94a3b8;">Belum ada rincian sub-task AI. Klik <b>Edit</b> untuk membuat task.</td></tr>';
         } else {
             Ext.each(records, function (r, idx) {
                 var d = r.data;
-                html += '<tr>' +
-                        '<td style="font-weight:600; vertical-align:top; word-wrap:break-word">' + (idx + 1) + '. ' + Ext.util.Format.htmlEncode(d.task_name) + '</td>' +
-                        '<td style="vertical-align:top; word-wrap:break-word; line-height:1.45">' + Ext.util.Format.htmlEncode(d.description) + '</td>' +
-                        '<td style="vertical-align:top; word-wrap:break-word; font-size:13px">' + fmtTaskItems(d.items, 'M') + '</td>' +
-                        '<td style="vertical-align:top; word-wrap:break-word; font-size:13px">' + fmtTaskItems(d.items, 'E') + '</td>' +
-                        '<td align="right" style="vertical-align:top; white-space:nowrap; font-weight:600">' + Ext.util.Format.number(d.total_max || 0, '0,000') +
-                        '<div style="opacity:0.75; font-size:12px; font-weight:normal">min ' + Ext.util.Format.number(d.total_min || 0, '0,000') + '</div></td>' +
-                        '<td align="center" style="vertical-align:top; white-space:nowrap">' + Ext.util.Format.htmlEncode(d.start_date) + '</td>' +
-                        '<td align="center" style="vertical-align:top; white-space:nowrap">' + Ext.util.Format.htmlEncode(d.end_date) + '</td>' +
-                        '<td align="center" style="vertical-align:top; white-space:nowrap"><span class="proyek-status-badge">' + Ext.util.Format.htmlEncode(d.status) + '</span></td>' +
-                        '</tr>';
+                html += '<tr><td style="vertical-align:top;"><div style="font-weight:700;color:#f8fafc;">' + (idx + 1) + '. ' + enc(d.task_name) + '</div>' +
+                        '<div style="font-size:11px;color:#38bdf8;margin-top:2px;">' + enc(d.start_date || '-') + ' s/d ' + enc(d.end_date || '-') + '</div>' +
+                        '<div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">' + enc(d.description || '') + '</div></td>' +
+                        '<td style="vertical-align:top;font-size:12px;">' + fmtTaskItems(d.items, 'M') + '</td>' +
+                        '<td style="vertical-align:top;font-size:12px;">' + fmtTaskItems(d.items, 'E') + '</td>' +
+                        '<td style="vertical-align:top;text-align:right;font-weight:700;white-space:nowrap;">Rp ' + Ext.util.Format.number(d.total_max || 0, '0,000') +
+                        '<div style="font-size:11px;color:#94a3b8;font-weight:normal;">min ' + Ext.util.Format.number(d.total_min || 0, '0,000') + '</div></td>' +
+                        '<td style="vertical-align:top;text-align:center;"><span class="proyek-status-badge">' + enc(d.status) + '</span></td></tr>';
             });
         }
-        html += '</tbody></table>';
-
-        // [AUTO-INV][NEW] tabel tagihan ke klien
-        html += '<h3 style="margin:16px 0 8px 0; font-size:17px">Tagihan ke Klien</h3>' +
-                '<table width="100%" cellSpacing="0" cellPadding="6" style="border-collapse:collapse; font-size:15px">' +
-                '<thead><tr style="text-align:left; font-weight:bold">' +
-                '<th style="padding:8px">No. Invoice</th><th style="padding:8px">Termin</th>' +
-                '<th align="center" style="padding:8px">Tgl Invoice</th><th align="center" style="padding:8px">Jatuh Tempo</th>' +
-                '<th align="right" style="padding:8px">Nilai</th><th align="right" style="padding:8px">Terbayar</th>' +
-                '<th align="center" style="padding:8px">Status</th><th style="padding:8px">Task Pemicu</th></tr></thead><tbody>';
+        html += '</tbody></table></div><div id="pjTabPane_inv" style="display:none;">' +
+                '<table class="pr-task-tbl" width="100%" cellspacing="0" cellpadding="0"><thead><tr>' +
+                '<th>No. Invoice</th><th>Termin</th><th>Tgl Invoice</th><th>Jatuh Tempo</th><th style="text-align:right;">Nilai</th><th style="text-align:right;">Terbayar</th><th style="text-align:center;">Status</th><th>Task Pemicu</th></tr></thead><tbody>';
         if (!invoices || !invoices.length) {
-            html += '<tr><td colspan="8" style="padding:15px; text-align:center">Belum ada tagihan. Jalankan <b>ANALISIS & BAGI TASK (AI)</b> atau <b>TERBITKAN TAGIHAN OTOMATIS</b> di jendela Edit.</td></tr>';
+            html += '<tr><td colspan="8" style="padding:18px;text-align:center;color:#94a3b8;">Belum ada tagihan termin.</td></tr>';
         } else {
             Ext.each(invoices, function (iv) {
                 var amt = parseFloat(iv.amount) || 0, pd = parseFloat(iv.paid_amount) || 0;
-                var st = pd >= amt - 0.005 ? ['Lunas', '#80cbc4'] : (pd > 0 ? ['Sebagian', '#ffd54f'] : ['Belum bayar', '#ff8a80']);
-                html += '<tr style="border-bottom:1px solid #182e3e">' +
-                        '<td style="padding:8px">' + Ext.util.Format.htmlEncode(iv.inv_no) + (iv.auto_generated ? ' <span style="font-size:13px">AUTO</span>' : '') + '</td>' +
-                        '<td style="padding:8px">' + Ext.util.Format.htmlEncode(iv.termin_name) + '</td>' +
-                        '<td align="center" style="padding:8px">' + Ext.util.Format.htmlEncode(iv.invoice_date || '-') + '</td>' +
-                        '<td align="center" style="padding:8px">' + Ext.util.Format.htmlEncode(iv.due_date || '-') + '</td>' +
-                        '<td align="right" style="padding:8px">' + fmtRp(amt) + '</td>' +
-                        '<td align="right" style="padding:8px">' + fmtRp(pd) + '</td>' +
-                        '<td align="center" style="padding:8px">' + st[0] + '</td>' +
-                        '<td style="padding:8px">' + Ext.util.Format.htmlEncode(iv.task_name || '-') + '</td></tr>';
+                var st = pd >= amt - 0.005 ? 'Lunas' : (pd > 0 ? 'Sebagian' : 'Belum bayar');
+                html += '<tr><td>' + enc(iv.inv_no) + '</td><td>' + enc(iv.termin_name) + '</td><td>' + enc(iv.invoice_date || '-') + '</td><td>' + enc(iv.due_date || '-') + '</td>' +
+                        '<td style="text-align:right;">' + fmtRp(amt) + '</td><td style="text-align:right;">' + fmtRp(pd) + '</td><td style="text-align:center;">' + st + '</td><td>' + enc(iv.task_name || '-') + '</td></tr>';
             });
         }
-        html += '</tbody></table>';
+        html += '</tbody></table></div></div>';
 
         mainDtlDiv.innerHTML = html;
         mainDtlDiv.style.display = 'block';
+        var tabs = mainDtlDiv.querySelectorAll('.pj-tab-btn');
+        for (var i = 0; i < tabs.length; i++) {
+            (function (btn) {
+                btn.onclick = function () {
+                    for (var j = 0; j < tabs.length; j++) tabs[j].classList.remove('is-active');
+                    btn.classList.add('is-active');
+                    var t = btn.getAttribute('data-pjtab');
+                    document.getElementById('pjTabPane_wbs').style.display = (t === 'wbs') ? 'block' : 'none';
+                    document.getElementById('pjTabPane_inv').style.display = (t === 'inv') ? 'block' : 'none';
+                };
+            })(tabs[i]);
+        }
         var btnPrintTasks = document.getElementById('btnPrintProjectTasks');
         if (btnPrintTasks) btnPrintTasks.onclick = function () {
             var w = window.open('/rab-project/dev/views/m.proyek.print.php?id=118&mode=tasks&project_id=' + encodeURIComponent(dataRecord.id), '_blank', 'width=1100,height=800,scrollbars=yes,resizable=yes');
@@ -393,7 +412,6 @@ Ext.onReady(function () {
         };
     }
 
-    // ------------------------------------------------------------
     // 4. Stores & Editor Task Grid (Di Dalam Window Edit)
     // ------------------------------------------------------------
     var editorTaskStore = new Ext.data.Store({

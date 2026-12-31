@@ -69,6 +69,19 @@ nav.fixed.top-0 {
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55) !important;
     z-index: 9999 !important;
 }
+.glass { background: rgba(10, 45, 74, 0.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(34, 211, 238, 0.18); }
+.hero-bg { background: radial-gradient(circle at 20% 20%, rgba(34,211,238,0.12), transparent 45%), radial-gradient(circle at 80% 30%, rgba(168,85,247,0.12), transparent 45%), #051525; }
+.grid-pattern { background-image: linear-gradient(rgba(34,211,238,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,0.05) 1px, transparent 1px); background-size: 36px 36px; }
+.gradient-text { background: linear-gradient(90deg, #22d3ee, #10b981); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.gradient-text-2 { background: linear-gradient(90deg, #f39c12, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.glow-cyan { box-shadow: 0 0 35px rgba(34, 211, 238, 0.16); }
+.data-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+.data-table thead th { padding: 10px 10px; background: rgba(5, 21, 37, 0.75); color: #94a3b8; font-weight: 700; text-transform: uppercase; font-size: 11.5px; letter-spacing: 0.05em; border-bottom: 1px solid rgba(34, 211, 238, 0.25); white-space: nowrap; }
+.data-table tbody td { padding: 11px 10px; border-bottom: 1px solid rgba(148, 163, 184, 0.12); vertical-align: middle; white-space: nowrap; }
+.data-table tbody td:first-child { white-space: normal; }
+.overflow-x-auto .data-table th, .overflow-x-auto .data-table td { padding: 12px 16px; }
+.overflow-x-auto .data-table tbody td:first-child { min-width: 210px; }
+.data-table tbody tr:hover { background: rgba(34, 211, 238, 0.06); }
 </style>
 </head>
 <body class="bg-brand-darker text-slate-100 overflow-x-hidden">
@@ -334,6 +347,27 @@ Satu Layar untuk <span class="gradient-text">Semua Keputusan</span>
 </tr>
 </tbody>
 </table>
+</div>
+<!-- [BARU] KONTROL PROYEK: KURVA-S, GANTT CHART & EVM -->
+<div class="glass rounded-xl p-6 border border-slate-700 mt-6">
+<div class="flex flex-wrap justify-between items-center gap-3 mb-5">
+<div>
+<h3 class="font-heading text-xl font-bold text-white">KONTROL KINERJA PROYEK (KURVA-S, GANTT CHART &amp; EVM) <span class="ml-2 align-middle text-xs font-semibold px-2 py-0.5 rounded border border-brand-orange/50 text-brand-orange">DATA CONTOH</span></h3>
+<p class="text-xs text-slate-400 mt-1">Pemantauan deviasi jadwal (SPI), efisiensi biaya (CPI), proyeksi akhir (EAC), arus kas proyek, adendum/VO, dan retensi termin secara real-time.</p>
+</div>
+<div class="flex flex-wrap gap-2 text-xs font-semibold">
+<span class="px-3 py-1 rounded-full bg-brand-cyan/15 text-brand-cyan border border-brand-cyan/30">📈 Kurva-S Interaktif</span>
+<span class="px-3 py-1 rounded-full bg-brand-green/15 text-brand-green border border-brand-green/30">📅 Gantt Chart WBS</span>
+<span class="px-3 py-1 rounded-full bg-brand-orange/15 text-brand-orange border border-brand-orange/30">⚖️ EVM &amp; Cashflow</span>
+<span class="px-3 py-1 rounded-full bg-brand-purple/15 text-brand-purple border border-brand-purple/30">📑 Adendum/VO &amp; Retensi</span>
+</div>
+</div>
+<div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+<div class="bg-brand-dark/70 rounded-lg p-4 border border-slate-700"><div class="text-xs text-slate-400">Earned Value (EV)</div><div class="text-lg font-bold font-mono text-brand-green mt-1">Rp 765.000.000</div><div class="text-xs text-slate-500 mt-1">Progres Fisik: 75.8%</div></div>
+<div class="bg-brand-dark/70 rounded-lg p-4 border border-slate-700"><div class="text-xs text-slate-400">Schedule Index (SPI)</div><div class="text-lg font-bold font-mono text-brand-cyan mt-1">1.04 <span class="text-xs font-normal text-brand-green">(Ahead)</span></div><div class="text-xs text-slate-500 mt-1">Gantt &amp; Kurva-S Sinkron</div></div>
+<div class="bg-brand-dark/70 rounded-lg p-4 border border-slate-700"><div class="text-xs text-slate-400">Cost Index (CPI)</div><div class="text-lg font-bold font-mono text-brand-green mt-1">1.12 <span class="text-xs font-normal">(Efisien)</span></div><div class="text-xs text-slate-500 mt-1">EAC: Rp 901.250.000</div></div>
+<div class="bg-brand-dark/70 rounded-lg p-4 border border-slate-700"><div class="text-xs text-slate-400">Net Cashflow Proyek</div><div class="text-lg font-bold font-mono text-brand-orange mt-1">+Rp 312.450.000</div><div class="text-xs text-slate-500 mt-1">Termin In vs GI &amp; Subkon</div></div>
+<div class="bg-brand-dark/70 rounded-lg p-4 border border-slate-700"><div class="text-xs text-slate-400">Adendum/VO &amp; Retensi</div><div class="text-lg font-bold font-mono text-brand-purple mt-1">Rp 45.000.000</div><div class="text-xs text-slate-500 mt-1">2 VO Approved &bull; Retensi Held</div></div>
 </div>
 </div>
 </div>
@@ -608,7 +642,7 @@ Dari Jurnal Otomatis hingga <span class="gradient-text">Laporan Keuangan</span>
 <div class="text-center mb-16">
 <div class="text-brand-cyan text-sm font-bold tracking-widest mb-3">MODUL LENGKAP</div>
 <h2 class="font-display text-3xl md:text-5xl font-bold mb-4">
-12+ Modul <span class="gradient-text">Terintegrasi</span>
+16+ Modul <span class="gradient-text">Terintegrasi</span>
 </h2>
 <p class="text-slate-400 max-w-2xl mx-auto">Satu sistem untuk seluruh siklus hidup proyek konstruksi.</p>
 </div>
@@ -672,6 +706,26 @@ Dari Jurnal Otomatis hingga <span class="gradient-text">Laporan Keuangan</span>
 <div class="text-2xl mb-2">📒</div>
 <h3 class="font-heading text-base font-bold text-white mb-1">Financial Report</h3>
 <p class="text-slate-400 text-xs">Neraca, Laba Rugi, Cash Flow, PPN Report — semua real-time & balance otomatis.</p>
+</div>
+<div class="glass rounded-xl p-5 border border-slate-700 hover:border-brand-cyan/50 transition">
+<div class="text-2xl mb-2">📈</div>
+<h3 class="font-heading text-base font-bold text-white mb-1">Kurva-S &amp; Gantt Chart</h3>
+<p class="text-slate-400 text-xs">Grafik rencana vs realisasi fisik &amp; biaya mingguan/bulanan + timeline WBS interaktif.</p>
+</div>
+<div class="glass rounded-xl p-5 border border-slate-700 hover:border-brand-cyan/50 transition">
+<div class="text-2xl mb-2">⚖️</div>
+<h3 class="font-heading text-base font-bold text-white mb-1">Earned Value &amp; Cashflow</h3>
+<p class="text-slate-400 text-xs">Analisis SPI, CPI, proyeksi biaya akhir (EAC/VAC), serta buku besar arus kas per proyek.</p>
+</div>
+<div class="glass rounded-xl p-5 border border-slate-700 hover:border-brand-cyan/50 transition">
+<div class="text-2xl mb-2">📑</div>
+<h3 class="font-heading text-base font-bold text-white mb-1">Adendum / VO &amp; Retensi</h3>
+<p class="text-slate-400 text-xs">Kontrol pekerjaan tambah/kurang, perpanjangan waktu, &amp; rilis retensi otomatis ke invoice.</p>
+</div>
+<div class="glass rounded-xl p-5 border border-slate-700 hover:border-brand-cyan/50 transition">
+<div class="text-2xl mb-2">📱</div>
+<h3 class="font-heading text-base font-bold text-white mb-1">Mobile Daily Site Report</h3>
+<p class="text-slate-400 text-xs">Lapor progres HP offline/online, auto-weather GPS, tenaga kerja/K3, analisa foto AI &amp; PDF.</p>
 </div>
 </div>
 </div>
@@ -768,6 +822,20 @@ Mengapa Bukan <span class="gradient-text">ERP Lain?</span>
 		<td class="text-center text-brand-orange">⚠ Lisensi Mahal</td>
 		<td class="text-center text-brand-orange">⚠️ SaaS Bulanan (~Rp 2 Jt+/bln) / Lisensi</td>
 		<td class="text-center text-brand-orange">⚠ Berlangganan</td>
+	</tr>
+	<tr>
+		<td class="text-slate-200 font-semibold">Kurva-S, Gantt &amp; EVM (SPI/CPI)</td>
+		<td class="text-center text-brand-green font-bold">✓ Real-time Otomatis</td>
+		<td class="text-center text-brand-orange">⚠ Modul Terpisah</td>
+		<td class="text-center text-slate-400">⚠️ Kurva-S Manual</td>
+		<td class="text-center text-slate-400">⚠️ Gantt Tanpa Biaya</td>
+	</tr>
+	<tr>
+		<td class="text-slate-200 font-semibold">Mobile Daily Report &amp; Auto-Weather</td>
+		<td class="text-center text-brand-green font-bold">✓ PWA + AI + Cuaca GPS</td>
+		<td class="text-center text-rose-400">❌ Tidak ada</td>
+		<td class="text-center text-rose-400">❌ Input Manual Kantor</td>
+		<td class="text-center text-rose-400">❌ Tidak ada</td>
 	</tr>
 	</tbody>
 </table>

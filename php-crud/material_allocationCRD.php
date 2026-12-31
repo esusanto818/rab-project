@@ -139,9 +139,9 @@ try {
                 }
             }
             usort($items, function ($a, $b) {
+                if ($a['sort_ord'] !== $b['sort_ord']) return $a['sort_ord'] - $b['sort_ord'];
                 $c = strcmp((string)$a['trx_date'], (string)$b['trx_date']);
                 if ($c !== 0) return $c;
-                if ($a['sort_ord'] !== $b['sort_ord']) return $a['sort_ord'] - $b['sort_ord'];
                 return ((int)$a['doc_id']) - ((int)$b['doc_id']);
             });
             sendJson(true, ['items' => $items]);

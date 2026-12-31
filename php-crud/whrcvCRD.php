@@ -171,18 +171,20 @@ try {
             $sql = "SELECT w.id, w.ref_no, w.received_date, w.status,
                            wh.name AS warehouse_name, g.ref_no AS grn_ref_no,
                            g.supplier_do_no,      -- [NEW] No. DO Supplier (dari GRN, read-only)
-                           s.name AS supplier_name,
+                           CASE WHEN g.is_client_supplied THEN 'Klien: ' || COALESCE(pr.name, '-') ELSE s.name END AS supplier_name,
+                           g.is_client_supplied,
                            (SELECT COALESCE(SUM(qty_received * unit_cost), 0)
                             FROM wh_receiving_dtl d
                             WHERE d.wh_receiving_hdr_id = w.id) AS total_amount,
                            (SELECT COALESCE(SUM(qty_received * COALESCE(unit_cost_txn, unit_cost)), 0)
                             FROM wh_receiving_dtl d
                             WHERE d.wh_receiving_hdr_id = w.id) AS total_txn,
-                           UPPER(TRIM(cur.init)) AS currency_code
+                           CASE WHEN g.is_client_supplied THEN 'IDR' ELSE UPPER(TRIM(cur.init)) END AS currency_code
                     FROM wh_receiving_hdr w
                     JOIN grn_hdr g ON g.id = w.grn_hdr_id
                     LEFT JOIN m_currency cur ON cur.id = g.currency_id
                     LEFT JOIN m_suppliers s ON s.id = g.supplier_id
+                    LEFT JOIN projects pr ON pr.id = g.project_id
                     LEFT JOIN warehouses wh ON wh.id = w.warehouse_id
                     ORDER BY w.received_date DESC, w.id DESC";
             $all = fetchAll($db, $sql, [], 'list');
@@ -263,7 +265,10 @@ try {
                 }
             }
             foreach ($items as $it) {
-                if ((float)($it['qty_received'] ?? 0) > 0 && !empty($it['bin_location_id'])) $usedBins[(int)$it['bin_location_id']] = true;
+                if ((float)($it['qty_received'] ?? 0) <= 0) continue;
+                $bId = !empty($it['bin_location_id']) ? (int)$it['bin_location_id'] : 0;
+                if (!$bId) throw new Exception("Bin Location wajib dipilih untuk item {$it['item_name']}.");
+                $usedBins[$bId] = true;
             }
             if ($usedBins) {
                 $ph = []; $binParams = ['wh' => $warehouse_id]; $bn = 0;
@@ -318,7 +323,7 @@ $db->beginTransaction();
                         ) wd ON wd.grn_dtl_id = gd.id
                         LEFT JOIN grn_hdr g ON g.id = gd.grn_hdr_id
                         LEFT JOIN public.po_items pi ON pi.id = gd.po_item_id
-                        LEFT JOIN public.budget_items bi ON bi.id = pi.budget_item_id
+                        LEFT JOIN public.budget_items bi ON bi.id = COALESCE(gd.budget_item_id, pi.budget_item_id)
                         WHERE gd.id = :grn_dtl_id_2 AND gd.grn_hdr_id = :grn_hdr_id
                         FOR UPDATE OF gd",
                         ['grn_dtl_id_1' => $it['grn_dtl_id'], 'grn_dtl_id_2' => $it['grn_dtl_id'], 'grn_hdr_id' => $grn_hdr_id], 'cek sisa qty GRN');
@@ -356,11 +361,12 @@ $db->beginTransaction();
                         'insert wh_receiving_dtl');
 
                     PostStockMovement($db, [
-                        'movement_date'  => $received_date,
-                        'item_id'        => $it['item_id'],
-                        'grade_id'       => $grade_id,
-                        'warehouse_id'   => $warehouse_id,
-                        'movement_type'  => 'IN',
+                        'movement_date'   => $received_date,
+                        'item_id'         => $it['item_id'],
+                        'grade_id'        => $grade_id,
+                        'warehouse_id'    => $warehouse_id,
+                        'bin_location_id' => !empty($it['bin_location_id']) ? (int)$it['bin_location_id'] : null,
+                        'movement_type'   => 'IN',
                         'qty'            => $qty,
                         'unit_cost'      => $cost,
                         'reference_type' => 'wh_receiving',

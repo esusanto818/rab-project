@@ -118,7 +118,7 @@ function WhFifoAllocate($itemId, $whId, $qty) {
                 WHERE item_id=$1 AND warehouse_id=$2 AND movement_type='OUT'",
                array((int)$itemId, (int)$whId));
     $skip = (float)$r['q'];                              // layer tertua sudah terpakai sebanyak ini
-    $layers = WhRows("SELECT qty, unit_cost FROM stock_movements
+    $layers = WhRows("SELECT qty, unit_cost, bin_location_id FROM stock_movements
                       WHERE item_id=$1 AND warehouse_id=$2 AND movement_type='IN'
                       ORDER BY movement_date, id", array((int)$itemId, (int)$whId));
     $out = array();
@@ -129,7 +129,7 @@ function WhFifoAllocate($itemId, $whId, $qty) {
         $skip = 0;
         $take = min($avail, $need);
         if ($take > 0) {
-            $out[] = array('qty' => round($take, 4), 'unit_cost' => (float)$l['unit_cost']);
+            $out[] = array('qty' => round($take, 4), 'unit_cost' => (float)$l['unit_cost'], 'bin_location_id' => !empty($l['bin_location_id']) ? (int)$l['bin_location_id'] : null);
             $need = round($need - $take, 4);
         }
         if ($need <= 0.00005) { break; }
@@ -140,12 +140,12 @@ function WhFifoAllocate($itemId, $whId, $qty) {
     return $out;
 }
 
-function WhPostMovement($date, $itemId, $whId, $type, $qty, $cost, $refType, $refId, $refNo, $remark, $userId) {
+function WhPostMovement($date, $itemId, $whId, $type, $qty, $cost, $refType, $refId, $refNo, $remark, $userId, $binId = null) {
     WhQ("INSERT INTO stock_movements
-            (movement_date, item_id, grade_id, warehouse_id, movement_type, qty, unit_cost,
+            (movement_date, item_id, grade_id, warehouse_id, bin_location_id, movement_type, qty, unit_cost,
              reference_type, reference_id, reference_no, remark, created_by)
-         VALUES ($1,$2,NULL,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
-        array($date, (int)$itemId, (int)$whId, $type, $qty, $cost, $refType, (int)$refId, $refNo, $remark, $userId));
+         VALUES ($1,$2,NULL,$3,$12,$4,$5,$6,$7,$8,$9,$10,$11)",
+        array($date, (int)$itemId, (int)$whId, $type, $qty, $cost, $refType, (int)$refId, $refNo, $remark, $userId, $binId ?: null));
 }
 
 // Reverse = hapus baris ledger milik dokumen (menjaga urutan layer FIFO tetap benar;

@@ -160,6 +160,8 @@ if ($formAccess === null) {
         'smart_grnCRD.php'       => array('smart_grn.php'),
         'grnCRD.php'             => array('grn.php'),
         'project_readinessCRD.php' => array('project_readiness.php'),
+        'project_scurveCRD.php'    => array('project_scurve.php'),
+        'project_ganttCRD.php'     => array('project_gantt.php'),
     );
     $endpointCandidates = array_values(array_unique(array_merge(
         array($urlFile, $cleanUrlFile),

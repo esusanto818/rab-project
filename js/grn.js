@@ -69,14 +69,14 @@ Ext.onReady(function () {
 
         var ov = document.createElement('div');
         ov.id = winId;
-        ov.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.82);z-index:20000;display:block;justify-content:center;padding:18px;';
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.82);z-index:20000;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;';
         ov.innerHTML =
-            '<div style="background:#0b2236;border:1px solid #1d4c6d;border-radius:10px;max-width:860px;width:100%;max-height:92vh;display:block;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.6);">' +
-              '<div style="display:block;;padding:14px 18px;border-bottom:1px solid #1d4c6d;">' +
-                '<div style="font-size:16px;font-weight:700;">&#128247; Bukti Audit Foto Surat Jalan &mdash; ' + Ext.util.Format.htmlEncode(rec.ref_no || '') + '</div>' +
+            '<div style="background:#0b2236;border:1px solid #1d4c6d;border-radius:10px;max-width:820px;width:100%;max-height:92vh;display:flex;flex-direction:column;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.6);box-sizing:border-box;overflow:hidden;">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #1d4c6d;background:#081828;">' +
+                '<div style="font-size:15px;font-weight:700;">&#128247; Bukti Audit Foto Surat Jalan &mdash; ' + Ext.util.Format.htmlEncode(rec.ref_no || '') + '</div>' +
                 '<button type="button" id="btnCloseSjModal" style="background:#334155;color:#fff;border:none;border-radius:5px;padding:5px 11px;cursor:pointer;font-weight:700;">&#10005;</button>' +
               '</div>' +
-              '<div style="padding:16px 18px;overflow:auto;width:100%;">' +
+              '<div style="padding:16px 18px;overflow-y:auto;width:100%;box-sizing:border-box;">' +
                 '<div style="background:#061320;border:1px solid #1e3a5f;border-radius:6px;padding:10px 14px;margin-bottom:12px;font-size:12px;line-height:1.6;">' +
                   'No. GRN: <b>' + Ext.util.Format.htmlEncode(rec.ref_no || '-') + '</b> &nbsp;|&nbsp; ' +
                   'No. PO: <b>' + Ext.util.Format.htmlEncode(rec.po_ref_no || '-') + '</b> &nbsp;|&nbsp; ' +
@@ -87,8 +87,8 @@ Ext.onReady(function () {
                 (hasPhoto
                   ? '<div style="text-align:center;background:#040d17;border:1px solid #1d4c6d;border-radius:8px;padding:10px;"><img src="' + imgUrl + '" style="max-width:100%;max-height:54vh;border-radius:6px;object-fit:contain;" /></div>'
                   : '<div style="text-align:center;padding:36px 16px;border:1px dashed #334155;border-radius:8px;color:#94a3b8;">Belum ada foto Surat Jalan yang diunggah untuk GRN ini.</div>') +
-                '<div style="margin-top:14px;display:block;;;gap:10px;">' +
-                  '<div style="display:block;gap:8px;">' +
+                '<div style="margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">' +
+                  '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">' +
                     '<input type="file" id="inpQuickSjFile" accept="image/*" capture="environment" style="color:#e2e8f0;font-size:12px;" />' +
                     '<button type="button" id="btnUploadQuickSj" style="padding:7px 14px;background:#047857;color:#fff;border:1px solid #10b981;border-radius:5px;cursor:pointer;font-weight:700;font-size:12px;">&#11014; Simpan Foto SJ (Bukti Audit)</button>' +
                   '</div>' +
@@ -182,7 +182,7 @@ Ext.onReady(function () {
                   '</div>' +
                   '<div id="ai3WayHeaderCards" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 12px 0;">' +'<div style="background:#081626;border:1px solid #1e3a5f;border-radius:6px;padding:10px 14px;"><div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">No. Purchase Order</div><div id="aiCardPoNo" style="font-size:13.5px;font-weight:700;color:#f8fafc;">-</div></div>' +'<div style="background:#081626;border:1px solid #1e3a5f;border-radius:6px;padding:10px 14px;"><div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">No. Surat Jalan</div><div id="aiCardSjNo" style="font-size:13.5px;font-weight:700;color:#38bdf8;">-</div></div>' +'<div style="background:#081626;border:1px solid #1e3a5f;border-radius:6px;padding:10px 14px;"><div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">Proyek &amp; Vendor</div><div id="aiCardProjVendor" style="font-size:13.5px;font-weight:700;color:#f8fafc;">-</div></div>' +'<div style="background:#081626;border:1px solid #1e3a5f;border-radius:6px;padding:10px 14px;"><div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">Tanggal Terima</div><div id="aiCardRecvDate" style="font-size:13.5px;font-weight:700;color:#f8fafc;">-</div></div>' +'</div>' +
                   '<div id="ai3WayTableWrap" style="overflow-x:auto;"></div>' +
-                  '<div id="ai3WaySummaryBox" style="margin-top:8px;padding:8px 10px;background:rgba(16,185,129,0.1);border-left:3px solid #10b981;color:#d1fae5;font-size:12px;border-radius:4px;"></div>' +
+                  '<div id="ai3WaySummaryBox" style="margin-top:8px;padding:8px 10px;background:rgba(16,185,129,0.1);border-left:3px solid #10b981;color:#d1fae5;font-size:13.5px;line-height:1.5;border-radius:4px;"></div>' +
                   '<pre id="ai3WayRawJson" style="display:none;margin-top:8px;background:#020813;color:#7dd3fc;padding:8px;border-radius:4px;font-size:11px;max-height:140px;overflow:auto;"></pre>' +
                 '</div>';
             gridEditorContainer.parentNode.insertBefore(sjBox, gridEditorContainer);
@@ -207,17 +207,26 @@ Ext.onReady(function () {
             document.getElementById("chkClientSupplied").onclick = function() {
                 var isChecked = this.checked;
                 if (isChecked) {
+                    fldPoHdr.hide();
                     fldPoHdr.disable();
                     fldPoHdr.setValue("");
-                    itemGridDs.load({
-                        params: {
-                            task: 'read_client_supplied_items',
-                            grn_id: (task === 'update' && dataRecord) ? dataRecord.id : 0
-                        }
-                    });
-                } else {
-                    fldPoHdr.enable();
+                    fldProject.el.up('.x-form-item').setDisplayed(true);
+                    fldProject.show();
+                    fldProject.enable();
+                    fldProject.getStore().load();
+                    fldProject.syncSize();
                     itemGridDs.removeAll();
+                    frmEditor.doLayout();
+                } else {
+                    fldProject.hide();
+                    fldProject.disable();
+                    fldProject.setValue("");
+                    fldPoHdr.el.up('.x-form-item').setDisplayed(true);
+                    fldPoHdr.show();
+                    fldPoHdr.enable();
+                    fldPoHdr.syncSize();
+                    itemGridDs.removeAll();
+                    frmEditor.doLayout();
                 }
             };
             document.getElementById('btnAi3WayMatch').onclick = function () {
@@ -241,13 +250,13 @@ Ext.onReady(function () {
                         if (au.vehicle_plate_no && typeof fldPlate !== 'undefined' && fldPlate.setValue) fldPlate.setValue(au.vehicle_plate_no);
                         if (au.driver_name && typeof fldDriver !== 'undefined' && fldDriver.setValue) fldDriver.setValue(au.driver_name);
                         var fmtQty = function(v){ return Ext.util.Format.number(parseFloat(v)||0, '0,000.0000'); }; var mItems = au.matched_items || [], qtyMap = {};
-                        var tbl = '<table style="width:100%;border-collapse:collapse;font-size:11.5px;color:#e2e8f0;"><thead><tr style="background:#0b2236;"><th style="padding:6px;border:1px solid #1d4c6d;text-align:left;">Kode</th><th style="padding:6px;border:1px solid #1d4c6d;text-align:left;">Material</th><th style="padding:6px;border:1px solid #1d4c6d;text-align:center;">UM</th><th style="padding:6px;border:1px solid #1d4c6d;text-align:right;">Qty PO</th><th style="padding:6px;border:1px solid #1d4c6d;text-align:right;">Diterima (SJ)</th><th style="padding:6px;border:1px solid #1d4c6d;text-align:right;">Selisih</th><th style="padding:6px;border:1px solid #1d4c6d;text-align:center;">Status</th></tr></thead><tbody>';
+                        var tbl = '<table style="width:100%;border-collapse:collapse;font-size:13.5px;line-height:1.45;color:#e2e8f0;"><thead><tr style="background:#0b2236;"><th style="padding:9px 10px;border:1px solid #1d4c6d;text-align:left;">Kode</th><th style="padding:9px 10px;border:1px solid #1d4c6d;text-align:left;">Material</th><th style="padding:9px 10px;border:1px solid #1d4c6d;text-align:center;">UM</th><th style="padding:9px 10px;border:1px solid #1d4c6d;text-align:right;">Qty PO</th><th style="padding:9px 10px;border:1px solid #1d4c6d;text-align:right;">Diterima (SJ)</th><th style="padding:9px 10px;border:1px solid #1d4c6d;text-align:right;">Selisih</th><th style="padding:9px 10px;border:1px solid #1d4c6d;text-align:center;">Status</th></tr></thead><tbody>';
                         Ext.each(mItems, function (mi) {
                             var pidKey = parseInt(mi.po_dtl_id || 0, 10), qRcv = parseFloat(mi.qty_received) || 0;
                             if (pidKey > 0) qtyMap[pidKey] = qRcv;
                             var st = String(mi.status || 'MATCH');
                             var stColor = st === 'MATCH' ? '#34d399' : (st === 'PARTIAL' ? '#fbbf24' : '#f87171');
-                            tbl += '<tr><td style="padding:5px 6px;border:1px solid #1d4c6d;">' + Ext.util.Format.htmlEncode(mi.item_code || '-') + '</td><td style="padding:5px 6px;border:1px solid #1d4c6d;">' + Ext.util.Format.htmlEncode(mi.item_name || '-') + '</td><td style="padding:5px 6px;border:1px solid #1d4c6d;text-align:center;">' + Ext.util.Format.htmlEncode(mi.unit || '-') + '</td><td style="padding:5px 6px;border:1px solid #1d4c6d;text-align:right;">' + grnQty(mi.qty_po || 0) + '</td><td style="padding:5px 6px;border:1px solid #1d4c6d;text-align:right;font-weight:700;color:#38bdf8;">' + fmtQty(qRcv) + '</td><td style="padding:5px 6px;border:1px solid #1d4c6d;text-align:right;">' + grnQty(mi.diff_qty || 0) + '</td><td style="padding:5px 6px;border:1px solid #1d4c6d;text-align:center;font-weight:700;color:' + stColor + ';">' + Ext.util.Format.htmlEncode(st) + '</td></tr>';
+                            tbl += '<tr><td style="padding:8px 10px;border:1px solid #1d4c6d;">' + Ext.util.Format.htmlEncode(mi.item_code || '-') + '</td><td style="padding:8px 10px;border:1px solid #1d4c6d;">' + Ext.util.Format.htmlEncode(mi.item_name || '-') + '</td><td style="padding:8px 10px;border:1px solid #1d4c6d;text-align:center;">' + Ext.util.Format.htmlEncode(mi.unit || '-') + '</td><td style="padding:8px 10px;border:1px solid #1d4c6d;text-align:right;">' + grnQty(mi.qty_po || 0) + '</td><td style="padding:8px 10px;border:1px solid #1d4c6d;text-align:right;font-weight:700;color:#38bdf8;">' + fmtQty(qRcv) + '</td><td style="padding:8px 10px;border:1px solid #1d4c6d;text-align:right;">' + grnQty(mi.diff_qty || 0) + '</td><td style="padding:8px 10px;border:1px solid #1d4c6d;text-align:center;font-weight:700;color:' + stColor + ';">' + Ext.util.Format.htmlEncode(st) + '</td></tr>';
                         });
                         tbl += '</tbody></table>';
                         var applyQtyToGrid = function () {
@@ -397,7 +406,7 @@ Ext.onReady(function () {
         columns: [
             { header: 'No. GRN', dataIndex: 'ref_no', width: 110, renderer: CellWrap },
             { header: 'Tanggal', dataIndex: 'grn_date', width: 90, renderer: Ext.util.Format.dateRenderer('d M Y') },
-            { header: 'No. PO', dataIndex: 'po_ref_no', width: 110, renderer: CellWrap },
+            { header: 'No. PO', dataIndex: 'po_ref_no', width: 120, renderer: function(v, m, r) { if (v === 'Titipan Klien') { return '<span class="badge-titipan-klien">Titipan Klien</span>'; } return CellWrap(v); } },
             { header: 'Supplier', dataIndex: 'supplier_name', width: 170, renderer: CellWrap },
             { header: 'No. DO Supplier', dataIndex: 'supplier_do_no', width: 130, renderer: function (v) { return CellWrap(v || '-'); } },      // [NEW]
             { header: 'Plat No.', dataIndex: 'vehicle_plate_no', width: 90, align: 'center', renderer: function (v) { return CellWrap(v || '-'); } },      // [NEW]
@@ -773,7 +782,8 @@ Ext.onReady(function () {
     var fldRefNo = new myTextField({ fieldLabel: 'No. GRN', id: 'ref_no', name: 'ref_no', readOnly: true, emptyText: 'Auto-generate', anchor: '95%' });
     var fldPoHdr = new myComboField({
         fieldLabel: 'Purchase Order', id: 'po_id', name: 'po_id', hiddenName: 'po_id',
-        store: poDs, displayField: 'ref_no', valueField: 'id', allowBlank: false, anchor: '95%',      // [CHANGED]
+        store: poDs, displayField: 'ref_no', valueField: 'id', allowBlank: false, anchor: '95%',
+        triggerAction: 'all', editable: false, hideMode: 'visibility',
         listeners: {
             select: function (combo, record) {
                 Ext.getCmp('supplier_id_hidden') && Ext.getCmp('supplier_id_hidden').setValue(record.get('supplier_id'));
@@ -789,15 +799,37 @@ Ext.onReady(function () {
         }
     });
     var fldCurInfo = new Ext.form.DisplayField({ fieldLabel: 'Mata Uang PO', value: '-' });
-    var fldGrnDate = new myDateField({ fieldLabel: 'Tgl GRN', id: 'grn_date', name: 'grn_date', allowBlank: false, value: new Date(), width: 130 });   // [CHANGED]
+    var fldGrnDate = new myDateField({ fieldLabel: 'Tgl GRN', id: 'grn_date', name: 'grn_date', allowBlank: false, value: new Date(), anchor: '95%' });
     var fldSupplierIdHidden = new myTextField({ id: 'supplier_id_hidden', name: 'supplier_id', hidden: true });
-    var fldRemark = new myTextArea({ fieldLabel: 'Keterangan', id: 'remark', name: 'remark', anchor: '95%', height: 60 });   // [CHANGED]
+    var fldRemark = new myTextArea({ fieldLabel: 'Keterangan', id: 'remark', name: 'remark', anchor: '95%', height: 60 });
     // [NEW] No. DO Supplier (nomor surat jalan dari supplier) -> acuan trace ke W/H RCV dan Retur Pembelian
-    var fldSupplierDo = new myTextField({ fieldLabel: 'No. DO Supplier', id: 'supplier_do_no', name: 'supplier_do_no', maxLength: 100, anchor: '95%' });   // [CHANGED]
+    var fldSupplierDo = new myTextField({ fieldLabel: 'No. DO Supplier', id: 'supplier_do_no', name: 'supplier_do_no', maxLength: 100, anchor: '95%' });
     // [NEW] Plat No. Kendaraan & Nama Driver (opsional; backend merapikan plat jadi huruf besar)
-    var fldPlate = new myTextField({ fieldLabel: 'Plat No. Kendaraan', id: 'vehicle_plate_no', name: 'vehicle_plate_no', maxLength: 20, anchor: '95%',     // [CHANGED]
+    var fldPlate = new myTextField({ fieldLabel: 'Plat No. Kendaraan', id: 'vehicle_plate_no', name: 'vehicle_plate_no', maxLength: 20, anchor: '95%',
         listeners: { blur: function (f) { f.setValue(String(f.getValue() || '').toUpperCase()); } } });
-    var fldDriver = new myTextField({ fieldLabel: 'Nama Driver', id: 'driver_name', name: 'driver_name', maxLength: 100, anchor: '95%' });   // [CHANGED]
+    var fldDriver = new myTextField({ fieldLabel: 'Nama Driver', id: 'driver_name', name: 'driver_name', maxLength: 100, anchor: '95%' });
+    var fldProject = new myComboField({
+        fieldLabel: 'Proyek', id: 'project_id', name: 'project_id', hiddenName: 'project_id',
+        anchor: '95%', hideMode: 'visibility',
+        triggerAction: 'all', editable: false,
+        store: new Ext.data.Store({
+            url: '../php-crud/grnCRD.php',
+            baseParams: { task: 'list_client_supplied_projects' },
+            reader: new Ext.data.JsonReader({ root: 'data', idProperty: 'id' }, [{name: 'id'}, {name: 'name'}])
+        }),
+        displayField: 'name', valueField: 'id',
+        listeners: {
+            afterrender: function(c) { c.hide(); },
+            select: function(combo, record) {
+                itemGridDs.load({
+                    params: {
+                        task: 'read_client_supplied_items',
+                        project_id: record.get('id')
+                    }
+                });
+            }
+        }
+    });
 
     var frmEditor = new stdForm({
         id: 'frmEditor',
@@ -806,7 +838,7 @@ Ext.onReady(function () {
         defaults: { xtype: 'container', layout: 'form', columnWidth: 0.5, baseCls: 'x-plain' },
         items: [
             // [CHANGED] tiga kolom, field dikelompokkan dalam array (pola sama dengan form PO / Purchase Invoice)
-            { columnWidth: .34, items: [fldRefNo, fldGrnDate, fldPoHdr] },
+            { columnWidth: .34, items: [fldRefNo, fldGrnDate, fldPoHdr, fldProject] },
             { columnWidth: .33, items: [fldSupplierDo, fldPlate, fldDriver] },      // [NEW] DO, plat, driver
             { columnWidth: .33, items: [fldCurInfo, fldRemark, fldSupplierIdHidden] }
         ]
@@ -814,15 +846,26 @@ Ext.onReady(function () {
 
     document.getElementById('addData').onclick = function () {
         if (getFormAccess() >= 2) {
+            document.getElementById('editorWdw').style.display = 'block';
+            document.getElementById('editorFormHeaderText').innerHTML = 'GRN Baru';
             task = 'create';
             frmEditor.getForm().reset();
+            var chkCs = document.getElementById('chkClientSupplied');
+            if (chkCs) {
+                chkCs.checked = false;
+            }
+            fldProject.hide();
+            fldProject.disable();
+            fldProject.setValue("");
+            fldPoHdr.show();
+            fldPoHdr.enable();
+            frmEditor.doLayout();
             itemGridDs.removeAll();
             grnCur = { code: 'IDR', base: grnCur.base, rate: 1 };
             grnCur.code = grnCur.base;
             applyCurrencyHeaders();
             poDs.load(); // Reload PO outstanding
             updateGrnTotalLabel();
-            fldPoHdr.setDisabled(false);
             document.getElementById('editorWdw').style.display = 'block';
             document.getElementById('editorFormHeaderText').innerHTML = 'GRN Baru';
         }
@@ -905,9 +948,16 @@ Ext.onReady(function () {
     };
 
     document.getElementById('saveEdit').onclick = function () {
-        var poHdrId = fldPoHdr.getValue();
-        if (!poHdrId) {
+        var isClientSupplied = document.getElementById('chkClientSupplied') && document.getElementById('chkClientSupplied').checked;
+        var poHdrId = isClientSupplied ? null : fldPoHdr.getValue();
+        var projId = isClientSupplied ? fldProject.getValue() : null;
+
+        if (!isClientSupplied && !poHdrId) {
             Ext.Msg.alert('Peringatan', 'Pilih Purchase Order terlebih dahulu.');
+            return;
+        }
+        if (isClientSupplied && !projId) {
+            Ext.Msg.alert('Peringatan', 'Pilih Proyek terlebih dahulu.');
             return;
         }
 
@@ -920,7 +970,9 @@ Ext.onReady(function () {
                     item_id: r.get('item_id'),
                     item_name: r.get('item_name'),
                     qty_received: qty,
-                    unit_cost: parseFloat(r.get('unit_cost')) || 0, lot_no: String(r.get('lot_no') || '').trim(), expiry_date: (function(ed){ if(!ed) return ''; if(ed instanceof Date){ var m=ed.getMonth()+1,d=ed.getDate(); return ed.getFullYear()+'-'+(m<10?'0'+m:m)+'-'+(d<10?'0'+d:d); } return String(ed).substring(0,10); })(r.get('expiry_date')),
+                    unit_cost: isClientSupplied ? 0 : (parseFloat(r.get('unit_cost')) || 0),
+                    lot_no: String(r.get('lot_no') || '').trim(),
+                    expiry_date: (function(ed){ if(!ed) return ''; if(ed instanceof Date){ var m=ed.getMonth()+1,d=ed.getDate(); return ed.getFullYear()+'-'+(m<10?'0'+m:m)+'-'+(d<10?'0'+d:d); } return String(ed).substring(0,10); })(r.get('expiry_date')),
                     remark: ''
                 });
             }
@@ -937,15 +989,23 @@ Ext.onReady(function () {
             supplierId = dataRecord.supplier_id;
         }
 
+        var params = {
+            task: task,
+            id: currentId,
+            supplier_id: supplierId,
+            arrItems: JSON.stringify(arrItems),
+            is_client_supplied: isClientSupplied ? 1 : 0
+        };
+        if (isClientSupplied) {
+            params.project_id = projId;
+        } else {
+            params.po_id = poHdrId;
+        }
+
         frmEditor.getForm().submit({
             url: '../php-crud/grnCRD.php',
             method: 'POST',
-            params: {
-                task: task,
-                id: currentId,
-                supplier_id: supplierId,
-                arrItems: JSON.stringify(arrItems)
-            },
+            params: params,
             waitTitle: 'Menyimpan',
             waitMsg: 'Memproses GRN & auto-jurnal...',
             success: function (form, action) {

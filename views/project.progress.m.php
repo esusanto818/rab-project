@@ -69,8 +69,27 @@ $appBase = rtrim(BASE_URL, '/') . '/';
             </div>
             <input type="number" id="fPct" min="0" max="100" value="0" style="margin-top:6px">
 
-            <label for="fNotes">📝 Catatan</label>
-            <textarea id="fNotes" rows="3" placeholder="Deskripsi pekerjaan yang sudah selesai..."></textarea>
+                        <label for="fNotes">📝 Catatan Pekerjaan</label>
+            <textarea id="fNotes" rows="2" placeholder="Deskripsi pekerjaan yang sudah selesai..."></textarea>
+
+            <div style="margin:10px 0;padding:10px;border-radius:10px;border:1px solid rgba(148,163,184,0.25);background:rgba(15,23,42,0.35);">
+                <div style="font-weight:700;font-size:13px;margin-bottom:6px;color:#38bdf8;">🌦️ Cuaca &amp; Jam Terhenti (Daily Site Report)</div>
+                <div class="row" style="gap:6px;margin-bottom:6px;">
+                    <select id="fWeather" style="flex:2;"><option value="Cerah">☀️ Cerah</option><option value="Berawan">⛅ Berawan</option><option value="Hujan Ringan">🌦️ Hujan Ringan</option><option value="Hujan Lebat">⛈️ Hujan Lebat / Badai</option></select>
+                    <input type="number" id="fDelayHrs" min="0" max="24" step="0.5" value="0" placeholder="Delay (Jam)" style="flex:1;" title="Jam kerja terhenti akibat cuaca">
+                </div>
+                <div id="weatherAutoInfo" style="font-size:11px;color:#94a3b8;margin-bottom:8px;">Cuaca otomatis akan diisi saat GPS aktif.</div>
+
+                <div style="font-weight:700;font-size:13px;margin-bottom:6px;color:#34d399;">👷 Tenaga Kerja &amp; K3 Lapangan</div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin-bottom:8px;">
+                    <div style="padding:6px;border-radius:8px;background:rgba(30,41,59,0.7);"><div style="font-size:11px;">Tukang</div><div class="row" style="justify-content:center;align-items:center;gap:6px;margin-top:4px;"><button type="button" class="sec" style="padding:2px 8px;" onclick="stepMp('mpTukang',-1)">-</button><b id="mpTukang">0</b><button type="button" class="sec" style="padding:2px 8px;" onclick="stepMp('mpTukang',1)">+</button></div></div>
+                    <div style="padding:6px;border-radius:8px;background:rgba(30,41,59,0.7);"><div style="font-size:11px;">Kenek</div><div class="row" style="justify-content:center;align-items:center;gap:6px;margin-top:4px;"><button type="button" class="sec" style="padding:2px 8px;" onclick="stepMp('mpKenek',-1)">-</button><b id="mpKenek">0</b><button type="button" class="sec" style="padding:2px 8px;" onclick="stepMp('mpKenek',1)">+</button></div></div>
+                    <div style="padding:6px;border-radius:8px;background:rgba(30,41,59,0.7);"><div style="font-size:11px;">Mandor</div><div class="row" style="justify-content:center;align-items:center;gap:6px;margin-top:4px;"><button type="button" class="sec" style="padding:2px 8px;" onclick="stepMp('mpMandor',-1)">-</button><b id="mpMandor">0</b><button type="button" class="sec" style="padding:2px 8px;" onclick="stepMp('mpMandor',1)">+</button></div></div>
+                </div>
+                <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin:4px 0;"><input type="checkbox" id="fK3Ok" checked style="width:auto;"> 🦺 APD &amp; Safety Briefing K3 Lengkap (Zero Accident)</label>
+                <input type="text" id="fEquip" placeholder="🚜 Alat berat/kerja (mis: Molen 1, Scaffolding, Genset)" style="margin-top:6px;">
+                <input type="text" id="fIssue" placeholder="⚠️ Kendala lapangan / instruksi pengawas (opsional)" style="margin-top:6px;">
+            </div>
 
             <label>📸 Foto Bukti (wajib, maks 5; foto pertama diperiksa AI)</label>
             <div class="row">
@@ -83,7 +102,10 @@ $appBase = rtrim(BASE_URL, '/') . '/';
             <label for="fEvid">🔗 Bukti Lain (No. BA / Link)</label>
             <input type="text" id="fEvid" maxlength="300" placeholder="Contoh: BA-2026-001 atau https://...">
 
-            <button id="btnSave" type="button" class="app-btn app-btn-primary">💾 Simpan Klaim</button>
+                        <button id="btnCheckAi" type="button" class="sec" style="width:100%;margin-top:8px;border:1px solid #38bdf8;color:#38bdf8;font-weight:700;">🔍 Analisa Foto vs Task (AI)</button>
+            <div id="aiPreviewBox" class="hidden" style="margin-top:8px;padding:10px;border-radius:8px;font-size:12.5px;line-height:1.45;"></div>
+
+            <button id="btnSave" type="button" class="app-btn app-btn-primary" style="margin-top:10px;">💾 Simpan Klaim</button>
         </div>
 
         <!-- Antrean Offline -->

@@ -153,7 +153,7 @@ Ext.onReady(function () {
             { header: 'No. WH Rcv', dataIndex: 'ref_no', width: 120, renderer: CellWrap },
             { header: 'No. GRN', dataIndex: 'grn_ref_no', width: 120, renderer: CellWrap },
             { header: 'No. DO Supplier', dataIndex: 'supplier_do_no', width: 130, renderer: function (v) { return CellWrap(v || '-'); } },      // [NEW] diturunkan dari GRN
-            { header: 'Supplier', dataIndex: 'supplier_name', width: 170, renderer: CellWrap },
+            { header: 'Supplier', dataIndex: 'supplier_name', width: 200, renderer: function(v) { if (v && v.indexOf('Klien: ') === 0) { return '<span class="badge-titipan-klien">Titipan Klien</span> ' + Ext.util.Format.htmlEncode(v.substring(7)); } return CellWrap(v); } },
             { header: 'Gudang', dataIndex: 'warehouse_name', width: 120, renderer: CellWrap },
             { header: 'Tgl Terima', dataIndex: 'received_date', width: 90, renderer: Ext.util.Format.dateRenderer('d M Y') },
             { header: 'Mata Uang', dataIndex: 'currency_code', width: 80, align: 'center', renderer: function (v) { return v || '-'; } },
@@ -487,6 +487,26 @@ Ext.onReady(function () {
     // 5. Form Header & Input Controls
     // ------------------------------------------------------------
     var fldRefNo = new myTextField({ fieldLabel: 'No. WH Rcv', id: 'ref_no', name: 'ref_no', readOnly: true, emptyText: 'Auto-generate' });
+    function applyDefaultBinToGrid(defBinId, overwriteAll) {
+        var usedBinByItem = {};
+        itemGridDs.each(function (r) {
+            var k = String(r.get('grn_dtl_id'));
+            if (!defBinId) {
+                if (overwriteAll) r.set('bin_location_id', null);
+                return;
+            }
+            if (overwriteAll || !r.get('bin_location_id')) {
+                if (!r.get('is_split') || !usedBinByItem[k]) {
+                    r.set('bin_location_id', defBinId);
+                    usedBinByItem[k] = true;
+                } else {
+                    r.set('bin_location_id', null);
+                }
+            }
+        });
+        if (itemGrid && itemGrid.getView) itemGrid.getView().refresh();
+    }
+
     var fldGrnHdr = new myComboField({
         fieldLabel: 'GRN yang Diterima', id: 'grn_hdr_id', name: 'grn_hdr_id', hiddenName: 'grn_hdr_id',
         store: grnDs, displayField: 'ref_no', valueField: 'id', allowBlank: false,
@@ -495,17 +515,18 @@ Ext.onReady(function () {
                 fldDefaultBin.clearValue();
                 if (record.get('warehouse_id')) {
                     fldWarehouse.setValue(record.get('warehouse_id'));
-                    binLocationDs.load({ params: { warehouse_id: record.get('warehouse_id') } });
+                    binLocationDs.load({
+                        params: { warehouse_id: record.get('warehouse_id') },
+                        callback: function () {
+                            if (itemGrid && itemGrid.getView) itemGrid.getView().refresh();
+                        }
+                    });
                 }
                 itemGridDs.load({
                     params: { grn_hdr_id: record.get('id') },
                     callback: function () {
                         var defBin = fldDefaultBin.getValue();
-                        if (defBin) {
-                            itemGridDs.each(function (r) {
-                                if (!r.get('bin_location_id')) r.set('bin_location_id', defBin);
-                            });
-                        }
+                        if (defBin) applyDefaultBinToGrid(defBin, false);
                     }
                 });
             }
@@ -514,16 +535,12 @@ Ext.onReady(function () {
     var fldDefaultBin = new myComboField({
         fieldLabel: 'Default Bin Location', id: 'default_bin_location_id', name: 'default_bin_location_id', hiddenName: 'default_bin_location_id',
         store: binLocationDs, displayField: 'code', valueField: 'id', mode: 'local', triggerAction: 'all', forceSelection: true,
-        emptyText: 'Opsional: isi semua bin kosong',
+        emptyText: 'Pilih untuk menerapkan bin ke semua baris',
         listeners: {
             select: function (combo, record) {
                 var defBinId = record ? record.get('id') : null;
                 if (!defBinId) return;
-                itemGridDs.each(function (r) {
-                    if (!r.get('bin_location_id')) {
-                        r.set('bin_location_id', defBinId);
-                    }
-                });
+                applyDefaultBinToGrid(defBinId, true);
             }
         }
     });
@@ -533,7 +550,18 @@ Ext.onReady(function () {
         listeners: {
             select: function (combo, record) {
                 fldDefaultBin.clearValue();
-                binLocationDs.load({ params: { warehouse_id: record.get('id') } });
+                binLocationDs.load({
+                    params: { warehouse_id: record.get('id') },
+                    callback: function (records) {
+                        if (records && records.length > 0) {
+                            var firstBinId = records[0].get('id');
+                            fldDefaultBin.setValue(firstBinId);
+                            applyDefaultBinToGrid(firstBinId, true);
+                        } else {
+                            applyDefaultBinToGrid(null, true);
+                        }
+                    }
+                });
             }
         }
     });

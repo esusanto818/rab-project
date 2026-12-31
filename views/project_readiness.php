@@ -12,7 +12,7 @@
     </head>
     <body>
     </body>
-    <script type="text/javascript" src="../js/project_readiness.js?v=<?php echo @filemtime(__DIR__ . '/../js/project_readiness.js') ?: time(); ?>"></script>
+    <script type="text/javascript" src="../js/project_readiness.js?v=20261230fixed?v=<?php echo @filemtime(__DIR__ . '/../js/project_readiness.js?v=20261230fixed') ?: time(); ?>"></script>
     <script type="text/javascript">
         if (document.getElementById('menu')) {
             document.getElementById('menu').innerHTML = <?php echo json_encode($_SESSION["linkMenu"] ?? ''); ?>;

@@ -26,6 +26,28 @@
     function $(id) { return document.getElementById(id); }
     function esc(v) { var d = document.createElement('div'); d.textContent = v == null ? '' : v; return d.innerHTML; }
     function escA(v) { return esc(v).replace(/"/g, '&quot;'); }
+    window.stepMp = function (id, d) {
+        var el = $(id); if (!el) return;
+        el.textContent = Math.max(0, (parseInt(el.textContent, 10) || 0) + d);
+    };
+    function fetchAutoWeather(lat, lng) {
+        if (!navigator.onLine) return;
+        fetch("https://open-meteo.com" + lat + "&longitude=" + lng + "&current=temperature_2m,weather_code")
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (!d || !d.current) return;
+                var wc = d.current.weather_code, temp = d.current.temperature_2m;
+                var cond = wc <= 1 ? "Cerah" : (wc <= 48 ? "Berawan" : (wc <= 65 || (wc >= 80 && wc <= 82) ? "Hujan Ringan" : "Hujan Lebat"));
+                if ($("fWeather")) $("fWeather").value = cond;
+                if ($("weatherAutoInfo")) $("weatherAutoInfo").textContent = "Auto-Weather GPS: " + cond + " (" + temp + "°C)";
+            }).catch(function () {});
+    }
+    window.printDailySitePdf = function (btn) {
+        var card = btn.closest(".card.hist"); if (!card) return;
+        var w = window.open("", "_blank", "width=800,height=900");
+        w.document.write("<html><head><title>Daily Site Report</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111;}h2{border-bottom:2px solid #03615e;padding-bottom:6px;}.box{border:1px solid #ccc;padding:12px;border-radius:6px;margin-top:10px;}img{max-width:180px;margin:6px;border:1px solid #999;}.danger,button{display:none!important;}</style></head><body><h2>DAILY SITE REPORT &amp; LAPORAN PROGRES HARIAN</h2><p><b>Proyek:</b> " + esc(cur ? cur.name : "-") + "</p><div class=\"box\">" + card.innerHTML + "</div><script>window.onload=function(){window.print();};<\/script></body></html>");
+        w.document.close();
+    };
     function todayStr() { var d = new Date(), m = d.getMonth() + 1, dd = d.getDate(); return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (dd < 10 ? '0' + dd : dd); }
     function uuid() {
         if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -149,7 +171,7 @@
         $('vList').className = 'hidden'; $('vForm').className = '';
         $('btnBack').className = 'btn-back'; $('ttl').textContent = p.name;
         $('fDate').value = todayStr(); $('fNotes').value = ''; $('fEvid').value = '';
-        clearPhotos(); geo = null; $('btnGps').textContent = 'Lokasi: -';
+        clearPhotos(); if ($(aiPreviewBox)) $(aiPreviewBox).className = hidden; geo = null; $('btnGps').textContent = 'Lokasi: -';
         applyProjectState();
         loadTasks(p); setPct(0);
         if (!gpsBusy) getGps();
@@ -265,10 +287,16 @@
     }
     function noteHtml(note) {
         var s = String(note || ''), m = s.match(/\[GPS:\s*(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\]/);
-        var text = s.replace(/\[GPS:[^\]]*\]/g, '').trim();
+                var dm = s.match(/\[DSR\|([^\]]+)\]/);
+        var text = s.replace(/\[GPS:[^\]]*\]/g, "").replace(/\[DSR\|[^\]]*\]/g, "").trim();
+        var dsrHtml = "";
+        if (dm) {
+            var parts = dm[1].split("|").map(function (x) { return "<span style=\"display:inline-block;padding:2px 6px;margin:2px 4px 2px 0;border-radius:4px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);font-size:11px;\">" + esc(x) + "</span>"; }).join("");
+            dsrHtml = "<div style=\"margin-top:4px;\">" + parts + "</div>";
+        }
         var loc = m ? '<a class="loc" data-lat="' + m[1] + '" data-lng="' + m[2] + '" href="https://www.google.com/maps?q=' + m[1] + ',' + m[2] + '" target="_blank" rel="noopener">Lihat di peta</a>'
                     : 'tidak direkam';
-        return (text ? '<div>' + esc(text) + '</div>' : '') + '<div class="meta">📍 Lokasi: ' + loc + '</div>';
+        return (text ? '<div>' + esc(text) + '</div>' : '') + dsrHtml + '<div class="meta">📍 Lokasi: ' + loc + '</div>';
     }
     function getGps() {
         if (!navigator.geolocation) { showMsg('GPS tidak tersedia di perangkat ini.', 'err'); return; }
@@ -277,6 +305,7 @@
             gpsBusy = false; geo = { lat: pos.coords.latitude, lng: pos.coords.longitude };
             $('btnGps').textContent = 'Lokasi: aktif';
             var here = geo;
+            fetchAutoWeather(here.lat, here.lng);
             placeName(here.lat, here.lng).then(function (n) { if (geo === here) $('btnGps').textContent = n; }, function () {});
         }, function (err) {
             gpsBusy = false; geo = null; $('btnGps').textContent = 'Lokasi: gagal (ketuk untuk ulangi)';
@@ -289,6 +318,35 @@
         }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
     }
 
+    function checkPhotoAi() {
+        var task = selTask();
+        if (!task) { showMsg("Pilih Task Proyek terlebih dahulu.", "err"); return; }
+        if (!photos.length) { showMsg("Ambil / pilih minimal 1 foto bukti terlebih dahulu.", "err"); return; }
+        if (!navigator.onLine) { showMsg("Mode offline: analisa AI memerlukan koneksi internet.", "err"); return; }
+        var box = $("aiPreviewBox"), btn = $("btnCheckAi");
+        btn.disabled = true; btn.textContent = "⏳ Menganalisa foto dengan AI...";
+        box.className = ""; box.style.cssText = "margin-top:8px;padding:10px;border-radius:8px;font-size:12.5px;background:rgba(56,189,248,0.12);border:1px solid #0284c7;color:#7dd3fc;";
+        box.innerHTML = "Memeriksa kesesuaian foto dengan task <b>" + esc(task.task_name) + "</b>...";
+        var fd = new FormData();
+        fd.append("task", "check_photo_ai");
+        fd.append("task_id", task.id);
+        fd.append("file", photos[0].blob, "preview.jpg");
+        api(null, fd).then(function (res) {
+            btn.disabled = false; btn.textContent = "🔍 Analisa Foto vs Task (AI)";
+            if (!res.success) { box.style.cssText = "margin-top:8px;padding:10px;border-radius:8px;font-size:12.5px;background:rgba(239,68,68,0.14);border:1px solid #ef4444;color:#fca5a5;"; box.textContent = res.message || "Gagal analisa AI."; return; }
+            var d = res.data || {};
+            if (d.match) {
+                box.style.cssText = "margin-top:8px;padding:10px;border-radius:8px;font-size:12.5px;background:rgba(16,185,129,0.15);border:1px solid #10b981;color:#a7f3d0;";
+                box.innerHTML = "<b>✔ FOTO SESUAI TASK (" + esc(d.task_name) + ")</b><br>" + esc(d.reason || "Aktivitas lapangan sesuai.") + "<br><span style=\"font-size:11px;color:#cbd5e1;\">Silakan klik <b>Simpan Klaim</b> jika data sudah benar.</span>";
+            } else {
+                box.style.cssText = "margin-top:8px;padding:10px;border-radius:8px;font-size:12.5px;background:rgba(239,68,68,0.16);border:1px solid #ef4444;color:#fecaca;";
+                box.innerHTML = "<b>⚠ FOTO TIDAK SESUAI TASK (" + esc(d.task_name) + ")</b><br>" + esc(d.reason || "Objek foto tidak relevan dengan task.") + "<br><span style=\"font-size:11px;color:#fca5a5;\">Ganti foto terlebih dahulu agar klaim tidak ditolak 0%.</span>";
+            }
+        }, function (e) {
+            btn.disabled = false; btn.textContent = "🔍 Analisa Foto vs Task (AI)";
+            box.className = "hidden"; showMsg(netErr(e), "err");
+        });
+    }
     function saveReport() {
         if (!cur) return;
         if (window.formAccess < ACCESS_REPORT) { showMsg('Anda tidak memiliki akses untuk melapor progress.', 'err'); return; }
@@ -308,14 +366,21 @@
                 if (items[i].project_id === cur.id) { throw { dup: true }; }    // server hanya mengizinkan 1 klaim menunggu per proyek
             }
             var gpsLine = geo ? ('[GPS: ' + geo.lat.toFixed(6) + ', ' + geo.lng.toFixed(6) + ']') : '';
-            var note = $('fNotes').value.replace(/^\s+|\s+$/g, '');
+                        var note = $("fNotes").value.replace(/^\s+|\s+$/g, "");
+            var dsr = "[DSR|Cuaca:" + ($("fWeather") ? $("fWeather").value : "Cerah") +
+                "|Delay:" + ($("fDelayHrs") ? $("fDelayHrs").value : "0") + "j" +
+                "|MP:" + ($("mpTukang") ? $("mpTukang").textContent : "0") + "T/" + ($("mpKenek") ? $("mpKenek").textContent : "0") + "K/" + ($("mpMandor") ? $("mpMandor").textContent : "0") + "M" +
+                "|K3:" + ($("fK3Ok") && $("fK3Ok").checked ? "Lengkap" : "Perlu Perhatian") +
+                ($("fEquip") && $("fEquip").value.trim() ? "|Alat:" + $("fEquip").value.trim() : "") +
+                ($("fIssue") && $("fIssue").value.trim() ? "|Kendala:" + $("fIssue").value.trim() : "") + "]";
+            note = (note ? note + " " : "") + dsr;
             return qPut({
                 uuid: uuid(), task_id: task.id, task_name: task.task_name, project_id: cur.id, project_name: cur.name, report_date: date, percent: pct,
                 note: (note + (note && gpsLine ? ' ' : '') + gpsLine), evid: evid,
                 photos: photos.map(function (p) { return p.blob; }), urls: [], submitTried: false, created: Date.now(), error: ''
             });
         }).then(function () {
-            clearPhotos(); $('fNotes').value = ''; $('fEvid').value = ''; geo = null; $('btnGps').textContent = 'Lokasi: -';
+            clearPhotos(); if ($(aiPreviewBox)) $(aiPreviewBox).className = hidden; $('fNotes').value = ''; $('fEvid').value = ''; geo = null; $('btnGps').textContent = 'Lokasi: -';
             return renderQueueBox();
         }).then(function () { return syncQueue(true); }).then(function () {
             applyProjectState();
@@ -493,7 +558,7 @@
                 if (r.status === 'Diajukan' && r.reported_by === res.user_id && window.formAccess >= ACCESS_REPORT) {
                     h += '<div><button class="danger" data-cancel="' + r.id + '">Batalkan klaim</button></div>';
                 }
-                h += '</div>';
+                h += '<div style="margin-top:6px;"><button type="button" class="sec" style="font-size:12px;padding:4px 10px;" onclick="printDailySitePdf(this)">🖨️ Cetak / Simpan PDF</button></div></div>';
             });
             $('hist').innerHTML = h || '<div class="card">Belum ada klaim progress.</div>';
             fillPlaces();
@@ -528,6 +593,7 @@
     }, true);
     $('btnGps').onclick = getGps;
     $('btnSave').onclick = saveReport;
+    if ($('btnCheckAi')) $('btnCheckAi').onclick = checkPhotoAi;
     $('btnPhoto').onclick = function () {
         if (photos.length >= MAX_PHOTOS) { showMsg('Maksimal ' + MAX_PHOTOS + ' foto.', 'err'); return; }
         $('fPhoto').click();

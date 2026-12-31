@@ -720,11 +720,11 @@ Ext.onReady(function () {
             depBalance = round2(parseFloat(res.balance) || 0);
             if (depBalance > VEPS) {
                 fDepInfo.setValue('<span>Deposit client tersedia: <b>' + fmtAmt(depBalance) + ' IDR</b></span> ' +
-                                  '&nbsp;<a href="#" onclick="window.ppUseDeposit(); return false;">pakai maksimal</a>' +
-                                  ' &nbsp;|&nbsp; <a href="#" onclick="window.ppDepositHistory(); return false;">riwayat</a>');
+                                  '&nbsp;<a href="#" style="color:#38bdf8;font-weight:700;text-decoration:underline;" onclick="window.ppUseDeposit(); return false;">pakai maksimal</a>' +
+                                  ' &nbsp;|&nbsp; <a href="#" style="color:#7dd3fc;font-weight:600;text-decoration:underline;" onclick="window.ppDepositHistory(); return false;">riwayat</a>');
             } else {
                 fDepInfo.setValue('<span>Deposit client: 0 IDR</span> ' +
-                                  '&nbsp;<a href="#" onclick="window.ppDepositHistory(); return false;">riwayat</a>');
+                                  '&nbsp;<a href="#" style="color:#7dd3fc;font-weight:600;text-decoration:underline;" onclick="window.ppDepositHistory(); return false;">riwayat</a>');
             }
             recalcAll();
         });

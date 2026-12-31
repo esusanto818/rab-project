@@ -55,6 +55,7 @@ try {
         case 'detail':            IssDetail(); break;
         case 'lookup_projects':   IssLookupProjects(); break;
         case 'lookup_spk':        IssLookupSpk(); break;
+        case 'lookup_spk_tasks':  IssLookupSpkTasks(); break;
         case 'spk_history':       IssSpkHistory(); break;
         case 'lookup_warehouses': IssLookupWarehouses(); break;
         case 'lookup_materials':  IssLookupMaterials(); break;
@@ -278,11 +279,19 @@ function IssLookupWarehouses() {
     WhJson(array('success' => true, 'totalCount' => count($rows), 'data' => $rows));
 }
 
-function IssLookupMaterials() {
-    $pid   = (int)WhReq('project_id');
-    $wid   = (int)WhReq('warehouse_id');
+function IssLookupSpkTasks() {
     $spkId = (int)WhReq('spk_id');
-    $q     = WhReq('query');
+    if ($spkId < 1) { WhJson(array('success' => true, 'totalCount' => 0, 'data' => array())); return; }
+    $rows = WhRows("SELECT t.id, t.task_name, COALESCE(t.status, '') AS status, (t.task_name || CASE WHEN COALESCE(t.status, '') <> '' THEN ' [' || t.status || ']' ELSE '' END) AS label FROM spk_tasks st JOIN public.project_tasks t ON t.id = st.task_id WHERE st.spk_id = $1 ORDER BY t.start_date NULLS LAST, t.id", array($spkId));
+    WhJson(array('success' => true, 'totalCount' => count($rows), 'data' => $rows));
+}
+
+function IssLookupMaterials() {
+    $pid    = (int)WhReq('project_id');
+    $wid    = (int)WhReq('warehouse_id');
+    $spkId  = (int)WhReq('spk_id');
+    $taskId = (int)WhReq('task_id');
+    $q      = WhReq('query');
     $rows = WhRows("SELECT m.id AS material_id, m.material_code, m.material_name, m.unit,
                            oh.onhand,
                            COALESCE(rab.rab_qty,0) AS rab_qty,
@@ -301,7 +310,7 @@ function IssLookupMaterials() {
                                GROUP BY i.material_id) iss
                            ON iss.material_id=m.id
                     LEFT JOIN (SELECT si.material_id, SUM(si.qty) AS spk_qty
-                               FROM spk_items si WHERE si.spk_id=$4 GROUP BY si.material_id) spkq
+                               FROM spk_items si WHERE si.spk_id=$4 AND ($5 <= 0 OR EXISTS (SELECT 1 FROM spk_tasks st WHERE st.id = si.spk_task_id AND st.task_id = $5) OR (si.spk_task_id IS NULL AND EXISTS (SELECT 1 FROM public.task_materials tm JOIN public.budget_items bi ON bi.id = tm.budget_item_id WHERE tm.task_id = $5 AND bi.material_id = si.material_id))) GROUP BY si.material_id) spkq
                            ON spkq.material_id=m.id
                     LEFT JOIN (SELECT i.material_id, SUM(i.qty_out) AS spk_used
                                FROM material_out_items i JOIN material_out_header h ON h.id=i.material_out_id
@@ -309,8 +318,8 @@ function IssLookupMaterials() {
                            ON spku.material_id=m.id
                     WHERE oh.onhand > 0 AND ($4 <= 0 OR COALESCE(spkq.spk_qty, 0) > 0)
                       AND (m.material_name ILIKE $3 OR m.material_code ILIKE $3)
-                    ORDER BY m.material_name LIMIT 50",
-                   array($pid, $wid, '%' . $q . '%', $spkId));
+                    AND ($5 <= 0 OR EXISTS (SELECT 1 FROM public.task_materials tm JOIN public.budget_items bi ON bi.id = tm.budget_item_id WHERE tm.task_id = $5 AND bi.material_id = m.id) OR COALESCE(spkq.spk_qty, 0) > 0) ORDER BY m.material_name LIMIT 50",
+                   array($pid, $wid, '%' . $q . '%', $spkId, $taskId));
     foreach ($rows as &$r) {
         $rab = (float)$r['rab_qty'];
         $limit = round($rab * (1 + ISSUE_ALLOWANCE_PCT / 100), 4);
@@ -419,7 +428,7 @@ function IssSave() {
                  VALUES ($1,$2,$3,$4,$5,$6,$7)",
                 array($hdrId, $mid, $ly['qty'], round($ly['unit_cost'], 2), $over ? 't' : 'f', $reason, $ln['notes']));
             WhPostMovement($date, $mid, $whId, 'OUT', $ly['qty'], $ly['unit_cost'],
-                           ISSUE_REF_TYPE, $hdrId, $refNo, 'Issue ke proyek', $userId);
+                           ISSUE_REF_TYPE, $hdrId, $refNo, 'Issue ke proyek', $userId, $ly['bin_location_id'] ?? null);
             $issueValue += $ly['qty'] * $ly['unit_cost'];
         }
     }

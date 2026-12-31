@@ -116,6 +116,17 @@ try {
             lo_send(true, $rows);
             break;
 
+        case 'lookup_bins':
+            $wid = (int)($_REQUEST['warehouse_id'] ?? 0);
+            if ($wid <= 0) lo_send(true, []);
+            $st = $db->prepare("SELECT id, code, name, (code || COALESCE(' - ' || NULLIF(name, ''), '')) AS label FROM public.bin_locations WHERE warehouse_id = :w AND active = true ORDER BY code ASC");
+            $st->execute([':w' => $wid]);
+            $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as &$r) $r['id'] = (int)$r['id'];
+            unset($r);
+            lo_send(true, $rows);
+            break;
+
         // Material yang pernah di-issue ke proyek dan masih punya qty bersih > 0
         case 'lookup_materials':
             $pid = (int)($_REQUEST['project_id'] ?? 0);
@@ -239,6 +250,7 @@ try {
         case 'save':
             $projectId = (int)($_POST['project_id'] ?? 0);
             $whId      = (int)($_POST['warehouse_id'] ?? 0);
+            $binId     = !empty($_POST['bin_location_id']) ? (int)$_POST['bin_location_id'] : null;
             $date      = (string)($_POST['doc_date'] ?? '');
             $remark    = trim((string)($_POST['remark'] ?? '')) ?: null;
             $details   = json_decode($_POST['details'] ?? '[]', true);
@@ -281,8 +293,8 @@ try {
                     $stItem = $db->prepare("INSERT INTO public.material_leftover_items (header_id, material_id, qty, unit_cost, notes)
                                             VALUES (:h, :m, :q, :c, :n)");
                     $stMov = $db->prepare("INSERT INTO public.stock_movements
-                                (movement_date, item_id, grade_id, warehouse_id, movement_type, qty, unit_cost, reference_type, reference_id, reference_no, remark, created_by)
-                                VALUES (CAST(:d AS date), :m, NULL, :w, 'IN', :q, :c, :rt, :rid, :rn, :rm, :u)");
+                                (movement_date, item_id, grade_id, warehouse_id, bin_location_id, movement_type, qty, unit_cost, reference_type, reference_id, reference_no, remark, created_by)
+                                VALUES (CAST(:d AS date), :m, NULL, :w, :b, 'IN', :q, :c, :rt, :rid, :rn, :rm, :u)");
                     foreach ($lines as $mid => $ln) {
                         $db->prepare("SELECT pg_advisory_xact_lock(CAST(:a AS integer), CAST(:b AS integer))")->execute([':a' => $projectId, ':b' => $mid]);   // serialkan qty bersih proyek+material
                         $st = $db->prepare("SELECT material_name FROM public.materials WHERE id = :id");
@@ -298,7 +310,7 @@ try {
                         }
                         $cost = $net['avg_cost'];                                           // biaya rata-rata issue bersih proyek
                         $stItem->execute([':h' => $hdrId, ':m' => $mid, ':q' => $ln['qty'], ':c' => $cost, ':n' => $ln['notes'] !== '' ? $ln['notes'] : null]);
-                        $stMov->execute([':d' => $date, ':m' => $mid, ':w' => $whId, ':q' => $ln['qty'], ':c' => $cost, ':rt' => LO_STOCK_REF,
+                        $stMov->execute([':d' => $date, ':m' => $mid, ':w' => $whId, ':b' => $binId, ':q' => $ln['qty'], ':c' => $cost, ':rt' => LO_STOCK_REF,
                                          ':rid' => $hdrId, ':rn' => $refNo, ':rm' => 'Retur sisa material proyek ' . $prj['name'], ':u' => $userId]);
                         $totalAmt += round($ln['qty'] * $cost, 2);
                     }

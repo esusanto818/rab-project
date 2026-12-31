@@ -54,3 +54,5 @@ logs/
 docs/
 uploads/
 data_upload/
+*.tar.gz
+*.merged_bak

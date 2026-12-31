@@ -163,7 +163,7 @@ Ext.onReady(function () {
 
     function renderBinDetailView(rows, binCode, warehouseName) {
         var fmtQty = function (v) { return Ext.util.Format.number(v || 0, '0,000.0000'); };
-        var html = '<div style="position:sticky; top:0; z-index:10; padding:12px 15px 0 15px; border-bottom:1px solid rgba(255,255,255,0.2)">' +
+        var html = '<div style="position:sticky; top:0; z-index:10; background:#141e30; padding:12px 15px 0 15px; border-bottom:1px solid rgba(255,255,255,0.2)">' +
                    '  <h3 style="margin:0 0 10px 0; font-size:14px">' +
                    '    Rincian Stok Barang pada Bin: ' + Ext.util.Format.htmlEncode(binCode || '') + ' (' + Ext.util.Format.htmlEncode(warehouseName || '') + ')' +
                    '  </h3>' +

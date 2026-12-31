@@ -219,18 +219,9 @@ function updateQ($table, $data, $where = null) {
 
 function CreateRefNo($tableName, $FieldCount, $RefInit) {
     global $conn;
-    $sql = "
-(
-select CASE (count(".$FieldCount.")) WHEN 0
-THEN '".$RefInit."-".date('ym')."-00001'
-ELSE '".$RefInit."-".date('ym')."-'
-||(select (substring('00000'||cast(CAST(max(substring(".$FieldCount." from '.....$'))AS int)+1 as varchar) from '.....$'))
-from ".$tableName."
-where substring(".$FieldCount.",length(".$FieldCount.")-9,2)='".date('y')."' and substring(".$FieldCount.",length(".$FieldCount.")-7,2)='".date('m')."')
-END  AS ref_no
-from ".$tableName." where substring(".$FieldCount.",length(".$FieldCount.")-9,2)='".date('y')."' and substring(".$FieldCount.",length(".$FieldCount.")-7,2)='".date('m')."'
-)
-";
+    $pfx = pg_escape_string($conn, $RefInit . "-" . date("ym") . "-");
+    $pat = "^" . $pfx . "[0-9]{5}$";
+    $sql = "SELECT '" . $pfx . "' || LPAD((COALESCE(MAX(CAST(RIGHT(" . $FieldCount . ", 5) AS int)), 0) + 1)::text, 5, '0') AS ref_no FROM " . $tableName . " WHERE " . $FieldCount . " ~ '" . $pat . "'";
     $output = pg_query($conn, $sql) or die('Connection failed: ' . pg_last_error($conn));
     $AddRefNo = '';
     if (pg_num_rows($output) > 0) {

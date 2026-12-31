@@ -1,5 +1,4 @@
 Ext.onReady(function () {
-var _uiSc=document.createElement('script');_uiSc.src='../js/material_allocation_ui.js?v=1';_uiSc.onload=function(){if(typeof window.initAllocSummaryAndDetail==='function'){renderAllocDetail=window.initAllocSummaryAndDetail(mainDs,enc,fmtQty);if(mainDs.getCount()>0)renderAllocDetail(mainDs.getAt(0).data);}};document.head.appendChild(_uiSc);
 
     Ext.QuickTips.init();
     if (document.getElementById('mainHeaderText')) {
@@ -64,78 +63,103 @@ var _uiSc=document.createElement('script');_uiSc.src='../js/material_allocation_
         ])
     });
 
-    var renderAllocDetail = (typeof window.initAllocSummaryAndDetail === 'function')
-        ? window.initAllocSummaryAndDetail(mainDs, enc, fmtQty)
-        : function () {};
-    var baseGridH = (typeof maxGridHeight === 'function')
-        ? maxGridHeight(document.getElementById('divMainGrid'))
-        : Math.max(420, window.innerHeight - 160);
-    var gridHeight = Math.max(280, Math.round(baseGridH * 0.48));
-
-    var gridMain = new Ext.grid.GridPanel({
-        store: mainDs,
-        renderTo: 'divMainGrid',
-        width: '100%',
-        autoWidth: true,
-        monitorResize: true,
-        height: gridHeight,
-        loadMask: true,
-        columns: [
-            { header: 'No. Alokasi', dataIndex: 'allocation_no', width: 135 },
-            { header: 'Tanggal', dataIndex: 'allocation_date', width: 95, align: 'center' },
-            { header: 'Proyek', dataIndex: 'project_name', width: 200, renderer: CellWrap },
-            { header: 'Kode', dataIndex: 'material_code', width: 105 },
-            { header: 'Material', dataIndex: 'material_name', width: 220, renderer: CellWrap },
-            { header: 'Gudang', dataIndex: 'warehouse_name', width: 150, renderer: CellWrap },
-            { header: 'Qty RAB', dataIndex: 'qty_rab', width: 95, align: 'right', renderer: fmtQty },
-            { header: 'Qty Alokasi', dataIndex: 'qty_allocated', width: 100, align: 'right', renderer: function (v) { return '<b>' + fmtQty(v) + '</b>'; } },
-            { header: 'Sudah Issue', dataIndex: 'qty_issued', width: 95, align: 'right', renderer: fmtQty },
-            { header: 'Sisa Alokasi', dataIndex: 'qty_remaining', width: 100, align: 'right', renderer: function (v) { return '<b>' + fmtQty(v) + '</b>'; } },
-            { header: 'Qty Inv Free Stok', dataIndex: 'qty_inv_free', width: 115, align: 'right', renderer: function (v) { var n = parseFloat(v || 0); return '<span style="color:' + (n > 0 ? '#34d399' : '#94a3b8') + ';font-weight:700;">' + fmtQty(n) + '</span>'; } },
-            { header: 'Qty Inv Alokasi', dataIndex: 'qty_inv_alloc', width: 115, align: 'right', renderer: function (v) { return '<span style="color:#38bdf8;font-weight:600;">' + fmtQty(v) + '</span>'; } },
-            { header: 'Satuan', dataIndex: 'unit', width: 78, align: 'center' },
-            {
-                header: 'Status', dataIndex: 'status', width: 175, align: 'center',
-                renderer: function (v, meta, rec) {
-                    var ok = (v === 'ACTIVE' || v === 'PARTIAL_ISSUED');
-                    var badgeStyle = (v === 'ACTIVE')
-                        ? 'background:rgba(16,185,129,0.18);color:#34d399;border:1px solid rgba(52,211,153,0.45);'
-                        : (v === 'PARTIAL_ISSUED'
-                            ? 'background:rgba(139,92,246,0.22);color:#c4b5fd;border:1px solid rgba(167,139,250,0.5);'
-                            : (v === 'ISSUED'
-                                ? 'background:rgba(20,184,166,0.18);color:#5eead4;border:1px solid rgba(45,212,191,0.45);'
-                                : (v === 'PO'
-                                    ? 'background:rgba(56,189,248,0.18);color:#38bdf8;border:1px solid rgba(56,189,248,0.45);'
-                                    : (v === 'PENDING_PO'
-                                        ? 'background:rgba(245,158,11,0.18);color:#fbbf24;border:1px solid rgba(245,158,11,0.45);'
-                                        : 'background:rgba(148,163,184,0.18);color:#cbd5e1;border:1px solid rgba(148,163,184,0.35);'))));
-                    var html = '<div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;">' +
-                               '<span style="padding:2px 8px;border-radius:4px;font-weight:700;font-size:10.5px;line-height:1.3;' + badgeStyle + '">' + enc(v === 'PARTIAL_ISSUED' ? 'PARTIAL' : (v || '-')) + '</span>';
-
-                    
-                    html += '</div>';
-                    return html;
+    var activeFilter = 'ALL', activeProjectId = projectIdParam ? Number(projectIdParam) : 0;
+    var divMain = document.getElementById('divMainGrid'), parentEl = divMain.parentNode;
+    var splitH = Math.max(480, (window.innerHeight || 700) - 225);
+    var projBar = document.createElement('div'); projBar.id = 'allocProjectBar'; projBar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;align-items:center;';
+    var summaryBar = document.createElement('div'); summaryBar.id = 'allocSummaryBar'; summaryBar.className = 'pr-kpi-strip'; summaryBar.style.marginBottom = '10px';
+    var splitWrapEl = document.createElement('div'); splitWrapEl.className = 'pr-split-wrap';
+    var leftColEl = document.createElement('div'), rightColEl = document.createElement('div');
+    parentEl.insertBefore(projBar, divMain); parentEl.insertBefore(summaryBar, divMain); parentEl.insertBefore(splitWrapEl, divMain);
+    leftColEl.appendChild(divMain); splitWrapEl.appendChild(leftColEl); splitWrapEl.appendChild(rightColEl);
+    var dtlDiv = document.createElement('div'); dtlDiv.id = 'allocDtlContainer'; dtlDiv.className = 'pr-task-card';
+    dtlDiv.style.cssText = 'height:' + splitH + 'px;max-height:' + splitH + 'px;overflow-y:auto;margin-bottom:0;';
+    dtlDiv.innerHTML = '<div class="pr-task-hdr"><span>History Transaksi &amp; Jejak Audit Material</span></div><div style="padding:24px;text-align:center;color:#94a3b8;">Pilih material di kiri...</div>';
+    rightColEl.appendChild(dtlDiv);
+    function applyFilter() {
+        mainDs.filterBy(function (rec) {
+            if (activeProjectId > 0 && Number(rec.get('project_id')) !== activeProjectId) return false;
+            var st = String(rec.get('status') || '').toUpperCase(), rem = parseFloat(rec.get('qty_remaining') || 0);
+            if (activeFilter === 'READY_ISSUE') return ((st === 'ACTIVE' || st === 'PARTIAL_ISSUED') && rem > 0.0001);
+            if (activeFilter === 'PENDING_PO') return (st === 'PENDING_PO');
+            if (activeFilter === 'WAITING_PO') return (st === 'PO');
+            return true;
+        });
+    }
+    function renderProjectCards() {
+        var projMap = {};
+        (mainDs.snapshot || mainDs.data).each(function (r) {
+            var pid = Number(r.get('project_id') || 0); if (!pid) return;
+            if (!projMap[pid]) projMap[pid] = { id: pid, name: r.get('project_name') || ('Proyek #' + pid), total: 0, ready: 0 };
+            projMap[pid].total++;
+            var st = String(r.get('status') || '').toUpperCase(), rem = parseFloat(r.get('qty_remaining') || 0);
+            if ((st === 'ACTIVE' || st === 'PARTIAL_ISSUED') && rem > 0.0001) projMap[pid].ready++;
+        });
+        var html = '<span style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;">Proyek:</span>' +
+                   '<div class="alloc-prj-card" data-pid="0" style="cursor:pointer;padding:5px 11px;border-radius:6px;font-size:12px;font-weight:700;background:' + (activeProjectId === 0 ? '#0284c7' : '#1e293b') + ';color:#fff;border:1px solid #334155;">Semua Proyek</div>';
+        Object.keys(projMap).forEach(function (k) {
+            var pr = projMap[k], isSel = (activeProjectId === pr.id);
+            html += '<div class="alloc-prj-card" data-pid="' + pr.id + '" style="cursor:pointer;padding:5px 11px;border-radius:6px;font-size:12px;background:' + (isSel ? 'rgba(14,165,233,0.22)' : '#0f172a') + ';color:#f8fafc;border:' + (isSel ? '2px solid #38bdf8' : '1px solid #334155') + ';display:flex;gap:6px;"><b>' + enc(pr.name) + '</b><span style="font-size:10.5px;padding:1px 6px;border-radius:4px;background:#1e293b;color:#38bdf8;">' + pr.total + '</span>' + (pr.ready > 0 ? '<span style="font-size:10.5px;padding:1px 6px;border-radius:4px;background:rgba(16,185,129,0.2);color:#34d399;">' + pr.ready + ' siap</span>' : '') + '</div>';
+        });
+        projBar.innerHTML = html;
+        projBar.querySelectorAll('.alloc-prj-card').forEach(function (el) {
+            el.onclick = function () { activeProjectId = Number(this.getAttribute('data-pid') || 0); renderProjectCards(); renderCards(); applyFilter(); if (mainDs.getCount() > 0) { gridMain.getSelectionModel().selectFirstRow(); renderAllocDetail(mainDs.getAt(0).data); } };
+        });
+    }
+    function renderCards() {
+        var cAll = 0, cIssue = 0, cPend = 0, cPo = 0;
+        (mainDs.snapshot || mainDs.data).each(function (r) {
+            if (activeProjectId > 0 && Number(r.get('project_id')) !== activeProjectId) return;
+            cAll++; var st = String(r.get('status') || '').toUpperCase(), rem = parseFloat(r.get('qty_remaining') || 0);
+            if ((st === 'ACTIVE' || st === 'PARTIAL_ISSUED') && rem > 0.0001) cIssue++; else if (st === 'PENDING_PO') cPend++; else if (st === 'PO') cPo++;
+        });
+        function box(m, t, c, sub, col) { var bd = (activeFilter === m) ? ('border:2px solid ' + col + ';') : ''; return '<div class="pr-kpi-card alloc-kpi" data-m="' + m + '" style="cursor:pointer;' + bd + '"><div><div class="pr-kpi-label">' + t + '</div><div class="pr-kpi-val" style="color:' + col + ';">' + c + '</div><div class="pr-kpi-sub">' + sub + '</div></div></div>'; }
+        summaryBar.innerHTML = box('ALL', 'Semua Item', cAll, 'Tampilkan semua', '#38bdf8') + box('READY_ISSUE', 'Siap Issue', cIssue, 'Stok terkunci', '#34d399') + box('PENDING_PO', 'Perlu Buat PO', cPend, 'Stok kosong', '#fbbf24') + box('WAITING_PO', 'Menunggu PO', cPo, 'Sudah PO', '#60a5fa');
+        summaryBar.querySelectorAll('.alloc-kpi').forEach(function (el) { el.onclick = function () { var m = this.getAttribute('data-m'); activeFilter = (activeFilter === m && m !== 'ALL') ? 'ALL' : m; renderCards(); applyFilter(); }; });
+    }
+    function renderAllocDetail(d) {
+        if (!d) return;
+        dtlDiv.innerHTML = '<div class="pr-task-hdr"><span>History: ' + enc(d.material_name) + '</span></div><div style="padding:18px;color:#94a3b8;">Memuat riwayat...</div>';
+        Ext.Ajax.request({ url: CRD, method: 'POST', params: { task: 'get_material_history', project_id: d.project_id, material_id: d.material_id }, success: function (resp) {
+            var res = Ext.util.JSON.decode(resp.responseText), items = (res.success && res.data && res.data.items) ? res.data.items : [], uTxt = enc(d.unit || '');
+            var mutRows = '', docRows = '', runBal = 0, docIdx = 0;
+            Ext.each(items, function (it) {
+                var tp = String(it.trx_type || ''), stUp = String(it.doc_status || '-').toUpperCase(), q = parseFloat(it.qty || 0);
+                var isIss = tp.indexOf('ISSUING') >= 0, isAlloc = tp.indexOf('ALOKASI') >= 0;
+                if (isAlloc || isIss) {
+                    var openVal = runBal, inTxt = '-', outTxt = '-', col = isIss ? '#f87171' : '#38bdf8', txLbl = isIss ? 'ISSUING' : 'ALOKASI';
+                    if (isAlloc) {
+                        inTxt = '+' + fmtQty(q) + ' ' + uTxt;
+                        if (stUp !== 'CANCELLED' && stUp !== 'DIBATALKAN') runBal += q;
+                    } else {
+                        outTxt = '-' + fmtQty(q) + ' ' + uTxt;
+                        if (stUp === 'POSTED') runBal -= q;
+                    }
+                    mutRows += '<tr><td>' + enc(it.trx_date || '-') + '</td><td><span style="font-weight:700;color:' + col + ';">' + txLbl + '</span></td><td><b style="color:' + col + ';">' + enc(it.doc_no || '-') + '</b></td><td>' + enc(it.ref_info || '-') + '</td><td style="text-align:right;color:#94a3b8;">' + fmtQty(openVal) + '</td><td style="text-align:right;color:#38bdf8;font-weight:700;">' + inTxt + '</td><td style="text-align:right;color:#f87171;font-weight:700;">' + outTxt + '</td><td style="text-align:right;color:#34d399;font-weight:700;">' + fmtQty(runBal) + ' ' + uTxt + '</td><td style="text-align:center;">' + enc(stUp) + '</td></tr>';
+                } else {
+                    docIdx++;
+                    var dCol = tp.indexOf('RECEIVING') >= 0 ? '#34d399' : '#38bdf8';
+                    docRows += '<tr><td>' + docIdx + '</td><td>' + enc(it.trx_date || '-') + '</td><td><b style="color:' + dCol + ';">' + enc(tp) + '</b></td><td><b>' + enc(it.doc_no || '-') + '</b></td><td>' + enc(it.ref_info || '-') + '</td><td style="text-align:right;color:' + dCol + ';font-weight:700;">' + fmtQty(q) + ' ' + uTxt + '</td><td style="text-align:center;">' + enc(stUp) + '</td></tr>';
                 }
-            }
+            });
+            var canIssue = (parseFloat(d.qty_remaining || 0) > 0.0001 && (d.status === 'ACTIVE' || d.status === 'PARTIAL_ISSUED'));
+            var btnIssue = canIssue ? '<button type="button" data-alloc="'+d.id+'" data-proj="'+d.project_id+'" onclick="window.location.href=\'router?id=144&allocation_id=\'+this.getAttribute(\'data-alloc\')+\'&project_id=\'+this.getAttribute(\'data-proj\')" class="pr-btn-all-mat" style="background:#0284c7;border-color:#38bdf8;">&#10148; Issue Material Ini</button>' : '';
+            var secHdr = function (t) { return '<div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.4px;margin:10px 0 6px;">' + t + '</div>'; };
+            dtlDiv.innerHTML = '<div class="pr-task-hdr"><span>History: ' + enc(d.material_name) + ' (' + enc(d.material_code) + ')</span>' + btnIssue + '</div><div style="padding:12px 14px;"><div class="pj-meta-grid"><div class="pj-meta-box"><div class="pj-meta-lbl">Proyek &amp; Gudang</div><div class="pj-meta-val">' + enc(d.project_name) + ' &bull; ' + enc(d.warehouse_name || '-') + '</div></div><div class="pj-meta-box"><div class="pj-meta-lbl">RAB &amp; Alokasi</div><div class="pj-meta-val" style="color:#38bdf8;">RAB: ' + fmtQty(d.qty_rab) + ' &bull; Alok: ' + fmtQty(d.qty_allocated) + '</div></div><div class="pj-meta-box"><div class="pj-meta-lbl">Issue &amp; Sisa</div><div class="pj-meta-val" style="color:#34d399;">Issue: ' + fmtQty(d.qty_issued) + ' &bull; Sisa: ' + fmtQty(d.qty_remaining) + ' ' + uTxt + '</div></div></div>' + secHdr('1. Kartu Mutasi Kuota Alokasi (Saldo Berjalan)') + '<table class="pr-task-tbl" width="100%" cellspacing="0" cellpadding="0"><thead><tr><th>Tgl</th><th>Tx Type</th><th>No. Dokumen</th><th>Keterangan</th><th style="text-align:right;">Opening</th><th style="text-align:right;">Masuk</th><th style="text-align:right;">Keluar</th><th style="text-align:right;">Balance</th><th style="text-align:center;">Status</th></tr></thead><tbody>' + (mutRows || '<tr><td colspan="9" style="padding:12px;text-align:center;">Belum ada mutasi alokasi.</td></tr>') + '</tbody></table>' + secHdr('2. Jejak Dokumen Pengadaan &amp; SPK') + '<table class="pr-task-tbl" width="100%" cellspacing="0" cellpadding="0"><thead><tr><th>No</th><th>Tgl</th><th>Tahap</th><th>No. Dokumen</th><th>Keterangan</th><th style="text-align:right;">Qty</th><th style="text-align:center;">Status</th></tr></thead><tbody>' + (docRows || '<tr><td colspan="7" style="padding:12px;text-align:center;">Belum ada dokumen PO / GRN / SPK.</td></tr>') + '</tbody></table></div>';
+        }});
+    }
+    mainDs.on('load', function () { renderProjectCards(); renderCards(); applyFilter(); if (mainDs.getCount() > 0) { gridMain.getSelectionModel().selectFirstRow(); renderAllocDetail(mainDs.getAt(0).data); } });
+    var gridMain = new Ext.grid.GridPanel({
+        store: mainDs, renderTo: 'divMainGrid', title: 'Daftar Alokasi Material', height: splitH, loadMask: true, stripeRows: true,
+        columns: [
+            { header: 'Material & Proyek', dataIndex: 'material_name', width: 175, renderer: function (v, m, r) { return '<div style="font-weight:700;font-size:13px;">' + enc(v || '') + ' <span style="color:#38bdf8;font-size:11px;">(' + enc(r.get('material_code') || '') + ')</span></div><div style="font-size:11px;color:#94a3b8;margin-top:2px;">' + enc(r.get('project_name') || '-') + ' &bull; ' + enc(r.get('allocation_no') || '') + '</div>'; }},
+            { header: 'Gudang & Kuota', dataIndex: 'qty_allocated', width: 135, align: 'right', renderer: function (v, m, r) { var u = enc(r.get('unit') || ''); return '<div style="font-size:11px;color:#cbd5e1;">' + enc(r.get('warehouse_name') || '-') + '</div><div style="font-size:12px;font-weight:700;color:#34d399;margin-top:2px;">Alok: ' + fmtQty(v) + ' ' + u + ' (Sisa: ' + fmtQty(r.get('qty_remaining')) + ')</div>'; }},
+            { header: 'Status', dataIndex: 'status', width: 95, align: 'center', renderer: function (v) { var cls = (v === 'ACTIVE') ? 'pr-badge-siap' : ((v === 'PARTIAL_ISSUED' || v === 'PO') ? 'pr-badge-parsial' : 'pr-badge-belum'); return '<span class="pr-badge ' + cls + '" style="font-size:10.5px;">' + enc(v === 'PARTIAL_ISSUED' ? 'PARTIAL' : (v || '-')) + '</span>'; }}
         ],
-        viewConfig: { forceFit: true, autoFill: true, scrollOffset: 0 },
-        listeners: {
-            afterrender: function (g) { g.syncSize(); },
-            rowclick: function (g, rowIndex) {
-                var rec = g.getStore().getAt(rowIndex);
-                if (!rec) return;
-                dataRecord = rec.data;
-                renderAllocDetail(dataRecord);
-                if (getFormAccess() >= 3) mainBtnEnable('#editData');
-                if (getFormAccess() >= 4) mainBtnEnable('#deleteData');
-            }
-        }
+        viewConfig: { forceFit: true, scrollOffset: 0 },
+        listeners: { rowclick: function (g, rowIndex) { var rec = g.getStore().getAt(rowIndex); if (!rec) return; dataRecord = rec.data; renderAllocDetail(dataRecord); if (getFormAccess() >= 3) mainBtnEnable('#editData'); if (getFormAccess() >= 4) mainBtnEnable('#deleteData'); } }
     });
-
-    Ext.EventManager.onWindowResize(function () {
-        if (gridMain && gridMain.rendered) gridMain.syncSize();
-    });
-
+    window.addEventListener('resize', function () { var nh = Math.max(480, (window.innerHeight || 700) - 225); if (gridMain && gridMain.setHeight) gridMain.setHeight(nh); if (dtlDiv) { dtlDiv.style.height = nh + 'px'; dtlDiv.style.maxHeight = nh + 'px'; } });
     editDataDisable();
     mainBtnDisable('#deleteData');
     if (getFormAccess() >= 2) {
@@ -343,7 +367,7 @@ var _uiSc=document.createElement('script');_uiSc.src='../js/material_allocation_
             var smartAllocText = new Ext.form.TextArea({
                 hideLabel: true,
                 anchor: '100%',
-                height: 82,
+                height: 58,
                 style: 'width:100%;box-sizing:border-box;font-size:13px;line-height:1.5;padding:10px 12px;background:#090d16;color:#f1f5f9;border:1px solid #334155;border-radius:6px;',
                 emptyText: 'Tulis nama proyek & daftar material dalam satu kalimat.\nContoh: Proyek Merr Surabaya butuh 50 sak semen gresik dan 20 batang besi beton 10mm'
             });
@@ -356,7 +380,7 @@ var _uiSc=document.createElement('script');_uiSc.src='../js/material_allocation_
 
             var analysisPanel = new Ext.Panel({
                 region: 'south',
-                height: 128,
+                height: 112,
                 border: false,
                 autoScroll: true,
                 bodyStyle: 'background:#0b1120;border-top:1px solid #334155;',
@@ -387,7 +411,7 @@ var _uiSc=document.createElement('script');_uiSc.src='../js/material_allocation_
                 if (summaryPanel.body) {
                     var projColor = detectedProjectId > 0 ? '#38bdf8' : '#94a3b8';
                     var prColor = blockedItems > 0 ? '#f87171' : (prItems > 0 ? '#fbbf24' : (totalItems > 0 ? '#34d399' : '#94a3b8'));
-                    var prLabel = blockedItems > 0 ? (blockedItems + ' item ditolak RAB') : (prItems > 0 ? (prItems + ' item kurang (lanjut PO)') : (totalItems > 0 ? 'Stok terpenuhi' : '-'));
+                    var prLabel = blockedItems > 0 ? (blockedItems + ' item ditolak RAB') : (prItems > 0 ? (prItems + ' item kurang (lanjut PR)') : (totalItems > 0 ? 'Stok terpenuhi' : '-'));
                     summaryPanel.body.update('<div style="display:grid;grid-template-columns:2fr 1fr 1fr 1.4fr;gap:10px;"><div style="background:#1e293b;padding:7px 11px;border-radius:6px;border:1px solid #334155;"><div style="font-size:10px;color:#94a3b8;">PROYEK TERDETEKSI</div><div style="font-size:13px;font-weight:700;color:' + projColor + ';">' + enc(detectedProjectName) + '</div></div><div style="background:#1e293b;padding:7px 11px;border-radius:6px;border:1px solid #334155;"><div style="font-size:10px;color:#94a3b8;">TANGGAL</div><div style="font-size:13px;font-weight:600;color:#f1f5f9;">' + new Date().toISOString().slice(0, 10) + '</div></div><div style="background:#1e293b;padding:7px 11px;border-radius:6px;border:1px solid #334155;"><div style="font-size:10px;color:#94a3b8;">TOTAL ITEM</div><div style="font-size:13px;font-weight:600;color:#f1f5f9;">' + totalItems + ' Material</div></div><div style="background:#1e293b;padding:7px 11px;border-radius:6px;border:1px solid #334155;"><div style="font-size:10px;color:#94a3b8;">KEBUTUHAN PR</div><div style="font-size:13px;font-weight:700;color:' + prColor + ';">' + prLabel + '</div></div></div>');
                 }
                 if (analysisPanel.body) {
@@ -421,7 +445,7 @@ var _uiSc=document.createElement('script');_uiSc.src='../js/material_allocation_
             });
 
             var inputSectionPanel = new Ext.Panel({
-                region: 'north', height: 175, border: false, layout: 'anchor',
+                region: 'north', height: 146, border: false, layout: 'anchor',
                 bodyStyle: 'background:#0f172a;border-bottom:1px solid #334155;',
                 items: [
                     { border: false, html: secTitle('1', 'Input Permintaan Proyek & Material', 'Tulis nama proyek dan item kebutuhan sekaligus dalam satu kalimat') },
@@ -442,10 +466,10 @@ var _uiSc=document.createElement('script');_uiSc.src='../js/material_allocation_
                                         var res = Ext.util.JSON.decode(response.responseText);
                                         if (res.success && res.data) {
                                             if (res.data.project) { detectedProjectId = parseInt(res.data.project.id, 10) || 0; detectedProjectName = res.data.project.name || '-'; }
-                                            fallbackProjectCombo.hide(); inputSectionPanel.setHeight(175); smartAllocWin.doLayout();
+                                            fallbackProjectCombo.hide(); inputSectionPanel.setHeight(146); smartAllocWin.doLayout();
                                             smartAllocPreviewDs.loadData(res.data.items || []); updateSummaryBanner(smartAllocPreviewDs);
                                         } else {
-                                            if (res.data && res.data.need_project_select) { fallbackProjectCombo.show(); inputSectionPanel.setHeight(212); smartAllocWin.doLayout(); }
+                                            if (res.data && res.data.need_project_select) { fallbackProjectCombo.show(); inputSectionPanel.setHeight(184); smartAllocWin.doLayout(); }
                                             Ext.Msg.alert('Info Validasi', res.message || 'Gagal memproses teks.');
                                         }
                                     },
@@ -459,7 +483,7 @@ var _uiSc=document.createElement('script');_uiSc.src='../js/material_allocation_
                             handler: function () {
                                 detectedProjectId = 0; detectedProjectName = 'Menunggu input teks...';
                                 smartAllocText.setValue(''); fallbackProjectCombo.reset(); fallbackProjectCombo.hide();
-                                inputSectionPanel.setHeight(175); smartAllocWin.doLayout();
+                                inputSectionPanel.setHeight(146); smartAllocWin.doLayout();
                                 smartAllocPreviewDs.removeAll(); updateSummaryBanner(smartAllocPreviewDs);
                             }
                         }
@@ -475,91 +499,61 @@ var _uiSc=document.createElement('script');_uiSc.src='../js/material_allocation_
                 ]
             });
 
-                        var btnAllocStock = new Ext.Button({
-                text: '<b>Alokasikan Stok</b>',
-                iconCls: 'silk-accept',
-                disabled: true,
+                        var btnProcessAlloc = new Ext.Button({
+                text: '<b>Proses Alokasi</b>', iconCls: 'silk-accept', disabled: true,
                 handler: function () {
                     if (!detectedProjectId) { Ext.Msg.alert('Peringatan', 'Proyek belum terdeteksi.'); return; }
-                    var items = [], hasOverRab = false;
-                    smartAllocPreviewDs.each(function (rec) {
-                        if (rec.get('is_over_rab') || rec.get('status') === 'REJECTED_RAB' || rec.get('status') === 'NOT_IN_RAB') { hasOverRab = true; }
-                        if (rec.get('material_id') > 0 && parseFloat(rec.get('allocatable_qty') || 0) > 0 && !rec.get('is_over_rab')) {
-                            items.push({ material_id: rec.get('material_id'), budget_item_id: rec.get('budget_item_id') || 0, material_name: rec.get('material_name') || '', unit: rec.get('unit') || '', qty_requested: rec.get('qty_requested'), shortage_pr_qty: rec.get('shortage_pr_qty') || 0, warehouse_splits: rec.get('warehouse_splits') || [] });
+                    var allocItems = [], prItems = [], bad = false;
+                    smartAllocPreviewDs.each(function (r) {
+                        var st = r.get('status');
+                        if (r.get('is_over_rab') || st === 'REJECTED_RAB' || st === 'NOT_IN_RAB' || st === 'NOT_FOUND') bad = true;
+                        var aq = parseFloat(r.get('allocatable_qty') || 0), sh = parseFloat(r.get('shortage_pr_qty') || 0);
+                        if (r.get('material_id') > 0 && (aq > 0 || sh > 0) && !r.get('is_over_rab')) {
+                            allocItems.push({ material_id: r.get('material_id'), budget_item_id: r.get('budget_item_id') || 0, material_name: r.get('material_name') || '', unit: r.get('unit') || '', qty_requested: r.get('qty_requested'), shortage_pr_qty: sh, warehouse_splits: r.get('warehouse_splits') || [] });
+                            if (sh > 0) prItems.push({ budget_item_id: r.get('budget_item_id') || 0, material_id: r.get('material_id'), material_code: r.get('material_code') || '', material_name: r.get('material_name') || '', unit: r.get('unit') || '', qty_shortage: sh });
                         }
                     });
-                    if (hasOverRab) { Ext.Msg.alert('Ditolak RAB', 'Ada item yang melebihi Sisa RAB atau di luar RAB. Sesuaikan qty terlebih dahulu.'); return; }
-                    if (items.length === 0) { Ext.Msg.alert('Info', 'Tidak ada stok bebas yang tersedia untuk dialokasikan.'); return; }
+                    if (bad) { Ext.Msg.alert('Ditolak RAB', 'Ada item melebihi Sisa RAB.'); return; }
+                    if (!allocItems.length) { Ext.Msg.alert('Info', 'Tidak ada item diproses.'); return; }
+                    btnProcessAlloc.setDisabled(true);
                     Ext.Ajax.request({
                         url: CRD, method: 'POST',
-                        params: { task: 'save_smart_allocation', project_id: detectedProjectId, items: Ext.util.JSON.encode(items) },
-                        success: function (response) {
-                            var res = Ext.util.JSON.decode(response.responseText);
-                            Ext.Msg.alert(res.success ? 'Sukses' : 'Gagal', res.message || '');
-                            if (res.success) { mainDs.reload(); }
+                        params: { task: 'save_smart_allocation', project_id: detectedProjectId, items: Ext.util.JSON.encode(allocItems) },
+                        success: function (resp) {
+                            var res = Ext.util.JSON.decode(resp.responseText);
+                            if (!res.success) { btnProcessAlloc.setDisabled(false); Ext.Msg.alert('Gagal', res.message || ''); return; }
+                            mainDs.reload();
+                            if (prItems.length > 0) {
+                                sessionStorage.setItem('pr_draft_from_allocation', Ext.util.JSON.encode({ project_id: detectedProjectId, project_name: detectedProjectName || '', notes: '[AUTO-ALLOCATE] Kekurangan dari Smart Alokasi (' + (detectedProjectName || '') + ')', items: prItems }));
+                                Ext.Msg.alert('Alokasi Tersimpan & Perlu PR', (res.message || 'Alokasi tersimpan.') + '<br><br>Terdapat <b>' + prItems.length + ' item kurang stok</b>. Klik <b>OK</b> untuk masuk ke Purchase Requisition (PR).', function () { window.location.href = 'router?id=138&project_id=' + detectedProjectId; });
+                            } else {
+                                Ext.Msg.alert('Sukses', res.message || 'Semua stok teralokasi.', function () { smartAllocWin.hide(); });
+                            }
                         },
-                        failure: function () { Ext.Msg.alert('Gagal', 'Gagal menghubungi server.'); }
+                        failure: function () { btnProcessAlloc.setDisabled(false); Ext.Msg.alert('Gagal', 'Gagal menghubungi server.'); }
                     });
                 }
             });
-
-            var btnCreatePrFromSmart = new Ext.Button({
-                text: '<b>Simpan & Buat PO</b>',
-                iconCls: 'silk-add',
-                disabled: true,
-                handler: function () {
-                    if (!detectedProjectId) { Ext.Msg.alert('Peringatan', 'Proyek belum terdeteksi.'); return; }
-                    var prItems = [], hasOverRab = false;
-                    smartAllocPreviewDs.each(function (rec) {
-                        if (rec.get('is_over_rab') || rec.get('status') === 'REJECTED_RAB' || rec.get('status') === 'NOT_IN_RAB') { hasOverRab = true; }
-                        var sh = parseFloat(rec.get('shortage_pr_qty') || 0);
-                        if (rec.get('material_id') > 0 && sh > 0 && !rec.get('is_over_rab')) {
-                            prItems.push({ budget_item_id: rec.get('budget_item_id') || 0, material_id: rec.get('material_id'), material_code: rec.get('material_code') || '', material_name: rec.get('material_name') || '', unit: rec.get('unit') || '', qty_shortage: sh });
-                        }
-                    });
-                    if (hasOverRab) { Ext.Msg.alert('Ditolak RAB', 'Ada item yang melebihi Sisa RAB. Sesuaikan qty terlebih dahulu sebelum membuat PR.'); return; }
-                    if (prItems.length === 0) { Ext.Msg.alert('Info', 'Tidak ada item yang kekurangan stok untuk dibuatkan PR.'); return; }
-                    var poItems = prItems.map(function (it) { return { budget_item_id: it.budget_item_id, material_id: it.material_id, description: it.material_name, unit: it.unit, qty: it.qty_shortage }; });
-                    var allocItems = [];
-                    smartAllocPreviewDs.each(function (rec) {
-                        var hasQty = (parseFloat(rec.get('allocatable_qty') || 0) > 0) || (parseFloat(rec.get('shortage_pr_qty') || 0) > 0);
-                        if (rec.get('material_id') > 0 && hasQty && !rec.get('is_over_rab')) {
-                            allocItems.push({ material_id: rec.get('material_id'), budget_item_id: rec.get('budget_item_id') || 0, material_name: rec.get('material_name') || '', unit: rec.get('unit') || '', qty_requested: rec.get('qty_requested'), shortage_pr_qty: rec.get('shortage_pr_qty') || 0, warehouse_splits: rec.get('warehouse_splits') || [] });
-                        }
-                    });
-                    var goPo = function () {
-                        sessionStorage.setItem('po_draft_from_planning', Ext.util.JSON.encode({ project_id: detectedProjectId, notes: '[AUTO-ALLOCATE] Kekurangan dari Smart Alokasi (' + (detectedProjectName || '') + ')', items: poItems }));
-                        window.location.href = 'router?id=24';
-                    };
-                    if (allocItems.length > 0) {
-                        Ext.Ajax.request({ url: CRD, method: 'POST', params: { task: 'save_smart_allocation', project_id: detectedProjectId, items: Ext.util.JSON.encode(allocItems) }, success: function (r) { var res = Ext.util.JSON.decode(r.responseText); if (res.success) goPo(); else Ext.Msg.alert('Gagal', res.message || ''); } });
-                    } else { goPo(); }
-                }
-            });
-
             function syncSmartActionButtons() {
-                var canAlloc = false, canPr = false, hasBlocked = false;
-                smartAllocPreviewDs.each(function (rec) {
-                    if (rec.get('is_over_rab') || rec.get('status') === 'REJECTED_RAB' || rec.get('status') === 'NOT_IN_RAB' || rec.get('status') === 'NOT_FOUND') { hasBlocked = true; }
-                    if (parseFloat(rec.get('allocatable_qty') || 0) > 0) { canAlloc = true; }
-                    if (parseFloat(rec.get('shortage_pr_qty') || 0) > 0) { canPr = true; }
+                var ok = false, bad = false;
+                smartAllocPreviewDs.each(function (r) {
+                    var st = r.get('status');
+                    if (r.get('is_over_rab') || st === 'REJECTED_RAB' || st === 'NOT_IN_RAB' || st === 'NOT_FOUND') bad = true;
+                    if (parseFloat(r.get('allocatable_qty') || 0) > 0 || parseFloat(r.get('shortage_pr_qty') || 0) > 0) ok = true;
                 });
-                btnAllocStock.setDisabled(hasBlocked || !canAlloc);
-                btnCreatePrFromSmart.setDisabled(hasBlocked || !canPr);
+                btnProcessAlloc.setDisabled(bad || !ok);
             }
             smartAllocPreviewDs.on('load', syncSmartActionButtons);
             smartAllocPreviewDs.on('clear', syncSmartActionButtons);
-
             smartAllocWin = new Ext.Window({
                 title: 'Smart Alokasi Material & Cek Stok Bebas',
-                width: Math.min(1120, window.innerWidth - 40),
-                height: Math.min(650, window.innerHeight - 30),
+                width: Math.min(1260, window.innerWidth - 24),
+                height: Math.min(820, window.innerHeight - 20),
                 layout: 'border', closeAction: 'hide', modal: true, maximizable: true,
                 items: [inputSectionPanel, resultSectionPanel, analysisPanel],
                 listeners: { afterrender: function () { updateSummaryBanner(smartAllocPreviewDs); syncSmartActionButtons(); } },
                 buttons: [
-                    btnAllocStock,
-                    btnCreatePrFromSmart,
+                    btnProcessAlloc,
                     { text: 'Tutup', handler: function () { smartAllocWin.hide(); } }
                 ]
             });

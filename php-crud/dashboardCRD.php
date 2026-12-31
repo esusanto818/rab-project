@@ -970,6 +970,32 @@ case 'read_summary_counts':
     break;
 
 // ============================================================
+case 'read_evm_overview':
+    $pid = (int)($_GET['project_id'] ?? 0);
+    $sql = "SELECT p.id, p.name, p.status, p.start_date, p.end_date, COALESCE(p.progress,0) AS progress, COALESCE(p.contract_value,0) AS contract_value,
+            (SELECT COUNT(*) FROM public.project_addendums a WHERE a.project_id = p.id AND a.status = 'APPROVED') AS vo_count,
+            COALESCE((SELECT SUM(amount_delta) FROM public.project_addendums a WHERE a.project_id = p.id AND a.status = 'APPROVED'), 0) AS vo_amount,
+            COALESCE((SELECT SUM(retention_amount) FROM public.project_invoices i WHERE i.project_id = p.id AND COALESCE(retention_amount,0) > 0 AND COALESCE(release_no,'') NOT LIKE 'REL-%'), 0) AS ret_held,
+            COALESCE((SELECT SUM(retention_amount) FROM public.project_invoices i WHERE i.project_id = p.id AND COALESCE(release_no,'') LIKE 'REL-%'), 0) AS ret_rel
+            FROM public.projects p WHERE (:pid = 0 OR p.id = :pid) ORDER BY CASE WHEN p.status='Berjalan' THEN 0 ELSE 1 END, p.id DESC";
+    $st = $db->prepare($sql); $st->execute([':pid' => $pid]); $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+    $totBac=0; $totEv=0; $totAc=0; $totRet=0; $totVo=0; $sSpi=0; $sCpi=0; $cnt=0; $today=date('Y-m-d');
+    foreach ($rows as &$r) {
+        $acD = function_exists('ProjectActualCost') ? ProjectActualCost($db, (int)$r['id']) : [];
+        $bac = !empty($acD['budget_base']) ? (float)$acD['budget_base'] : (float)$r['contract_value'];
+        if ($bac <= 0) $bac = (float)$r['contract_value'];
+        $ev = !empty($acD['earned_value']) ? (float)$acD['earned_value'] : ($bac * ((float)$r['progress']/100));
+        $ac = !empty($acD['cost_total']) ? (float)$acD['cost_total'] : 0.0;
+        $sd = $r['start_date']; $ed = $r['end_date'];
+        $pp = ($sd && $ed) ? ($today >= $ed ? 1.0 : ($today <= $sd ? 0.0 : min(1.0, max(0, (strtotime($today)-strtotime($sd))/86400)/max(1, (strtotime($ed)-strtotime($sd))/86400)))) : 0.0;
+        $pv = $bac * $pp; $spi = $pv > 0 ? round($ev/$pv, 2) : ($ev > 0 ? 1.0 : 0.0); $cpi = $ac > 0 ? round($ev/$ac, 2) : ($ev > 0 ? 1.0 : 0.0);
+        $r['bac']=round($bac,2); $r['ev']=round($ev,2); $r['ac']=round($ac,2); $r['spi']=$spi; $r['cpi']=$cpi;
+        $totBac+=$bac; $totEv+=$ev; $totAc+=$ac; $totRet+=(float)$r['ret_held']; $totVo+=(float)$r['vo_amount'];
+        if ($r['status']==='Berjalan') { $sSpi+=$spi; $sCpi+=$cpi; $cnt++; }
+    }
+    out(['success'=>true, 'kpi'=>['bac'=>round($totBac,2),'ev'=>round($totEv,2),'ac'=>round($totAc,2),'ret_held'=>round($totRet,2),'vo_amount'=>round($totVo,2),'avg_spi'=>$cnt>0?round($sSpi/$cnt,2):0,'avg_cpi'=>$cnt>0?round($sCpi/$cnt,2):0], 'items'=>$rows]);
+    break;
+
 default:
     out(['success' => false, 'message' => 'Aksi tidak ditemukan']);
 }

@@ -106,13 +106,22 @@ function prog_ai_verify_photo($db, string $evidenceRef, string $taskName): array
             . "Periksa visual foto dengan teliti. Jika foto menampilkan pekerjaan yang berbeda/tidak relevan (misalnya task pengecatan tapi foto galian tanah/pondasi, atau foto bukan pekerjaan konstruksi terkait), tandai match = false.\n"
             . "Balas HANYA dalam format JSON valid tanpa markdown:\n"
             . "{\"match\": true/false, \"confidence\": 0-100, \"detected_activity\": \"deskripsi singkat aktivitas di foto\", \"reason\": \"alasan singkat dalam Bahasa Indonesia\"}";
-    $res = ai_vision_extract($db, $imgPath, $prompt, ['temperature' => 0.1]);
+    $res = ai_vision_extract($db, $imgPath, $prompt, ['temperature' => 0.1, 'max_tokens' => 450]);
     if (empty($res['success']) || empty($res['response'])) {
         return ['checked' => false, 'match' => true, 'reason' => 'AI Vision dilewati: ' . ($res['error'] ?? 'tidak merespons')];
     }
-    $json = json_decode((string)$res['response'], true);
+    $raw = trim((string)$res['response']);
+    $clean = preg_replace('/^```(?:json)?\s*|\s*```$/im', '', $raw);
+    $json = json_decode(trim($clean), true);
+    if (!is_array($json) && preg_match('/\{[\s\S]*\}/', $clean, $jm)) {
+        $json = json_decode($jm[0], true);
+    }
     if (!is_array($json) || !array_key_exists('match', $json)) {
-        return ['checked' => false, 'match' => true, 'reason' => 'Respons AI tidak terstruktur.'];
+        error_log('[prog_ai_verify_photo] Unparsed AI response: ' . $raw);
+        $snippet = preg_replace('/\s+/', ' ', strip_tags($clean));
+        $snippet = mb_substr($snippet, 0, 180, 'UTF-8');
+        $inferredMatch = !preg_match('/("match"\s*:\s*false|tidak\s+sesuai|tidak\s+relevan|bukan\s+pekerjaan)/i', $clean);
+        return ['checked' => true, 'match' => $inferredMatch, 'reason' => $snippet !== '' ? $snippet : 'Respons AI tidak terstruktur.'];
     }
     $isMatch = (bool)$json['match'];
     $act = trim((string)($json['detected_activity'] ?? ''));
@@ -261,7 +270,7 @@ if (empty($_SESSION['user_id'])) {
 $userId = (int)$_SESSION['user_id'];
 $task = $_REQUEST['task'] ?? '';
 if ((int)($_SESSION['FormAccess'] ?? 0) < 1) sendJsonResponse(false, [], 'Hak baca progres proyek tidak tersedia.');
-if (in_array($task, ['upload_evidence', 'submit_claim', 'edit_claim', 'verify', 'cancel_claim', 'reset_progress'], true)
+if (in_array($task, ['check_photo_ai', 'upload_evidence', 'submit_claim', 'edit_claim', 'verify', 'cancel_claim', 'reset_progress'], true)
     && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     http_response_code(405);
     sendJsonResponse(false, [], 'Metode harus POST untuk perubahan progres proyek.');
@@ -692,6 +701,25 @@ try {
                 $db->commit();
                 sendJsonResponse(true, ['deleted_journals' => $delJ], "Progress \"{$pj['name']}\" direset ke 0% ({$delJ} jurnal dihapus, Neraca Saldo valid 0,00).");
             } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); throw $e; }
+            break;
+
+        case 'check_photo_ai':
+            prog_need_access(PROG_ACCESS_REPORT, 'menganalisa foto AI');
+            $tid = (int)($_POST['task_id'] ?? 0);
+            if ($tid <= 0) throw new ProgBusinessError('Pilih Task Proyek terlebih dahulu.');
+            if (empty($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) throw new ProgBusinessError('Pilih foto terlebih dahulu.');
+            $stT = $db->prepare("SELECT task_name FROM public.project_tasks WHERE id = :tid");
+            $stT->execute([':tid' => $tid]);
+            $tName = (string)$stT->fetchColumn();
+            if ($tName === '') throw new ProgBusinessError('Task proyek tidak ditemukan.');
+            $tmpDir = dirname(__DIR__) . '/uploads/progress';
+            if (!is_dir($tmpDir)) @mkdir($tmpDir, 0755, true);
+            $tmpName = 'tmp_ai_' . bin2hex(random_bytes(4)) . '.jpg';
+            $tmpPath = $tmpDir . '/' . $tmpName;
+            if (!move_uploaded_file($_FILES['file']['tmp_name'], $tmpPath)) throw new ProgBusinessError('Gagal memproses foto sementara.');
+            $ai = prog_ai_verify_photo($db, $tmpName, $tName);
+            @unlink($tmpPath);
+            sendJsonResponse(true, ['match' => (bool)$ai['match'], 'checked' => (bool)$ai['checked'], 'task_name' => $tName, 'reason' => $ai['reason']], $ai['match'] ? 'Foto sesuai dengan task.' : 'Foto TIDAK sesuai dengan task!');
             break;
 
         default:

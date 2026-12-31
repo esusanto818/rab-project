@@ -80,7 +80,6 @@ var URL = "../php-crud/stock.cardCRD.php";
         viewConfig: { forceFit: true, getRowClass: function (rec) { return rec.get("row_type") === "OPEN" ? "x-grid3-row-open" : ""; } },
         columns: [
             { header: "Material", dataIndex: "material_label", width: 200, renderer: function (v) { return "<b>" + enc(v) + "</b>"; } },
-            { header: "Proyek", dataIndex: "project_name", width: 155, renderer: function (v) { return "<span style=\"color:#fbbf24;font-weight:bold;\">" + enc(v || "Umum") + "</span>"; } },
             { header: "Gudang", dataIndex: "warehouse_name", width: 145, align: "center", renderer: whBadge },
             { header: "Bin / Rak", dataIndex: "bin_label", width: 115, renderer: function (v) { return enc(v || "-"); } },
             { header: "Tanggal", dataIndex: "movement_date", width: 85, align: "center" },
@@ -92,7 +91,7 @@ var URL = "../php-crud/stock.cardCRD.php";
             { header: "Alokasi", dataIndex: "qty_allocated", width: 80, align: "right", renderer: function (v) { return parseFloat(v || 0) > 0 ? "<span style=\"color:#fbbf24;font-weight:bold;\">" + fmtQty(v) + "</span>" : "0.00"; } },
             { header: "Free Stock", dataIndex: "free_stock", width: 100, align: "right", renderer: function (v) { return "<span style=\"color:#34d399;font-weight:bold;\">" + fmtQty(v) + "</span>"; } }
         ],
-        tbar: { cls: "kartu-tbar", items: ["Gudang: ", fWh, "&nbsp;&nbsp;Item: ", fItem, "&nbsp;&nbsp;Dari: ", fFrom, "&nbsp;&nbsp;s/d: ", fTo, "&nbsp;&nbsp;", { text: "Tampilkan", handler: loadCard }] },
+        tbar: { cls: "kartu-tbar", items: ["Gudang: ", fWh, "&nbsp;&nbsp;Item: ", fItem, "&nbsp;&nbsp;Dari: ", fFrom, "&nbsp;&nbsp;s/d: ", fTo, "&nbsp;&nbsp;", { text: "Tampilkan", cls: "btn-dark", handler: loadCard }] },
         bbar: { cls: "kartu-bbar", items: [sumBar] }
     });
     window.addEventListener("resize", function () {

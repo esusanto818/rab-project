@@ -2,7 +2,7 @@
     /*
     Document        : Warehouse Issuing
     Description     : Material out ke proyek (FIFO, batas RAB +5%).
-    File related    : - warehouse.issuing.js?v=20261223b
+    File related    : - warehouse.issuing.js?v=20261230n
                       - warehouse.issuingCRD.php
     */
     include "../php-func/user.valid.php";
@@ -19,7 +19,7 @@
     <script type="text/javascript">
         window.formAccess = <?php echo json_encode(intval($_SESSION["FormAccess"] ?? 0)); ?>;
     </script>
-    <script type="text/javascript" src="/rab-project/dev/js/warehouse.issuing.js?v=20261223b"></script>
+    <script type="text/javascript" src="/rab-project/dev/js/warehouse.issuing.js?v=20261230n"></script>
     <script type="text/javascript">
         if (document.getElementById('menu')) {
             document.getElementById('menu').innerHTML = <?php echo json_encode($_SESSION["linkMenu"] ?? ''); ?>;
