@@ -651,3 +651,40 @@ Ext.onReady(function () {
     };
     document.getElementById('editorWdw').style.display = 'none';
 });
+(function initMergedSubconProgress() {
+    var gc = document.getElementById('divMainGrid'); if (!gc || !gc.parentNode) return;
+    var parent = gc.parentNode;
+    var bar = document.createElement('div'); bar.className = 'pg-tabs';
+    bar.innerHTML = '<button type="button" id="pgTabInt" class="pg-tab active">🏗️ Progress Proyek Utama (Internal &amp; Verifikasi Klaim)</button>' +
+                    '<button type="button" id="pgTabSub" class="pg-tab">👷 Progress Subkontraktor (Opname BAPP)</button>' +
+                    '<a href="router?id=147" target="_blank" class="pg-tab" style="background:#0d9488;border-color:#2dd4bf;color:#fff;text-decoration:none;margin-left:auto;">📱 Buka Mobile Daily Site Report (AI + Cuaca)</a>';
+    var subBox = document.createElement('div'); subBox.id = 'pgSubconBox';
+    subBox.style.cssText = 'display:none;margin:8px 12px 16px;background:rgba(15,23,42,0.88);border:1px solid #1e3a5f;border-radius:10px;padding:14px;color:#e2e8f0;';
+    parent.insertBefore(bar, gc); parent.insertBefore(subBox, gc.nextSibling);
+
+    function loadSubconInspections() {
+        subBox.innerHTML = '<div style="padding:16px;color:#38bdf8;">Memuat daftar opname / inspeksi progress subkontraktor...</div>';
+        Ext.Ajax.request({ url: '../php-crud/subcon.progressCRD.php', params: { task: 'list_inspections' }, success: function (r) {
+            var res = Ext.decode(r.responseText || '{}'), rows = res.data || [];
+            var enc = Ext.util.Format.htmlEncode, fmt = function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); };
+            var tr = !rows.length ? '<tr><td colspan="7" style="padding:16px;text-align:center;color:#94a3b8;">Belum ada pengajuan progress subkontraktor.</td></tr>' : rows.map(function (x) {
+                var st = String(x.status || 'Draft');
+                var col = st.toLowerCase() === 'approved' ? '#34d399' : '#fbbf24';
+                return '<tr style="border-bottom:1px solid rgba(148,163,184,0.12);"><td style="padding:8px;"><b>' + enc(x.inspection_no || x.doc_no || ('BAPP-' + x.id)) + '</b></td>' +
+                    '<td style="padding:8px;">' + enc(x.project_name || '-') + '</td>' +
+                    '<td style="padding:8px;">' + enc(x.subcon_name || x.vendor_name || '-') + '</td>' +
+                    '<td style="padding:8px;">' + enc(x.inspection_date || x.progress_date || '-') + '</td>' +
+                    '<td style="padding:8px;text-align:right;font-weight:700;color:#38bdf8;">' + Number(x.progress_pct || x.total_pct || 0).toFixed(2) + '%</td>' +
+                    '<td style="padding:8px;text-align:right;">Rp ' + fmt(x.amount || x.total_amount || 0) + '</td>' +
+                    '<td style="padding:8px;text-align:center;"><b style="color:' + col + ';">' + enc(st) + '</b></td></tr>';
+            }).join('');
+            subBox.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+                '<b style="font-size:14px;color:#38bdf8;">👷 Rekap Opname &amp; Progress Subkontraktor (Anti Double-Counting)</b>' +
+                '<span style="font-size:11.5px;color:#94a3b8;">Bobot fisik proyek utama terkunci tunggal agar tidak terhitung dua kali</span></div>' +
+                '<div style="overflow-x:auto;max-height:420px;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#091524;color:#38bdf8;"><th style="padding:8px;text-align:left;">No. BAPP</th><th style="padding:8px;text-align:left;">Proyek</th><th style="padding:8px;text-align:left;">Subkontraktor</th><th style="padding:8px;text-align:left;">Tanggal</th><th style="padding:8px;text-align:right;">Progress</th><th style="padding:8px;text-align:right;">Nilai Opname</th><th style="padding:8px;text-align:center;">Status</th></tr></thead><tbody>' + tr + '</tbody></table></div>';
+        }});
+    }
+
+    document.getElementById('pgTabInt').onclick = function () { this.className = 'pg-tab active'; document.getElementById('pgTabSub').className = 'pg-tab'; gc.style.display = 'block'; subBox.style.display = 'none'; };
+    document.getElementById('pgTabSub').onclick = function () { this.className = 'pg-tab active'; document.getElementById('pgTabInt').className = 'pg-tab'; gc.style.display = 'none'; subBox.style.display = 'block'; loadSubconInspections(); };
+})();

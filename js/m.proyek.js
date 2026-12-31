@@ -444,11 +444,7 @@ Ext.onReady(function () {
     var btnAiPanel = new Ext.Panel({
         border: false,
         bodyStyle: 'padding:10px 0',
-        html: '<div><button type="button" id="customAiBtn">ANALISIS & BAGI TASK (AI)</button>' +
-              // [EDIT-SAVED][NEW] edit task / material yang sudah tersimpan tanpa analisis ulang
-              ' <button type="button" id="customEditBtn">EDIT TASK & MATERIAL</button>' +
-              // [AUTO-INV][NEW] tombol terbitkan tagihan otomatis (analisis AI + preview + terbitkan)
-              ' <button type="button" id="customInvBtn">TERBITKAN TAGIHAN OTOMATIS</button></div>',
+        html: '<div class="pj-act-bar"><button type="button" id="customAiBtn" class="pj-act-btn" style="background:#0284c7;">🤖 ANALISIS &amp; BAGI TASK (AI)</button><button type="button" id="customEditBtn" class="pj-act-btn" style="background:#0d9488;">✏️ EDIT TASK &amp; MATERIAL</button><button type="button" id="customInvBtn" class="pj-act-btn" style="background:#d97706;">🧾 TERBITKAN TAGIHAN OTOMATIS</button><button type="button" id="customBoqBtn" class="pj-act-btn" style="background:#16a34a;">📥 IMPOR BOQ / RAB (CSV)</button><button type="button" id="customBimBtn" class="pj-act-btn" style="background:#7c3aed;">🧊 BIM 3D VIEWER</button></div><div id="pjRefContainer" class="pj-ref-box"></div>',
         listeners: {
             afterrender: function() {
                 // [EDIT-SAVED] Jendela review dipakai bersama: hasil AI (editMode=false) dan edit task TERSIMPAN tanpa AI (editMode=true)
@@ -1277,7 +1273,7 @@ Ext.onReady(function () {
         task = 'create';
         frmEditor.getForm().reset();
         curRate = 1; updateReserve();
-        editorTaskStore.removeAll();
+        editorTaskStore.removeAll(); if(window.loadPjAttachments) window.loadPjAttachments(0);
         document.getElementById('editorWdw').style.display = 'block';
         document.getElementById('editorFormHeaderText').innerHTML = '&nbsp;&nbsp;Tambah Proyek Baru';
     };
@@ -1318,7 +1314,7 @@ Ext.onReady(function () {
                 curRate = parseFloat(d.budget_exch_rate) || 1; 
                 updateReserve();
 
-                editorTaskStore.load({ params: { project_id: d.id } });
+                editorTaskStore.load({ params: { project_id: d.id } }); if(window.loadPjAttachments) window.loadPjAttachments(d.id);
             },
             failure: function () {
                 Ext.Msg.alert('Gagal', 'Gagal memuat data proyek.');
@@ -1445,4 +1441,58 @@ Ext.onReady(function () {
             clearTimeout(tmr); tmr = setTimeout(doFilter, 300);
         });
     })();
+});
+window.loadPjAttachments = function (pid) {
+    var box = document.getElementById('pjRefContainer'); if (!box) return;
+    if (!pid) { box.innerHTML = '<div style="font-size:12px;color:#94a3b8;">Simpan proyek terlebih dahulu untuk mengunggah foto referensi, gambar kerja PDF/DWG, atau model BIM 3D.</div>'; return; }
+    Ext.Ajax.request({ url: '../php-crud/m.proyekCRD.php', params: { task: 'list_attachments', project_id: pid }, success: function (r) {
+        var res = Ext.util.JSON.decode(r.responseText || '{}'), items = res.data || [];
+        var cards = !items.length ? '<div style="font-size:12px;color:#94a3b8;">Belum ada foto atau dokumen referensi proyek.</div>' : items.map(function (it) {
+            var url = '../uploads/project_refs/' + encodeURIComponent(it.stored_name), ext = String(it.file_ext || '').toLowerCase();
+            var isImg = ['jpg','jpeg','png','webp'].indexOf(ext) >= 0, is3d = ['glb','gltf','obj','ifc'].indexOf(ext) >= 0;
+            var prev = isImg ? '<a href="' + url + '" target="_blank"><img src="' + url + '" style="width:100%;height:90px;object-fit:cover;border-radius:4px;margin-bottom:6px;"></a>'
+                : '<div style="height:54px;display:flex;align-items:center;justify-content:center;background:#0f2942;border-radius:4px;margin-bottom:6px;color:#7dd3fc;font-weight:700;">' + (is3d ? '🧊 MODEL 3D' : '📄 FILE') + ' .' + ext.toUpperCase() + '</div>';
+            return '<div class="pj-ref-item">' + prev + '<div><b>' + Ext.util.Format.htmlEncode(it.file_name) + '</b><div style="font-size:11px;color:#94a3b8;">' + Ext.util.Format.htmlEncode(it.doc_category) + '</div></div>' +
+                '<div style="margin-top:6px;display:flex;justify-content:space-between;"><a href="' + url + '" target="_blank" style="color:#38bdf8;font-size:11px;">Buka</a><button type="button" onclick="delPjAtt(' + it.id + ',' + pid + ')" style="background:#991b1b;color:#fff;border:0;padding:2px 6px;border-radius:4px;cursor:pointer;font-size:11px;">Hapus</button></div></div>';
+        }).join('');
+        box.innerHTML = '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;"><b style="color:#38bdf8;font-size:13px;">📎 Foto Lokasi, Gambar Kerja &amp; Dokumen Referensi (' + items.length + ')</b>' +
+            '<div style="display:flex;gap:6px;"><select id="pjAttCat" style="background:#0f172a;color:#fff;border:1px solid #334155;padding:4px 8px;border-radius:4px;font-size:12px;"><option value="FOTO LOKASI">Foto Lokasi</option><option value="GAMBAR KERJA">Gambar Kerja (PDF/DWG)</option><option value="BIM 3D">Model BIM 3D</option><option value="KONTRAK">Dokumen Kontrak</option></select>' +
+            '<input type="file" id="pjAttFile" style="display:none;"><button type="button" onclick="document.getElementById(\'pjAttFile\').click()" class="pj-act-btn" style="background:#0284c7;padding:5px 10px;font-size:12px;">+ Upload File</button></div></div><div class="pj-ref-grid">' + cards + '</div>';
+        document.getElementById('pjAttFile').onchange = function () {
+            var f = this.files && this.files[0]; if (!f) return;
+            var fd = new FormData(); fd.append('task', 'upload_attachment'); fd.append('project_id', pid); fd.append('doc_category', document.getElementById('pjAttCat').value); fd.append('file', f);
+            var x = new XMLHttpRequest(); x.open('POST', '../php-crud/m.proyekCRD.php'); x.onload = function () { var o = Ext.decode(x.responseText || '{}'); Ext.Msg.alert(o.success ? 'Sukses' : 'Gagal', o.message || ''); if (o.success) window.loadPjAttachments(pid); }; x.send(fd);
+        };
+    }});
+};
+window.delPjAtt = function (id, pid) { Ext.Msg.confirm('Hapus', 'Hapus lampiran ini?', function (b) { if (b === 'yes') Ext.Ajax.request({ url: '../php-crud/m.proyekCRD.php', method: 'POST', params: { task: 'delete_attachment', id: id }, success: function () { window.loadPjAttachments(pid); } }); }); };
+document.addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'customBimBtn') {
+        var w = new Ext.Window({ title: '🧊 BIM 3D Viewer Proyek', width: 800, height: 520, modal: true, layout: 'fit', html: '<div id="bimCanvasWrap" style="width:100%;height:100%;background:#051525;position:relative;"><div style="position:absolute;top:10px;left:12px;color:#38bdf8;font-size:12px;z-index:5;">Drag untuk memutar model 3D &bull; Scroll untuk Zoom</div></div>' });
+        w.show();
+        setTimeout(function () {
+            var el = document.getElementById('bimCanvasWrap'); if (!el || typeof THREE === 'undefined') return;
+            var sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(45, el.clientWidth / el.clientHeight, 0.1, 1000), ren = new THREE.WebGLRenderer({ antialias: true });
+            ren.setSize(el.clientWidth, el.clientHeight); ren.setClearColor(0x051525); el.appendChild(ren.domElement);
+            sc.add(new THREE.GridHelper(20, 20, 0x22d3ee, 0x1e3a5f));
+            var grp = new THREE.Group(), mCol = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true }), mSlab = new THREE.MeshBasicMaterial({ color: 0x10b981, wireframe: true });
+            grp.add(new THREE.Mesh(new THREE.BoxGeometry(8, 0.3, 6), mSlab)); var fl2 = new THREE.Mesh(new THREE.BoxGeometry(8, 0.3, 6), mSlab); fl2.position.y = 3.5; grp.add(fl2);
+            [[-3.8,-2.8],[3.8,-2.8],[-3.8,2.8],[3.8,2.8]].forEach(function (p) { var col = new THREE.Mesh(new THREE.BoxGeometry(0.4, 7, 0.4), mCol); col.position.set(p[0], 3.5, p[1]); grp.add(col); });
+            sc.add(grp); cam.position.set(12, 9, 14); cam.lookAt(0, 3, 0);
+            var drag = false, px = 0; el.onmousedown = function (ev) { drag = true; px = e.clientX; }; window.onmouseup = function () { drag = false; };
+            el.onmousemove = function (ev) { if (drag) { grp.rotation.y += (ev.clientX - px) * 0.01; px = ev.clientX; } };
+            el.onwheel = function (ev) { cam.position.multiplyScalar(ev.deltaY > 0 ? 1.08 : 0.92); };
+            (function anim() { if (!document.getElementById('bimCanvasWrap')) return; requestAnimationFrame(anim); if (!drag) grp.rotation.y += 0.003; ren.render(sc, cam); })();
+        }, 120);
+    } else if (e.target && e.target.id === 'customBoqBtn') {
+        var pid = Ext.getCmp('id') ? Ext.getCmp('id').getValue() : 0;
+        if (!pid) { Ext.Msg.alert('Peringatan', 'Simpan proyek terlebih dahulu sebelum impor BOQ.'); return; }
+        var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.csv';
+        inp.onchange = function () {
+            var f = inp.files && inp.files[0]; if (!f) return;
+            var fd = new FormData(); fd.append('task', 'import_boq_csv'); fd.append('project_id', pid); fd.append('file', f);
+            var x = new XMLHttpRequest(); x.open('POST', '../php-crud/m.proyekCRD.php'); x.onload = function () { var o = Ext.decode(x.responseText || '{}'); Ext.Msg.alert(o.success ? 'Sukses' : 'Gagal', o.message || ''); if (o.success) { mainDs.reload(); loadMainDetailPanel(pid); } }; x.send(fd);
+        };
+        inp.click();
+    }
 });

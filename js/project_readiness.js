@@ -4,7 +4,7 @@ Ext.onReady(function () {
     if (ew) ew.style.display = "none";
     Ext.QuickTips.init();
     if (document.getElementById('mainHeaderText')) {
-        document.getElementById('mainHeaderText').innerHTML = 'Kesiapan <em>Proyek</em>';
+        document.getElementById('mainHeaderText').innerHTML = 'Monitoring <em>Proyek</em>';
     }
     ['addData', 'editData', 'deleteData', 'printData'].forEach(function (id) {
         var el = document.getElementById(id);
@@ -234,4 +234,54 @@ Ext.onReady(function () {
     });
 
     mainDs.load();
+(function initMergedUsageMonitor() {
+    var readyEl = document.querySelector('.pr-split-wrap > div:last-child');
+    if (!readyEl || !readyEl.parentNode) return;
+    var parent = readyEl.parentNode;
+    var bar = document.createElement('div');
+    bar.className = 'mon-tabs';
+    bar.innerHTML = '<button type="button" id="monTabReady" class="mon-tab active">✅ Kesiapan Eksekusi &amp; Alokasi</button>' +
+                    '<button type="button" id="monTabUsage" class="mon-tab">📊 Pemakaian Material vs Progres</button>';
+    var usageBox = document.createElement('div');
+    usageBox.id = 'usageMonitorContainer';
+    usageBox.style.cssText = 'display:none;background:rgba(15,23,42,0.85);border:1px solid #1e3a5f;border-radius:10px;padding:14px;color:#e2e8f0;';
+    readyEl.insertBefore(bar, readyEl.firstChild);
+    readyEl.appendChild(usageBox);
+
+    function loadUsageForProject(pid) {
+        if (!pid) { usageBox.innerHTML = '<div style="padding:24px;text-align:center;color:#94a3b8;">Pilih proyek di panel kiri.</div>'; return; }
+        usageBox.innerHTML = '<div style="padding:20px;color:#38bdf8;">Memuat perbandingan pemakaian material vs progres...</div>';
+        Ext.Ajax.request({ url: '../php-crud/project.usageCRD.php', params: { task: 'summary' }, success: function (r1) {
+            var sRes = Ext.decode(r1.responseText || '{}'), rows = (sRes.data && sRes.data.rows) || [];
+            var pInfo = rows.filter(function (x) { return parseInt(x.project_id, 10) === parseInt(pid, 10); })[0] || {};
+            Ext.Ajax.request({ url: '../php-crud/project.usageCRD.php', params: { task: 'detail', project_id: pid }, success: function (r2) {
+                var dRes = Ext.decode(r2.responseText || '{}'), dets = dRes.data || [];
+                var enc = Ext.util.Format.htmlEncode, fmt = function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); };
+                var fCol = pInfo.flag === 'KRITIS' ? '#f87171' : (pInfo.flag === 'WASPADA' ? '#fbbf24' : '#34d399');
+                var tr = !dets.length ? '<tr><td colspan="7" style="padding:16px;text-align:center;color:#94a3b8;">Belum ada rincian pemakaian material RAB.</td></tr>' : dets.map(function (d) {
+                    var c = d.flag === 'KRITIS' ? '#f87171' : (d.flag === 'WASPADA' ? '#fbbf24' : '#34d399');
+                    return '<tr style="border-bottom:1px solid rgba(148,163,184,0.12);"><td style="padding:8px;"><b>' + enc(d.material_name) + '</b><div style="font-size:11px;color:#94a3b8;">' + enc(d.material_code) + '</div></td>' +
+                        '<td style="padding:8px;text-align:right;">' + fmt(d.rab_qty) + ' ' + enc(d.unit) + '</td>' +
+                        '<td style="padding:8px;text-align:right;">' + fmt(d.used_qty) + ' ' + enc(d.unit) + '</td>' +
+                        '<td style="padding:8px;text-align:right;">' + (d.usage_pct != null ? Number(d.usage_pct).toFixed(1) + '%' : '-') + '</td>' +
+                        '<td style="padding:8px;text-align:right;">' + Number(d.progress_pct || 0).toFixed(1) + '%</td>' +
+                        '<td style="padding:8px;text-align:right;font-weight:700;color:' + c + ';">' + (d.gap_pts != null ? (d.gap_pts > 0 ? '+' : '') + Number(d.gap_pts).toFixed(1) : '-') + '</td>' +
+                        '<td style="padding:8px;text-align:center;"><b style="color:' + c + ';">' + enc(d.flag) + '</b></td></tr>';
+                }).join('');
+                usageBox.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #1e3a5f;">' +
+                    '<div><b style="font-size:15px;">📊 Pemakaian Material vs Progres: ' + enc(pInfo.project_name || '') + '</b><div style="font-size:12px;color:#94a3b8;margin-top:2px;">RAB: Rp ' + fmt(pInfo.rab_value) + ' | Terpakai: Rp ' + fmt(pInfo.used_value) + ' | Progres: ' + Number(pInfo.progress_pct || 0).toFixed(1) + '%</div></div>' +
+                    '<span style="padding:4px 10px;border-radius:999px;font-weight:800;font-size:12px;background:rgba(15,23,42,0.9);border:1px solid ' + fCol + ';color:' + fCol + ';">STATUS: ' + enc(pInfo.flag || 'NORMAL') + '</span></div>' +
+                    '<div style="overflow-x:auto;max-height:420px;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#091524;color:#38bdf8;"><th style="padding:8px;text-align:left;">Material</th><th style="padding:8px;text-align:right;">Qty RAB</th><th style="padding:8px;text-align:right;">Terpakai</th><th style="padding:8px;text-align:right;">% Pakai</th><th style="padding:8px;text-align:right;">% Progres</th><th style="padding:8px;text-align:right;">Selisih</th><th style="padding:8px;text-align:center;">Flag</th></tr></thead><tbody>' + tr + '</tbody></table></div>';
+            }});
+        }});
+    }
+
+    document.getElementById('monTabReady').onclick = function () { this.className = 'mon-tab active'; document.getElementById('monTabUsage').className = 'mon-tab'; Array.from(readyEl.children).forEach(function(ch){ if(ch!==bar && ch!==usageBox) ch.style.display=''; }); usageBox.style.display = 'none'; };
+    document.getElementById('monTabUsage').onclick = function () {
+        this.className = 'mon-tab active'; document.getElementById('monTabReady').className = 'mon-tab'; Array.from(readyEl.children).forEach(function(ch){ if(ch!==bar && ch!==usageBox) ch.style.display='none'; }); usageBox.style.display = 'block';
+        loadUsageForProject(selectedProject ? (selectedProject.project_id || selectedProject.id) : 0);
+    };
+})();
+
 });
+

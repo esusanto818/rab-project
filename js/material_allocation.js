@@ -2,7 +2,7 @@ Ext.onReady(function () {
 
     Ext.QuickTips.init();
     if (document.getElementById('mainHeaderText')) {
-        document.getElementById('mainHeaderText').innerHTML = 'Alokasi <em>Material Proyek</em>';
+        document.getElementById('mainHeaderText').innerHTML = 'Perencanaan &amp; <em>Alokasi Material</em>';
     }
 
     var CRD = '../php-crud/material_allocationCRD.php';
@@ -561,3 +561,65 @@ Ext.onReady(function () {
         };
     }
 });
+
+(function initMergedPurchasePlanning() {
+    var gc = document.getElementById('divMainGrid'); if (!gc || !gc.parentNode) return;
+    var parent = gc.parentNode;
+    var bar = document.createElement('div'); bar.className = 'mp-tabs';
+    bar.innerHTML = '<button type="button" id="mpTabAlloc" class="mp-tab active">📦 Alokasi Stok &amp; Smart Alokasi</button>' +
+                    '<button type="button" id="mpTabPlan" class="mp-tab">🛒 Perencanaan Beli (Purchase Planning) &amp; Cek Stok</button>';
+    var box = document.createElement('div'); box.id = 'mpPlanContainer'; box.className = 'mp-plan-box';
+    parent.insertBefore(bar, gc); parent.insertBefore(box, gc.nextSibling);
+
+    function loadPlanningTab() {
+        box.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;">' +
+            '<b style="color:#38bdf8;">Proyek:</b><select id="mpProjSel" style="background:#0f172a;color:#fff;border:1px solid #334155;padding:6px 10px;border-radius:6px;min-width:240px;"></select>' +
+            '<button type="button" id="mpBtnCek" class="mp-tab active" style="padding:6px 12px;">🔍 Cek Inventory &amp; Hitung Kebutuhan</button>' +
+            '<button type="button" id="mpBtnPr" class="mp-tab" style="background:#16a34a;border-color:#4ade80;color:#fff;padding:6px 12px;">📝 Terbitkan PR / PO Item Terpilih</button></div>' +
+            '<div id="mpPlanGrid" style="overflow-x:auto;">Memuat daftar proyek...</div>';
+        Ext.Ajax.request({ url: '../php-crud/purchase.planningCRD.php', params: { task: 'list_projects' }, success: function (r) {
+            var res = Ext.decode(r.responseText || '{}'), pjs = res.data || [];
+            var sel = document.getElementById('mpProjSel');
+            sel.innerHTML = pjs.map(function (p) { return '<option value="' + p.id + '">' + Ext.util.Format.htmlEncode(p.name) + '</option>'; }).join('');
+            if (pjs.length) fetchPlanRows(pjs[0].id);
+            sel.onchange = function () { fetchPlanRows(this.value); };
+            document.getElementById('mpBtnCek').onclick = function () { fetchPlanRows(sel.value); };
+            document.getElementById('mpBtnPr').onclick = function () { submitSelectedPr(sel.value); };
+        }});
+    }
+
+    function fetchPlanRows(pid) {
+        var g = document.getElementById('mpPlanGrid'); g.innerHTML = '<div style="padding:16px;color:#38bdf8;">Menghitung kebutuhan RAB, sudah issue, stok alokasi, PO terbuka, &amp; stok bebas...</div>';
+        Ext.Ajax.request({ url: '../php-crud/purchase.planningCRD.php', params: { task: 'load_planning', project_id: pid }, success: function (r) {
+            var res = Ext.decode(r.responseText || '{}'), rows = res.data || [];
+            var fmt = function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); }, enc = Ext.util.Format.htmlEncode;
+            var tr = !rows.length ? '<tr><td colspan="8" style="padding:16px;text-align:center;color:#94a3b8;">Seluruh kebutuhan RAB proyek ini sudah terpenuhi / tidak ada kekurangan beli.</td></tr>' : rows.map(function (x, i) {
+                var prQty = parseFloat(x.qty_to_buy || 0);
+                return '<tr><td style="text-align:center;"><input type="checkbox" class="mp-chk" data-idx="' + i + '" ' + (prQty > 0 ? 'checked' : '') + '></td>' +
+                    '<td><b>' + enc(x.material_name || x.item_name) + '</b><div style="font-size:11px;color:#94a3b8;">' + enc(x.material_code || '') + '</div></td>' +
+                    '<td style="text-align:right;">' + fmt(x.budget_qty || 0) + ' ' + enc(x.unit || '') + '</td>' +
+                    '<td style="text-align:right;">' + fmt(x.qty_ordered || 0) + '</td>' +
+                    '<td style="text-align:right;color:#38bdf8;">' + fmt(x.qty_remaining || 0) + (x.material_source==='CLIENT_SUPPLIED' ? ' <span style="color:#38bdf8;font-size:10px;">[Titipan Klien]</span>' : '') + '</td>' +
+                    '<td style="text-align:right;color:#34d399;">' + fmt(x.qty_on_hand || 0) + '</td>' +
+                    '<td style="text-align:right;font-weight:700;color:#fbbf24;">' + fmt(prQty) + '</td>' +
+                    '<td style="text-align:right;">Rp ' + fmt(x.unit_price || x.est_price || 0) + '</td></tr>';
+            }).join('');
+            g.innerHTML = '<table class="mp-tbl"><thead><tr><th style="width:36px;text-align:center;"><input type="checkbox" id="mpChkAll" checked title="Select All"></th><th>Material</th><th style="text-align:right;">Qty RAB</th><th style="text-align:right;">Sudah Issue</th><th style="text-align:right;">Alokasi / PO Buka</th><th style="text-align:right;">Stok Bebas</th><th style="text-align:right;">Usulan Beli (PR)</th><th style="text-align:right;">Est. Harga</th></tr></thead><tbody>' + tr + '</tbody></table>';
+            window._mpLastRows = rows;
+            var ca = document.getElementById('mpChkAll');
+            if (ca) ca.onchange = function () { document.querySelectorAll('.mp-chk').forEach(function (c) { c.checked = ca.checked; }); };
+        }});
+    }
+
+    function submitSelectedPr(pid) {
+        var rows = window._mpLastRows || [], chosen = [];
+        document.querySelectorAll('.mp-chk:checked').forEach(function (c) { var it = rows[parseInt(c.getAttribute('data-idx'), 10)]; if (it) chosen.push(it); });
+        if (!chosen.length) { Ext.Msg.alert('Peringatan', 'Centang minimal 1 material untuk diterbitkan PR/PO.'); return; }
+        window.open('router?id=138&project_id=' + pid, '_blank');
+    }
+
+    function toggleAllocElems(show) { document.querySelectorAll('.al-proj-bar,.al-kpi-strip,.al-split-wrap,.pr-kpi-strip,.pr-split-wrap,#divMainGrid').forEach(function(el){ if(el.id!=='mpPlanContainer') el.style.display = show ? '' : 'none'; }); }
+    document.getElementById('mpTabAlloc').onclick = function () { this.className = 'mp-tab active'; document.getElementById('mpTabPlan').className = 'mp-tab'; toggleAllocElems(true); box.style.display = 'none'; };
+    document.getElementById('mpTabPlan').onclick = function () { this.className = 'mp-tab active'; function toggleAllocElems(show) { document.querySelectorAll('.al-proj-bar,.al-kpi-strip,.al-split-wrap,.pr-kpi-strip,.pr-split-wrap,#divMainGrid').forEach(function(el){ if(el.id!=='mpPlanContainer') el.style.display = show ? '' : 'none'; }); }
+    document.getElementById('mpTabAlloc').className = 'mp-tab'; toggleAllocElems(false); box.style.display = 'block'; loadPlanningTab(); };
+})();

@@ -36,7 +36,7 @@ if ($access < 1) {
 }
 
 /* Operasi yang mengubah data proyek/RAB/tagihan hanya boleh dipanggil melalui POST. */
-if (in_array($task, ['auto_invoice', 'save_ai_task_plan', 'create', 'update', 'delete'], true)
+if (in_array($task, ['upload_attachment','delete_attachment','import_boq_csv','auto_invoice', 'save_ai_task_plan', 'create', 'update', 'delete'], true)
     && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     http_response_code(405);
     mpJson(['success' => false, 'message' => 'Metode harus POST untuk operasi perubahan data proyek.']);
@@ -1817,6 +1817,44 @@ PROMPT;
             mpJson(['success' => true, 'message' => 'Proyek berhasil dihapus.']);
             break;
 
+        case 'list_attachments':
+            $pid = (int)($_REQUEST['project_id'] ?? 0);
+            mpJson(['success' => true, 'data' => $pid > 0 ? mpFetchAll($db, "SELECT * FROM public.project_attachments WHERE project_id = :p ORDER BY id DESC", ['p' => $pid], 'list_att') : []]);
+            break;
+        case 'upload_attachment':
+            if ($access < 2) mpJson(['success' => false, 'message' => 'Akses ditolak.']);
+            $pid = (int)($_POST['project_id'] ?? 0);
+            if ($pid <= 0 || empty($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) throw new Exception('Proyek atau file tidak valid.');
+            $fl = $_FILES['file']; $ext = strtolower(pathinfo($fl['name'], PATHINFO_EXTENSION));
+            if (!in_array($ext, ['jpg','jpeg','png','webp','pdf','dwg','dxf','xlsx','xls','csv','ifc','glb','gltf','obj'], true)) throw new Exception('Format file tidak didukung.');
+            $dir = dirname(__DIR__) . '/uploads/project_refs'; if (!is_dir($dir)) @mkdir($dir, 0755, true);
+            $sname = 'prj_' . $pid . '_' . date('Ymd_His') . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
+            if (!move_uploaded_file($fl['tmp_name'], $dir . '/' . $sname)) throw new Exception('Gagal menyimpan file.');
+            mpExec($db, "INSERT INTO public.project_attachments (project_id, doc_category, file_name, stored_name, file_ext, file_size, remark, uploaded_by) VALUES (:p, :c, :fn, :sn, :ex, :sz, :rm, :u)",
+                ['p' => $pid, 'c' => strtoupper(trim((string)($_POST['doc_category'] ?? 'REFERENSI'))), 'fn' => $fl['name'], 'sn' => $sname, 'ex' => $ext, 'sz' => $fl['size'], 'rm' => trim((string)($_POST['remark'] ?? '')), 'u' => $_SESSION['user_id']], 'ins_att');
+            mpJson(['success' => true, 'message' => 'File referensi berhasil diunggah.']);
+            break;
+        case 'delete_attachment':
+            if ($access < 3) mpJson(['success' => false, 'message' => 'Akses ditolak.']);
+            $aid = (int)($_POST['id'] ?? 0);
+            $row = mpFetchOne($db, "SELECT stored_name FROM public.project_attachments WHERE id = :id", ['id' => $aid], 'sel_att');
+            if ($row) { @unlink(dirname(__DIR__) . '/uploads/project_refs/' . basename($row['stored_name'])); mpExec($db, "DELETE FROM public.project_attachments WHERE id = :id", ['id' => $aid], 'del_att'); }
+            mpJson(['success' => true, 'message' => 'Lampiran dihapus.']);
+            break;
+        case 'import_boq_csv':
+            if ($access < 2) mpJson(['success' => false, 'message' => 'Akses ditolak.']);
+            $pid = (int)($_POST['project_id'] ?? 0);
+            if ($pid <= 0 || empty($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) throw new Exception('Pilih file CSV BOQ/RAB terlebih dahulu.');
+            $fh = fopen($_FILES['file']['tmp_name'], 'r'); $ins = 0;
+            while (($cols = fgetcsv($fh, 2000, ",")) !== false) {
+                if (count($cols) < 4) continue;
+                $nm = trim((string)$cols[0]); $un = trim((string)$cols[1]) ?: 'unit'; $qty = (float)str_replace([',',' '], '', $cols[2]); $pr = (float)str_replace([',',' '], '', $cols[3]);
+                if ($nm === '' || stripos($nm, 'nama') === 0 || $qty <= 0) continue;
+                mpExec($db, "INSERT INTO public.budget_items (project_id, category, item_name, unit, qty_plan, unit_price_plan, tolerance_pct, notes) VALUES (:p, 'Material', :nm, :un, :qt, :pr, 0, 'Impor BOQ CSV')", ['p' => $pid, 'nm' => $nm, 'un' => $un, 'qt' => $qty, 'pr' => $pr], 'imp_boq');
+                $ins++;
+            }
+            fclose($fh); mpJson(['success' => true, 'message' => "{$ins} item BOQ berhasil diimpor ke RAB proyek."]);
+            break;
         default:
             mpJson(['success' => false, 'message' => 'Task tidak dikenali.']);
             break;

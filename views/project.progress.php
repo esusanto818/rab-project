@@ -18,6 +18,7 @@
         <title id="page-title">PROGRESS</title>
         <link rel="stylesheet" type="text/css" href="<?php echo $B; ?>/ext-3.4.1/resources/css/ext-all.css" />
         <link rel="stylesheet" type="text/css" href="../css/app-theme.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-theme.css') ?: time(); ?>" />
+<style>.pg-tabs{display:flex;gap:8px;padding:8px 12px 4px;align-items:center;flex-wrap:wrap;}.pg-tab{padding:7px 14px;border-radius:6px;font-weight:700;font-size:12.5px;cursor:pointer;border:1px solid #334155;background:#0f172a;color:#94a3b8;}.pg-tab.active{background:#0284c7;border-color:#38bdf8;color:#fff;}</style>
 </head>
     <body>
     </body>
