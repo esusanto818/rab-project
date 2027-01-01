@@ -113,6 +113,15 @@ function yc_state($db, int $year): array {
         $blockers[] = "Periode {$period['period_name']} (memuat {$closingDate}) sudah ditutup. Buka kembali periodenya dulu agar jurnal penutup bisa dibuat.";
     }
 
+    // Jurnal penutup BULANAN lama (reference_id = 0) membuat laba dobel bila ditutup lagi setahun.
+    $st = $db->prepare("SELECT COUNT(*) FROM public.journal_entries
+                         WHERE reference_type::text = 'closing_entry' AND reference_id = 0
+                           AND status::text IN ('posted', 'reversed')
+                           AND journal_date BETWEEN CAST(:s AS date) AND CAST(:e AS date)");
+    $st->execute([':s' => $yearStart, ':e' => $closingDate]);
+    $jcl = (int)$st->fetchColumn();
+    if ($jcl > 0) $blockers[] = "Ada {$jcl} jurnal penutup bulanan (JCL) di tahun {$year}. Bersihkan dulu agar Laba Ditahan tidak dobel.";
+
     $notEnded = ($closingDate > date('Y-m-d'));
     if ($notEnded) $warnings[] = "Tahun {$year} belum berakhir (hari ini " . date('Y-m-d') . '). Penutupan sebelum akhir tahun hanya untuk uji coba.';
 
@@ -293,7 +302,7 @@ try {
             if (yc_access() < YC_ACCESS) sendJsonResponse(false, [], 'Anda tidak memiliki hak akses untuk tutup buku.');
             $year = (int)($_POST['year'] ?? 0);
             $accId = (int)($_POST['retained_account_id'] ?? 0);
-            $lock = ((int)($_POST['lock_periods'] ?? 0) === 1);
+            $lock = true;      // periode tahun yang ditutup wajib dikunci
             $force = ((int)($_POST['force'] ?? 0) === 1);
             $remark = trim((string)($_POST['remark'] ?? '')) ?: null;
             $selIds = null;      // [PILIH AKUN] null = semua akun; array = hanya akun terpilih

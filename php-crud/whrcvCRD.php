@@ -426,19 +426,7 @@ $db->beginTransaction();
                     ['id' => $id], 'reverse hdr check');
                 if (!$hdr) throw new Exception('Data tidak ditemukan atau sudah di-reverse');
 
-                // Check if stock from this receiving has already been used
-                $usedStock = fetchOne($db,
-                    "SELECT COUNT(*) AS used_count
-                    FROM stock_movements sm
-                    JOIN stock_movement_hdr smh ON smh.id = sm.stock_movement_hdr_id
-                    WHERE smh.reference_type = 'wh_receiving'
-                    AND smh.reference_id = $1 AND sm.qty > 0",
-                    [$id]);
-
-                if ($usedStock['used_count'] > 0) {
-                    throw new Exception('Pembatalan penerimaan gagal: stok barang dari penerimaan ini sudah terpakai');
-                }
-
+                // Stok yang sudah terpakai ditolak oleh trigger trg_stock_asof (saldo tidak boleh minus).
                 ReverseStockMovementByReference($db, 'wh_receiving', $id);
                 ReverseJournalByReference($db, 'wh_receiving', $id);
 
