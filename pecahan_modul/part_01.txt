@@ -1,0 +1,3267 @@
+  : solid 1px #e53935 !important;
+  border-radius    : 5px;
+}
+.x-date-mp-cancel:hover {
+  color            : #fff !important;
+  background-color : #e53935 !important;
+  opacity          : .8 !important;
+}
+td.x-date-mp-sel a {
+  background-color: #fff;
+  color: #000;
+  background-image: none;
+  border-color: #E8194C;
+  border-radius: 5px;
+  padding: 6px;
+}
+td.x-date-mp-month a, td.x-date-mp-year a {
+  color: #333;
+  background-color: #efefef;
+  padding: 6px;
+  border-radius: 5px;
+}
+td.x-date-mp-month a:hover, td.x-date-mp-year a:hover {
+  color: #fff;
+  background-color: #eb1478;
+  border-radius: 5px;
+}
+
+/* radio group text */
+.x-form-cb-label {
+	position: relative;
+	margin-left: 6px !important;
+	top: 1px;
+	left: 4px;
+	font-weight: normal !important;
+}
+/*
+	Bbar panel grid
+*/
+.x-toolbar {
+		border-style: none;
+		border-width: 0 0 0 0;
+		display: block;
+		padding: 0px;
+		background: repeat-x top left;
+		position: relative;
+		left: 0;
+		top: 0;
+		zoom: 1;
+		overflow: hidden;
+}
+.x-btn-icon .x-btn-small .x-btn-text {
+		padding-left: 20px;
+}
+.x-panel-bbar .x-toolbar, .x-panel-tbar .x-toolbar {
+		border: none;
+		overflow: hidden;
+		background-color: rgba(0, 0, 0, .1);
+		background-image: none;
+		padding: 0px;
+}
+.x-toolbar div.xtb-text {
+		display: block;
+		font-size: 14px;
+		font-family: Bri !important;
+		/*font-weight: bolder !important;*/
+		background-color: rgba(0, 0, 0, 0);
+		color: #FFF;
+}
+.x-tbar-page-number {
+		width: 50px;
+		background-color: rgba(0, 0, 0, 0) !important;
+		color: #FFF;
+		height: 25px !important;
+		font-size: 14px !important;
+		font-family: Bri !important;
+		/*font-weight: bolder !important;*/
+		background-image: none !important;
+		padding: 2px;
+		border: none !important;
+}
+.x-btn-tl, .x-btn-tr, .x-btn-tc, .x-btn-ml, .x-btn-mr, .x-btn-mc, .x-btn-bl, .x-btn-br, .x-btn-bc{
+	background-image:none !important;
+	border: none !important;
+}
+.x-toolbar .xtb-sep {
+	background-image: none;
+}
+/* button grid icon - ExtJS 3.4.1 PagingToolbar */
+.x-tbar-page-first, .x-item-disabled .x-tbar-page-first {
+	background-image: url(../img/icon/btn_first_white12.png)!important;
+	width: 16px !important;
+	height: 16px !important;
+	padding: 0 !important;
+	background-repeat: no-repeat !important;
+	border: none !important;
+	background-position: center !important;
+}
+.x-tbar-page-prev, .x-item-disabled .x-tbar-page-prev {
+	background-image: url(../img/icon/btn_prev_white12.png)!important;
+	width: 16px !important;
+	height: 16px !important;
+	padding: 0 !important;
+	background-repeat: no-repeat !important;
+	border: none !important;
+	background-position: center !important;
+}
+.x-tbar-page-next, .x-item-disabled .x-tbar-page-next {
+	background-image: url(../img/icon/btn_next_white12.png)!important;
+	width: 16px !important;
+	height: 16px !important;
+	padding: 0 !important;
+	background-repeat: no-repeat !important;
+	border: none !important;
+	background-position: center !important;
+}
+.x-tbar-page-last, .x-item-disabled .x-tbar-page-last {
+	background-image: url(../img/icon/btn_last_white12.png)!important;
+	width: 16px !important;
+	height: 16px !important;
+	padding: 0 !important;
+	background-repeat: no-repeat !important;
+	border: none !important;
+	background-position: center !important;
+}
+/* -- end of button grid icon*/
+.x-tbar-loading, .x-item-disabled .x-tbar-loading {
+	background-image: url(../img/icon/loop_white12.png)!important;
+	width: 16px !important;
+	height: 16px !important;
+	padding: 0 !important;
+	background-repeat: no-repeat !important;
+	border: none !important;
+	background-position: center !important;
+}
+.x-tbar-page-first:hover, .x-tbar-page-prev:hover, .x-tbar-page-next:hover, .x-tbar-page-last:hover, .x-tbar-loading:hover {
+	background-color: #c8dce1 !important;
+	border: none !important;
+	background-image: url(../img/icon/btn_first_white12.png)!important;
+}
+/* Disabled state - adjust icon color for visibility */
+.x-item-disabled .x-tbar-page-first, .x-item-disabled .x-tbar-page-prev,
+.x-item-disabled .x-tbar-page-next, .x-item-disabled .x-tbar-page-last {
+	opacity: 0.5 !important;
+}
+/* invalid form entry */
+.ext-webkit .x-form-invalid {
+  background-color: transparent;
+	border-color: red !important;
+}
+.x-form-invalid-icon {
+	background-image: none;
+  width: 0px;
+  height: 0px;
+}
+/* tooltip */
+.x-tip .x-tip-tc, .x-tip .x-tip-tl, .x-tip .x-tip-tr, .x-tip .x-tip-bc,   .x-tip .x-tip-bl, .x-tip .x-tip-br, .x-tip .x-tip-ml, .x-tip .x-tip-mr {
+		background-image: none;
+		background-color: #EA315E;
+}
+.x-tip .x-tip-body {
+	font-family: Bri;
+	font-size: 12px;
+	/*font-weight: bolder;*/
+	color:#FFF;
+	padding: 5px;
+}
+
+/* grid row deleter */
+.x-grid3-col-deleter {padding: 7px 0 0 3 !important;}
+.deleteR {
+  background-image: url(../img/icon/delete_forever_red.png);
+  background-repeat: no-repeat;
+  background-size: 12px 18px !important;
+  width: 18px;
+  height: 18px;
+  margin-top: -3px;
+  margin-left: 0px;
+  opacity: 1;
+}
+.deleteW {
+  background-image: url(../img/icon/delete_forever_white.png);
+  background-repeat: no-repeat;
+  background-size: 20px 21px !important;
+  width: 20px;
+  height: 21px;
+  margin-top: -6px;
+  margin-left: -3px;
+  opacity:1;
+}
+.deleteB {
+  background-image: url(../img/icon/delete_forever_black.png);
+  background-repeat: no-repeat;
+  background-size: 20px 21px !important;
+  width: 20px;
+  height: 21px;
+  margin-top: -6px;
+  margin-left: -3px;
+  opacity:1;
+}
+/****************************/
+/* burgerMenu */
+/****************************/
+#menu-list {
+  position: fixed;
+  top: 35px;
+  width:auto;
+  float:left;
+  font-weight:bold;
+  cursor:pointer;
+  text-transform: uppercase;
+}
+#menu-list ul {
+  position:absolute;
+  width:250px;
+  top:8px;
+  left:-234px;
+  -webkit-transform:translateX(232px);
+  -moz-transform:translateX(135px);
+
+  /* BACKGROUND COLOR AND BORDER.
+  background: linear-gradient(#e80000, #7b0925);
+  background: linear-gradient(rgb(165,11,94,.9), rgb(132,132,130,1));
+  background: linear-gradient(rgb(88,88,88,.95), rgb(66,66,66,.99));
+  background: linear-gradient(rgb(0, 155, 103, 1), rgb(0, 116, 77, 1));*/
+  background: rgba(96, 96, 96, .9);  /* fallback for old browsers */
+  background: -webkit-linear-gradient(to left, rgba(96, 96, 96, 0.9), rgba(0, 0, 0, 1));
+  background: linear-gradient(to left, rgba(96, 96, 96, 0.9), rgba(0, 0, 0, 1));
+  border-radius: 5px;
+  /* ADD BORDER SHADOW. */
+  box-shadow: 10px 10px 100px rgba(0,0,0, .77), 15px 15px 100px rgba(0,0,0, .77);
+  -moz-box-shadow: 10px 10px 100px rgba(0,0,0, .77), 15px 15px 100px rgba(0,0,0, .77);
+  -webkit-box-shadow: 10px 10px 100px rgba(0,0,0, .77), 15px 15px 100px rgba(0,0,0, .77);
+}
+#menu-list ul li {
+  position:relative;
+  display:inline;
+}
+#menu-list ul li a {
+  float:left;
+  position:relative;
+  padding:10px 0 10px 0;
+  color:#fff;
+  text-decoration:none;
+}
+#menu-list ul li a {
+  height:0;
+  line-height:0;
+  color:#fff;
+  padding:0 10px 0 10px;
+  width: 230px;
+  -moz-opacity: 0;
+  opacity:0;
+  filter: alpha(opacity=0);
+}
+#menu-list ul ul {
+  visibility:hidden;
+  position:absolute;
+  top:120px;
+}
+#menu-list ul li a {
+  background-color: transparent;
+  /*transition:all 0.3s linear;
+  -o-transition:all 0.3s linear;
+  -moz-transition:all 0.3s linear;
+  -webkit-transition:all 0.3s linear;*/
+}
+#menu-list ul li a:hover {
+  background: rgba(0,0,0,.5);
+  color: #fff;
+  border-radius: 2px;
+}
+.clear-menu-btn input[type="checkbox"]:checked ~ #menu-list ul li a {
+  height: 40px;
+  line-height:40px;
+  -moz-opacity: 1;
+  opacity:1;
+  filter: alpha(opacity=100);
+}
+#menu-list #da > ul {
+  /*transition:opacity 0.2s 0.01s ease-in-out, left 0.2s 0.1s ease-out, visibility 0.1s 0.1s linear;
+  -o-transition:opacity 0.2s 0.01s ease-in-out, left 0.2s 0.1s ease-out, visibility 0.1s 0.1s linear;
+  -moz-transition:opacity 0.2s 0.01s ease-in-out, left 0.2s 0.1s ease-out, visibility 0.1s 0.1s linear;
+  -webkit-transition:opacity 0.2s 0.01s ease-in-out, left 0.2s 0.1s ease-out, visibility 0.1s 0.1s linear;*/
+}
+#menu-list #da:hover > ul {
+  visibility:visible;
+  /*position: relative;*/
+  display: inline-block;
+  /*position:absolute;*/
+  left:-230px;
+  margin-top:0px;
+  /*-moz-transform:translateX(232px);*/
+}
+#menu-list ul li a:hover {background: rgba(255,0,21,0.6); color: #fff;}
+
+.clear-menu-btn {
+  position: fixed;
+  top: 12px;
+  left: 10px;
+  width: 20px;
+  height: 20px;
+  margin: 0 auto;
+}
+.clear-menu-btn input[type="checkbox"] {
+  position: absolute;
+  filter: alpha(opacity=0);
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+}
+.clear-menu-btn input[type="checkbox"]:hover { cursor: pointer; }
+.clear-menu-btn input[type="checkbox"]:checked ~ .top, .clear-menu-btn input[type="checkbox"]:checked ~ .bottom { top: 50%; }
+.clear-menu-btn input[type="checkbox"]:checked ~ .top {
+  -webkit-transform: rotate(45deg);
+  -moz-transform: rotate(45deg);
+  -ms-transform: rotate(45deg);
+  -o-transform: rotate(45deg);
+  transform: rotate(45deg);
+}
+.clear-menu-btn input[type="checkbox"]:checked ~ .bottom {
+  -webkit-transform: rotate(-45deg);
+  -moz-transform: rotate(-45deg);
+  -ms-transform: rotate(-45deg);
+  -o-transform: rotate(-45deg);
+  transform: rotate(-45deg);
+}
+.clear-menu-btn input[type="checkbox"]:checked ~ .middle {filter: alpha(opacity=0); opacity: 0;}
+.clear-menu-btn input[type="checkbox"]:checked ~ .circle {filter: alpha(opacity=100); opacity: 1;}
+.clear-menu-btn span {
+  position: absolute;
+  display: block;
+  width: 20px;
+  height: 2px;
+  background-color: rgba(255, 255, 255, 1);
+  -webkit-transition: all 0.3s;
+  -moz-transition: all 0.3s;
+  -ms-transition: all 0.3s;
+  -o-transition: all 0.3s;
+  transition: all 0.3s;
+  z-index: -1;
+}
+.clear-menu-btn .top { top: 15%; }
+.clear-menu-btn .middle { top: 50%; }
+.clear-menu-btn .bottom { top: 85%; }
+.clear-menu-btn .circle {
+  display: block;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  -webkit-transform: translate(-50%, -50%);
+  -moz-transform: translate(-50%, -50%);
+  -ms-transform: translate(-50%, -50%);
+  -o-transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%);
+  filter: alpha(opacity=0);
+  opacity: 0;
+  width: 20px;
+  height: 20px;
+  background-color: transparent;
+  border-radius: 0%;
+  border: 2px solid rgba(255, 255, 255, 1);
+  -webkit-transition: all 0.5s;
+  -moz-transition: all 0.5s;
+  -ms-transition: all 0.5s;
+  -o-transition: all 0.5s;
+  transition: all 0.5s;
+  z-index: -1;
+}
+/****************************/
+/* end of burgerMenu */
+/****************************/
+/* Main Header */
+#mainHeader {
+  position: relative;
+  width: 100%;
+  height: 50px;
+  line-height: 50px;
+  background-color: #000;
+  color: #FFF;
+  font-family: 'Bri';
+  font-size: 20px;
+  /*font-weight: bolder;*/
+}
+#mainHeaderSearch {
+  position: relative;
+  float: right;
+  width: 25%;
+  display: block;
+  border: none;
+  background-color: transparent;
+  color: #e6e6e6;
+  padding: 10px;
+}
+#mainHeaderSearch input[type="text"] {
+  background: url(../img/icon/search-icon.png) no-repeat 8px 8px #fff;
+  background-size: 15px 15px;
+  background-color: rgba(0, 0, 0, 0.1) !important;
+  border: none;
+  font-family: HelveticaNeue !important;
+  font-size: 14px;
+  color: #fff;
+  width: 100%;
+  height: 30px;
+  padding: 10px 0 0 50px;
+  transition: all 0.7s ease 0s;
+  border: solid 1px transparent;
+  border-radius: 5px;
+}
+#mainHeaderSearch input[type="text"]::-webkit-input-placeholder {color: #C9C4C5;}
+#mainHeaderSearch input[type="text"]:-moz-placeholder {color: #C9C4C5;}
+#mainHeaderSearch input[type="text"]::-moz-placeholder {color: #C9C4C5;}
+#mainHeaderSearch input[type="text"]:-ms-input-placeholder {color: #C9C4C5;}
+#mainHeaderSearch input[type="text"]:focus {
+    background-color: transparent !important;
+    border-bottom: solid 1px #ff4081;
+    border-radius: 0px;
+}
+#mainHeaderText {
+    position: relative;
+    float: right;
+    width: 30%;
+    display: block;
+    font-family: 'Bri';
+    font-size: 1.6rem;
+    padding: 0px;
+    /*font-weight: bolder;*/
+}
+#mainHeaderMenu {
+  position         : relative;
+  float            : right;
+  width            : 42%;
+  height           : 40px;
+  display          : inline-block;
+  background-color : transparent;
+}
+#divMainGrid {border-bottom: 1px solid transparent;}
+/*Icon menu @ main header */
+#iconMenuL {
+  position        : relative;
+  float           : right;
+  display         : inline-block;
+  background-color: transparent;
+  width           : 100%;
+}
+#iconMenuL a {
+  position   : relative; float : right;
+  width      : 66px;
+  text-align : center; text-decoration: none;
+  background : transparent;
+  padding-top: 6px;
+  border     : solid 1px transparent;
+	height     : 42px;
+}
+#iconMenuL a:hover {background: rgba(33, 97, 171, .8); border-radius: 0px;}
+#iconMenuL #systemLinks:hover {
+  background: rgba(232, 25, 76, .7) !important;
+  border-radius: 0px;
+  border: solid 1px rgba(232, 25, 76, .7);
+}
+#iconMenuL t {
+	position: absolute;
+	left: 0;
+	top: 30px;
+	width: 66px;
+	color: white;
+	text-align: center;
+	font: lighter .7rem sans-serif;
+}
+/*Icon menu @ upload form */
+#iconMenuUp {
+  position        : relative;
+  float           : right;
+  display         : inline-block;
+  background-color: transparent;
+  width           : 100%;
+}
+#iconMenuUp a {
+  position: relative; float: right;
+  width: 75px; height: 55px;
+  text-align: center; text-decoration: none;
+  background: transparent;
+  padding-top: 8px;
+}
+/*#iconMenuUp a:hover {background: #00a08d !important; border-radius: 0px;}*/
+#iconMenuUp t {
+  position: absolute;
+  left: 0;
+  top: 43px;
+  width: 75px;
+	font: lighter .7rem FelbridgeR;
+  color: black;
+}
+/* overlay to devide the process */
+#black_overlay, #linksOverlay, #popWdwOverlay {
+  display          : block;
+  position         : absolute;
+  top              : 0%;
+  left             : 0%;
+  width            : 100%;
+  height           : 100%;
+  max-height       : 100%;
+  background-color : rgba(0,0,0,.5);
+  -moz-opacity     : 0.5;
+  opacity          : .50;
+  filter           : alpha(opacity=50);
+}
+#loadingWdwOverlay {
+  display          : block;
+  position         : absolute;
+  top              : 0%;
+  left             : 0%;
+  width            : 100%;
+  height           : 100%;
+  max-height       : 100%;
+  background-color : #444;
+  -moz-opacity     : 0.90;
+  opacity          : 0.90;
+  filter           : alpha(opacity=90);
+}
+.clsModalWdw {
+  display  : block;
+  position : absolute;
+  top      : 0%;
+  left     : 0%;
+  width    : 100%;
+  height   : 100%;
+}
+
+#editorForm, #addForm, #uploadForm, #prnForm {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 90%;
+  max-height: 100%;
+  transform: translate(-50%, -50%);
+  background-color: #ebe6de;
+  display: block;
+  border-radius: 5px;
+  border-left: solid 5px #2092ee;
+  border-top: 1px solid #00069c9e;
+  border-bottom: 1px solid #00069c9e;
+  border-right: 1px solid #00069c9e;
+	/*#5dc796*/
+}
+#addForm {border-left: solid 5px #9f1162;}
+/* editor window */
+#editorFormMain, #addFormMain, #uploadFormMain, #prnFormMain {
+  position: relative;
+  width: 100%;
+  max-height: 100%;
+  color: #FFF;
+  background-color: #FFF;
+  padding: 15px 0 15px 0;
+  padding: 0px;
+  border-bottom-right-radius: 5px;
+  border-bottom-left-radius: 5px;
+}
+/*#editorFormMain::-webkit-scrollbar {display:none;}*/
+#editorFormHeader, #addFormHeader, #uploadFormHeader, #prnFormHeader {
+  position: relative;
+  width: 100%;
+  height: 66px;
+  color: #666;  /*#995787; #1D6788;*/
+  /*border-bottom: 2px solid red;*/
+  border-top-left-radius: 5px;
+  border-top-right-radius: 5px;
+  background-color: #fff;
+}
+
+#addFormHeaderText, #editorFormHeaderText, #uploadFormHeaderText, #prnFormHeaderText {
+  position    : relative;
+  line-height : 30px;
+  float       : left;
+  width       : 70%;
+  display     : inline-block;
+  border      : none;
+  padding     : 18px 0 0 0;
+  font-family : CenturySBIR;
+  font-size   : 1.8rem;
+  text-align  : center;
+}
+
+#uploadFormHeaderText {width : 50%;}
+
+#addFormHeaderText::after, #editorFormHeaderText::after, #uploadFormHeaderText::after, #prnFormHeaderText::after {
+    content: ""; /* This is necessary for the pseudo element to work. */
+    display: block; /* This will put the pseudo element on its own line. */
+    margin: 0 auto; /* This will center the border. */
+    width: 75%; /* Change this to whatever width you want. */
+    padding-top: 5px; /* This creates some space between the element and the border. */
+    border-bottom: 3px solid #888; /* This creates the border. Replace black with whatever color you want. */
+}
+
+#editorFormHeaderMenu, #addFormHeaderMenu, #uploadFormHeaderMenu, #prnFormHeaderMenu {
+  position: relative;
+  float: right;
+  /*width: 48%;*/
+  width: 25%;
+  border: none;
+  display: inline-block;
+  padding: 3px 0 0 0;
+}
+
+#uploadFormHeaderMenu {width: 50%;}
+
+#editorFormText {
+  display: none;
+  float: left;
+  padding: 5px 10px;
+  width: 50%;
+  font-family: Bri;
+  Font-size: 20px;
+  /*font-weight: bolder;*/
+  color: #E8194C;
+}
+#menuForm {
+  position        : relative;
+  display         : inline-block;
+  background-color: transparent;
+  overflow        : hidden;
+  width           : 99%;
+}
+#menuForm a, #menuFormEditor a {
+  float          : right;
+  font-family    : Bri;
+  font-size      : 16px;
+  font-style     : normal;
+  /*font-weight    : bolder;*/
+  width          : 60px;
+  text-decoration: none;
+  text-align     : center;
+  border-radius  : 4px;
+}
+#menuForm a:hover {
+  font-style: normal;
+  font-weight: bold;
+}
+
+/*Tab Section */
+#editorFormTab {
+  position: relative;
+  width: 100%;
+  padding: 0 0 0 0;
+  background-color: transparent;
+  border-bottom: solid 1px #aaa;
+  line-height: 36px;
+  height: 36px;
+}
+.tabs {position: relative; width: 100%; margin: 0 0 0 0; text-align: left;}
+.tabs li {
+	float: left;
+  display: block;
+}
+#tab1 {position: absolute; top: -9999px; left: -9999px;}
+#tab2 {position: absolute; top: -9999px; left: -9999px;}
+#tab3 {position: absolute; top: -9999px; left: -9999px;}
+
+.tabs #labelTab1, .tabs #labelTab2, .tabs #labelTab3 {
+  display: block;
+  padding: 0px 30px;
+  font-family: Lato Regular, serif;
+  font-size: 14px;
+  color: #999;
+  cursor: pointer;
+  top: 0px;
+	height: 35px;
+  line-height: 35px;
+  border: 1px solid #aaa;
+}
+
+.tabs #labelTab1 { margin-left: 50px; border-right: none; }
+.tabs #labelTab3 { border-left: none;}
+
+.tabs #labelTab1:hover, .tabs #labelTab2:hover, .tabs #labelTab3:hover {
+	color: #9f3593;
+	/*background-color: rgba(0, 0, 100, .2);*/
+  font-style: italic;
+}
+.tabs .tab-content {
+  z-index: 2;
+  display: none;
+  overflow: hidden;
+  font-size: 12px;
+  position: absolute;
+  top: 75px;
+  left: 0;
+  width: 100%;
+  background-color: transparent;
+}
+.tabs .tab-content-1 { top: 50px; }
+.tabs [id^="tab"]:checked + #labelTab1, .tabs [id^="tab"]:checked + #labelTab2, .tabs [id^="tab"]:checked + #labelTab3 {
+  color: #000;
+  border-bottom: solid 1px #ebe6de;
+  border-top: solid 1px #000;
+  z-index: 10;
+}
+.tabs [id^="tab"]:checked ~ [id^="tab-content"] {display: block;}
+
+#editorFormTabMenu {
+    position: relative;
+    float: left;
+    width: 100%;
+		height: 40px;
+    line-height: 40px;
+    border: none;
+    display: inline-block;
+    background-color: transparent;
+    color: #000;
+    z-index: 1;
+}
+#menuFormEditor {
+  position        : relative;
+  display         : inline-block;
+  background-color: transparent;
+  overflow        : hidden;
+  width           : 100%;
+}
+#editorFormTabMenu #menuForm, #editorFormTabMenu #menuFormEditor {padding: 5px;}
+#editorFormTabMenu #menuForm a {float: left; padding: 5px !important; color: #fff; height: 20px; line-height: 20px;}
+#editorFormTabMenu #menuForm a:first-child {margin-left: 5px;}
+#editorFormTabMenu #menuFormEditor a {float: right; width: 55px; padding: 5px !important; color: #fff; background-color: #1D6788; border-radius: 4px; font-size: 14px; margin-top: 0px !important;}
+#editorFormTabMenu #menuForm a:hover, #editorFormTabMenu #menuFormEditor a:hover {color: #fff; background-color: #398fef; height: 20px;
+    line-height: 20px;}
+
+/* add window */
+#addFormHeaderSearch {
+  position: relative;
+  float: right;
+  width: 47%;
+  display: block;
+  border: none;
+  background-color: transparent;
+  color: #e6e6e6;
+  padding: 26px 0 0 0;
+}
+#addFormHeaderSearch input[type="text"] {
+  background: url(../img/icon/search-icon.png) no-repeat 8px 6px #fff;
+  background-size: 15px 15px;
+  background-color: rgba(226,232,235,0.5) !important;
+  border: none;
+  font-family: HelveticaNeue !important;
+  font-size: 14px;
+  color: #000;
+  width: 100%;
+  height: 30px;
+  padding: 7px 30px 2px 30px;
+  transition: all 0.7s ease 0s;
+  border: solid 1px transparent;
+  border-radius: 4px;
+}
+#addFormHeaderSearch input[type="text"]::-webkit-input-placeholder {color: #1D6788;}
+#addFormHeaderSearch input[type="text"]:-moz-placeholder {color: #1D6788;}
+#addFormHeaderSearch input[type="text"]::-moz-placeholder {color: #1D6788;}
+#addFormHeaderSearch input[type="text"]:-ms-input-placeholder {color: #1D6788;}
+
+#container {
+	display: flex;
+	height: 100%;
+	min-height: 100%;
+	max-height: 100%;
+}
+#content {
+	width:100%;
+	height: 100%;
+  max-height: 100%;
+	webkit-transform: translateX(0px);
+	-ms-transform: translateX(0px);
+	transform: translateX(0px);
+	transition: all .1s;
+	background-color: rgba(50, 10, 100, .5);
+}
+.Hline-separator{
+	display: block;
+	position: relative;
+	padding: 0;
+	margin: 8px auto;
+	height: 0;
+	width: 80%;
+	max-height: 0;
+	font-size: 1px;
+	line-height: 0;
+	clear: both;
+	border: none;
+	border-top: 2px solid #666;
+}
+.Hline-separatorMid{
+	display: block;
+	position: relative;
+	padding: 0;
+	margin: 8px auto;
+	height: 0;
+	width: 80%;
+	max-height: 0;
+	font-size: 1px;
+	line-height: 0;
+	clear: both;
+	border: none;
+	border-top: 2px solid #eee;
+}
+.Vline-separator{
+	border-left: 1px solid #c0c0c0;
+	background: #c0c0c0;
+	width: 1px;
+	height: 18px;
+	position: relative;
+	float: right;
+	margin-top: 22px;
+}
+
+/* misc css */
+label.my-label-styleRow {
+	color: #FFF;
+  padding: 0px 0px;
+  margin-bottom: 0px;
+  height: 0;
+}
+label.my-label-styleButton {
+  color: #FFF;
+  padding: 12px 0px;
+}
+label.my-label-spaceTopLabel {
+  color: transparent;
+	padding-top: 14px;
+  margin-top: 13px;
+}
+label.my-label-spaceTextArea {
+  color: #FFF;
+  padding: 31px 0px;
+}
+label.my-label-spaceTextField {
+  color: #FFF;
+  padding: 16px 0px;
+}
+label.my-label-styleW {
+	color: #FFF;
+	padding: 16px 0px;
+}
+label.my-label-styleR {
+	font-family: Raleway-Regular;
+	font-size: 16px;
+	color: #E80000;
+  padding-left: 10px !important;
+	/*padding: 8px 0px 0px 4px;*/
+}
+label.my-label-styleBl {
+  font-family: Raleway-Regular;
+  font-size: 1rem;
+  color: #000;
+  padding-left: 5px !important;
+  margin-top: 10px;
+}
+label.my-label-styleBl::after {
+  content: ""; /* This is necessary for the pseudo element to work. */
+  display: block; /* This will put the pseudo element on its own line. */
+  width: 3%; /* Change this to whatever width you want. */
+  padding-top: 0px; /* This creates some space between the element and the border. */
+  border-bottom: 3px solid #ffa234
+}
+label.my-label-GroupLbl {
+  font-family: Raleway-Regular;
+  font-weight: bolder;
+  font-size: .9rem;
+  color: #fff;
+  padding: 5px !important;
+  margin: 4px;
+  background: rgba(53, 125, 211);
+	background: -webkit-linear-gradient(to right, rgba(53, 125, 211), rgba(113, 199, 57));
+  background: linear-gradient(to right, rgba(53, 125, 211), rgba(113, 199, 57));
+
+  /*
+  background: rgba(68, 73, 98);
+	background: -webkit-linear-gradient(to right, rgba(68, 73, 98), rgba(95, 95, 31));
+  background: linear-gradient(to right, rgba(68, 73, 98), rgba(95, 95, 31));
+  */
+
+  text-align: center;
+  border: transparent;
+  border-top-right-radius: 20px;
+  border-bottom-right-radius: 20px;
+  height: 18px;
+  line-height: 18px;
+}
+label.my-label-FieldLabel {
+  font-family: tahoma;
+  font-size: .9rem;
+  color: #26a69a;
+  padding: 3px 0px 5px 5px;
+}
+label.my-label-styleB{
+	font-family: HelveticaNeue;
+	font-size: 16px;
+	color: #1D6788;
+	padding: 19px 0px 0px 10px;
+}
+
+/* Button set */
+.form-close-x {
+  position: relative; float: right;
+  padding: 0px;
+  background: #fff;
+  margin-right: 5px;
+  margin-top: 5px;
+}
+.form-close-x:hover {background: #fff;}
+
+.form-button {
+  border: none !important;
+  padding: 8px 10px;
+  margin-top: 20px !important;
+  border-radius: 1px !important;
+  color: #fff;
+  margin-right: 10px;
+}
+.form-button-editor {
+  margin-top: 0px !important;
+  margin-right: 10px !important;
+}
+.blue-form-button {background-color: #1A73C9 !important;}
+.blue-form-button:hover {background-color: #1A73C9 !important; opacity: .8 !important;}
+
+.magenta-form-button {background-color: #ff0047 !important;}
+.magenta-form-button:hover {background-color: #ff0047 !important; opacity: .8 !important;}
+
+.purple-form-button {background-color: #842D72 !important;}
+.purple-form-button:hover {background-color: #842D72 !important; opacity: .8 !important;}
+/*.red-form-button {background-color: #E5393A !important;}*/
+.red-form-button {background-color: #888888 !important;}
+.red-form-button:hover {background-color: #E5393A !important; opacity: .8 !important;}
+
+/*.green-form-button {background-color: #02ccba !important;}*/
+.green-form-button {background-color: #666666 !important;}
+.green-form-button:hover {background-color: #02ccba !important; opacity: .8 !important;}
+
+.orange-form-button {background-color: #ff7235 !important;}
+.orange-form-button:hover {background-color: #ff7235 !important; opacity: .8 !important;}
+
+.darkblue-form-button {background-color: #1D6788;}
+.darkblue-form-button:hover {background-color: #1D6788; opacity: .8;}
+
+.grey-form-button {background-color: #666;}
+.grey-form-button:hover {background-color: #666; opacity: .8;}
+
+.white-form-button {background-color: #cbcbcb; color: #000 !important;}
+.white-form-button:hover {background-color: #00c654; color: #000;}
+
+.field-button .x-btn-ml,.field-button .x-btn-mr,.field-button .x-btn-tc,.field-button .x-btn-tl,.field-button .x-btn-tr,.field-button .x-btn-bc,.field-button .x-btn-bl,.field-button .x-btn-br {background-image : none;}
+.field-button .x-btn-text {
+  font-size        : 14px;
+  font-family      : Bri;
+  background-image : none;
+  color            : #FFF;
+}
+.field-button .x-btn-mc{
+  background-image : none;
+  padding          : 8px 0px !important;
+  width            : auto;
+  border-radius    : 4px;
+}
+
+.blue-field-button .x-btn-mc {background-color: #1A73C9;}
+.blue-field-button .x-btn-mc:hover {background-color: #1A73C9; opacity: .8;}
+
+.red-field-button .x-btn-mc {background-color: #E5393A;}
+.red-field-button .x-btn-mc:hover {background-color: #E5393A; opacity: .8;}
+
+.purple-field-button .x-btn-mc {background-color: #842D72;}
+.purple-field-button .x-btn-mc:hover {background-color: #842D72; opacity: .8;}
+
+.green-field-button .x-btn-mc {background-color: #43A047;}
+.green-field-button .x-btn-mc:hover {background-color: #43A047; opacity: .8;}
+
+.orange-field-button .x-btn-mc {background-color: #FB8C00;}
+.orange-field-button .x-btn-mc:hover {background-color: #FB8C00; opacity: .8;}
+
+.darkblue-field-button .x-btn-mc {background-color: #1D6788;}
+.darkblue-field-button .x-btn-mc:hover {background-color: #1D6788; opacity: .8;}
+
+.grey-field-button .x-btn-mc {background-color: #666;}
+.grey-field-button .x-btn-mc:hover {background-color: #666; opacity: .8;}
+/*************/
+/* fieldset */
+.myfieldset {
+	margin: 0px 0px 20px 20px;
+  border-style: solid;
+  border-width: 1px;
+  border-color: transparent; /*transparent rgba(149, 57, 152, 1);*/
+  background-color: rgba(255, 189, 140, 0.2) !important;
+}
+legend {
+	font-family: tahoma;
+  font-size: .9rem;
+  padding: 2px 15px;
+  line-height: 23px;
+  height: 23px;
+  color: #666;
+  background-color: rgba(218, 93, 0, .4);
+  text-align: left;
+  border: transparent;
+  border-top-right-radius: 20px;
+  border-bottom-right-radius: 20px;
+  margin-bottom: 10px;
+}
+#dataPicture {
+  position         : absolute;
+  right            : 15px;
+  width            : 125px;
+  height           : 125px;
+  z-index          : 100;
+  background-color : #FFF;
+}
+#dataPicPrev:hover {background-color: #FFF;}
+.custom-input::-webkit-file-upload-button {visibility: hidden;}
+.custom-input::before {
+  content: 'Select Picture';
+  display: inline-block;
+  background-color: #666;
+  outline: none;
+  white-space: nowrap;
+  -webkit-user-select: none;
+  cursor: pointer;
+  text-shadow: none;
+  font-family: Bri;
+  font-size: 12px;
+  /*font-weight: bolder;*/
+  color: #FFF;
+  text-align: center;
+  vertical-align: middle;
+  width: 100% !important;
+  line-height: 30px;
+  border-radius: 5px;
+}
+.custom-input:hover::before {background: #666; opacity: .8;}
+.custom-input:active::before {background: #666; opacity: .8;}
+
+.formFieldCSSRightRed {
+	background: none;
+	border-top: none;
+	border-left: none;
+	border-right: none;
+	border-radius: 0px;
+	font-family: Lato Light , sans-serif !important;
+	font-size: 1rem;
+	font-weight: bold;
+	color: red;
+	text-align: right;
+	border-bottom-color: red;
+	margin: 0 5px 0 5px;
+}
+.formFieldCSSRightBlue {
+	background: none;
+	border-top: none;
+	border-left: none;
+	border-right: none;
+	border-radius: 0px;
+	font-family: Lato Light , sans-serif !important;
+	font-size: 1rem;
+	font-weight: bold;
+	color: blue;
+	text-align: right;
+	border-bottom-color: blue;
+	margin: 0 5px 0 5px;
+}
+.formFieldNumber {
+	background: none;
+	border-top: none;
+	border-left: none;
+	border-right: none;
+	border-bottom-color: #DDDDDD;
+	border-radius: 0px;
+	font-family: Lato Light , sans-serif !important;
+	font-size: 1rem;
+	font-weight: bold;
+	text-align: right;
+	color: #3d3d3d;
+	margin: 0 5px 0 5px;
+}
+.formHeaderStyle {
+	display:block;
+	font: bold 25px Lato Light,san-serif;
+	text-align: right;
+	color: #FFF;
+	margin: 0 0 10px 0;
+	border: 0 0 0 0;
+	padding: 10px 0 10px 0;
+	width:100%;
+	color: #FF6F00;
+	background-color: #FFF4EB;
+}
+.formTblHeaderStyle {
+	display:block;
+	font: bold 15px Lato Light,san-serif;
+	text-align:right;
+	color: #404040;
+	margin: 10px 1px 5px 1px;
+	border: 0 0 0 0;
+	padding: 5px 0 10px 0;
+	width:100%;
+	background-color: #C3DDE0;
+}
+.fieldClass {
+  background: none;
+  border: none;
+  font-family: sans-serif !important;
+  text-align: left;
+  font-size: .9rem;
+	padding-top: 5px;
+  color: #666;
+	height: 25px;
+  line-height: 25px;
+}
+.fieldComboClass {
+  background: none;
+  border: none;
+  font-family: sans-serif !important;
+  text-align: left;
+  font-size: .9rem;
+	padding-top: 5px;
+  color: #666;
+	line-height: 25px;
+  height: 25px;
+}
+.fieldTextClass {
+  background: none;
+  border: none;
+  font-family: sans-serif !important;
+  text-align: left;
+  font-size: .9rem;
+	padding-top: 5px;
+  color: #666;
+  border: 1px solid #D4EFDD;
+  margin-left: 5px;
+	line-height: 25px;
+  height: 25px;
+  /*margin: 0 0px 0 5px;
+  padding: 12 15;*/
+}
+.fieldNumberClass {
+  background: none;
+  border: none;
+  font-family: sans-serif !important;
+  text-align: left;
+  font-size: .9rem;
+	padding-top: 5px;
+  color: #666;
+  border: 1px solid #D4EFDD;
+  margin-left: 5px;
+	line-height: 25px;
+  height: 25px;
+  /*margin: 0 0px 0 5px;
+  padding: 12 15;*/
+}
+.fieldRadioClass {
+  /*margin: 0 0px 0 10px;*/
+  border: transparent;
+  width: 90% !important;
+	line-height: 25px;
+  height: 25px;
+}
+.fieldRadioClass .x-form-cb-label {
+  color: #000 !important;
+  font-size: .8rem !important;
+}
+.disableClass .x-form-cb-label {
+  color: #ededed !important;
+  font-size: .8rem !important;
+}
+.disableClass .x-form-cb-label::before {
+  background: url(../img/icon/radio00.png) no-repeat !important;
+  margin: 0 0 2px -24px !important;
+}
+.fieldCheckClass {margin: 0px;}
+.x-form-empty-field {color: #dfdfdf;}
+
+.teal-label label {color: #009688; font-size: .8rem;}
+.red-label label {color: #da2336; font-size: .8rem;}
+
+.x-column { padding: 1 0 !important; }
+
+input, textarea {border: none !important; border-bottom: 1px solid #9e9e9e !important; border-radius: 0px !important;}
+input:focus, textarea:focus {border-bottom: 1px solid #2d8cf0 !important; color: #2d8cf0;}
+
+.labelFormRed {color: red !important;}
+
+.MyCenterText {text-align: 'center';}
+/* Links menu */
+#slide-menu {
+    position: absolute;
+    right: 0;
+    width: 30%;
+    height: 100%;
+    background: rgba(0, 0, 103, .5);
+    color: #fff;
+    opacity: 1;
+    display: none;
+  }
+  #slide-menu #menu {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: scroll;
+  }
+  #slide-menu #menu #menu::-webkit-scrollbar {display: none;}
+  #slide-menu #menu a {
+    display: block;
+    text-decoration: none;
+    background-color: transparent;
+    color: #fff;
+    font-family: Bri;
+    font-size: .9rem;
+    padding: 6px;
+    border-radius: 0px;
+    }
+  #slide-menu #menu a:before {content: "\00a0\00a0-\00a0\00a0";}
+  #slide-menu #menu a:hover {background-color: #000 !important; color: #fff !important; border-radius: 0px; border-left: 4px solid #e80000;}
+  #closeLinks {
+    /*border-bottom: 2px solid #CB1C17;
+    padding: 5 0 10 0;*/
+  }
+  #linkIcon{padding-left: 1px;}
+  #linkIcon i:before {
+    color: #fff;
+    content: 'backspace';
+    /*border-right: 2px solid #CB1C17;
+    padding: 0 10 8 10;*/
+  }
+  #linkIcon i:hover:before {color: #FF0000; content: 'backspace';}
+  #closeLinksText {
+    position: absolute;
+    top: 10px;
+    left: 65px;
+    font-family: Bri;
+    font-size: 25px;
+    /*font-weight: bolder;*/
+    color: #CB1C17;
+  }
+  #groupMenu {
+    color: #fff;
+    font-family: Bri;
+    font-size: 1rem;
+    /*font-weight: bolder;*/
+    text-align: center;
+    padding-top: 5px;
+  }
+
+.gridEditorNormal .x-grid3-cell-inner {
+  background-color:rgba(255, 255, 255,0.1);
+  color: #000;
+  white-space: normal;
+}
+
+.gridEditorEdit .x-grid3-cell-inner {
+  /*background-color:rgba(216, 250, 60,0.1);*/
+  background-color:rgba(255, 255, 255,0.1);
+  color: #228bcd;
+  white-space: normal;
+}
+/* Right Arrow Grid Ribbon */
+.x-grid3-col-gridCellRibbon  {padding: 8px 5px !important;}
+.grid-ribbon {
+	display: inline-block;
+	position: relative;
+	background: transparent;
+	padding: 8px 0px;
+	width: 90%;
+	/*height: 12px;
+	line-height: 12px;*/
+}
+.grid-ribbon:after {
+	display: block;
+	position: absolute;
+	top: 50%;
+	margin-top: -6px;
+	width: 0;
+	height: 0;
+	border-top: 6px solid transparent;
+	border-right: 6px solid transparent;
+	border-bottom: 6px solid transparent;
+	border-left: 6px solid transparent;
+}
+
+.ribbon-grey-strip { background: repeating-linear-gradient( -45deg, #222, #222 5px, #333 5px, #333 10px ); }
+.ribbon-grey { background: #75787d; }
+.ribbon-green-strip { background: repeating-linear-gradient( -45deg, #00a52f, #00a52f 5px, #57b52f 5px, #57b52f 10px );}
+.ribbon-green { background: #00a52f;}
+.ribbon-blue-strip { background: repeating-linear-gradient( -45deg, #1859da, #1859da 5px, #1f62e6 5px, #1f62e6 10px );}
+.ribbon-blue { background: #1859da; }
+.ribbon-purple-strip { background: repeating-linear-gradient( -45deg, #8701f7, #8701f7 5px, #910efe 5px, #910efe 10px );}
+.ribbon-purple { background: #8701f7; }
+.ribbon-red-strip { background: repeating-linear-gradient( -45deg, #b90101, #b90101 5px, #cd0101 5px, #cd0101 10px );}
+.ribbon-red { background: #b90101; }
+
+.left-ribbon:after { right: 100%; border-right: 1px solid transparent; }
+.left-ribbon-grey:after { border-right: 7px solid #666; }
+.left-ribbon-green:after { border-right: 7px solid #00a52f; }
+.left-ribbon-blue:after { border-right: 7px solid #1859da; }
+.left-ribbon-purple:after { border-right: 7px solid #8701f7; }
+.left-ribbon-red:after { border-right: 7px solid #b90101; }
+
+.right-ribbon:after { left: 100%; border-left: 1px solid transparent; }
+.right-ribbon-grey:after { border-left: 7px solid #666; }
+.right-ribbon-green:after { border-left: 7px solid #00a52f; }
+.right-ribbon-blue:after { border-left: 7px solid #1859da; }
+.right-ribbon-purple:after { border-left: 7px solid #8701f7; }
+.right-ribbon-red:after { border-left: 7px solid #b90101; }
+
+.grid-ribbon-mid:after { left: -10px; margin-top: -4px; border: 4px solid transparent; }
+.ribbon-mid-grey:after { border-left: 8px solid #666; }
+.ribbon-mid-green:after { border-left: 8px solid #00a52f; }
+.ribbon-mid-blue:after { border-left: 8px solid #1859da; }
+.ribbon-mid-purple:after { border-left: 8px solid #8701f7; }
+.ribbon-mid-red:after { border-left: 8px solid #b90101; }
+
+.ribbon-lr:before, .ribbon-lr:after {
+ content: "";
+ position: absolute;
+ display: block;
+ top:50%;
+ margin-top: -6px;
+ border-top: 6px solid transparent;
+ border-right: 6px solid transparent;
+ border-bottom: 6px solid transparent;
+ border-left: 6px solid transparent;
+}
+.ribbon-lr-grey:before { right: 100%; border-right: 6px solid #666 !important; }
+.ribbon-lr-grey:after { left: 100%; border-left: 6px solid #666 !important; }
+.ribbon-lr-green:before { right: 100%; border-right: 6px solid #00a52f !important; }
+.ribbon-lr-green:after { left: 100%; border-left: 6px solid #00a52f !important; }
+.ribbon-lr-blue:before { right: 100%; border-right: 6px solid #1859da !important; }
+.ribbon-lr-blue:after { left: 100%; border-left: 6px solid #1859da !important; }
+.ribbon-lr-purple:before { right: 100%; border-right: 6px solid #8701f7 !important; }
+.ribbon-lr-purple:after { left: 100%; border-left: 6px solid #8701f7 !important; }
+.ribbon-lr-red:before { right: 100%; border-right: 6px solid #b90101 !important; }
+.ribbon-lr-red:after { left: 100%; border-left: 6px solid #b90101 !important; }
+
+/* grid angle ribbon */
+.grid-angle {
+	display: inline-block;
+	position: relative;
+	width: 95%;
+	height: 10px;
+	line-height: 10px;
+}
+.grid-angle:after {
+	content: '';
+	display: block;
+	position: absolute;
+	left: -10px;
+	top: -6px;
+	width: 0;
+	height: 0;
+	border: 10px solid transparent;
+}
+.left-bottom-angle:after { right: 100%; border-left: 0 solid transparent }
+.right-bottom-angle:after { left: 100%; border-right: 0 solid transparent; }
+.left-top-angle:after { right: 100%; border-left: 0 solid transparent; border-bottom: 0 solid transparent; }
+.right-top-angle:after { left: 100%; border-right: 0 solid transparent; border-bottom: 0 solid transparent; }
+.bottom-angle-green:after { border-bottom: 10px solid #00a52f; }
+.bottom-angle-blue:after { border-bottom: 10px solid #1859da; }
+.bottom-angle-purple:after { border-bottom: 10px solid #8701f7; }
+.bottom-angle-red:after { border-bottom: 10px solid #b90101; }
+.top-angle-green:after { border-top: 10px solid #00a52f; }
+.top-angle-blue:after { border-top: 10px solid #1859da; }
+.top-angle-purple:after { border-top: 10px solid #8701f7; }
+.top-angle-red:after { border-top: 10px solid #b90101; }
+
+
+/*.x-border-layout-ct { background-color: #ebe6de; }*/
+
+/* EXTJS Loading messages */
+.ext-el-mask { color:#fff; cursor:default; opacity:0.6; background-color:rgba(0, 0, 0, .5); }
+.ext-el-mask-msg div { border-color: transparent; color: #ffff00; border: 10px 5px; font: 13px tahoma,arial,helvetica,sans-serif; }
+.ext-el-mask-msg {padding: 10px 20px; background-color: rgba(52, 62, 51, 1); background-image: none; border-color: rgba(0, 0, 0, .0);}
+.x-mask-loading div{ background: url(../img/loadinfo.gif); background-repeat: no-repeat; background-size: 20px 20px; background-position: left;
+}
+/* EXTJS Sending(save) data progress messages */
+.x-window-dlg {width: 400px !important;}
+.x-window-dlg .x-window-body {width: auto !important; padding: 10px; }
+.x-window-tl, .x-window-tr, .x-window-tc, .x-window-mr, .x-window-ml, .x-window-plain .x-window-mc, .x-window-bl, .x-window-br, .x-window-bc {background-image: none; background-color: #000;}
+.x-window-dlg .ext-mb-text, .x-window-dlg .x-window-header-text, .x-window-tl .x-window-header, .x-window-dlg .ext-mb-text { color: #fff; }
+.x-window-dlg .x-window-header-text { font-size: 15px; font-weight: 300;}
+.x-window-tl .x-window-header { border-bottom: solid 1px #666; margin: 10px 30px; text-align: center; }
+.x-window-plain .x-window-body {background: none !important; background-color: #000}
+.x-window-mc { border-color: #000; background-color: #000; }
+body.x-body-masked .x-window-plain .x-window-mc {background-color: #000;}
+.x-progress-wrap { border-color: #000; width: auto !important;}
+.x-progress-inner { background-color: #000; background-image: none; }
+.x-progress-bar { background-color: #000; background-image: url(../img/progress-bg.gif); border-top-color: #000; border-bottom-color: #000; border-right-color: #000; }
+.x-progress-text { font-size:11px; font-weight:bold; color:#fff; }
+.x-progress-text-back { color:#5F5F5F; }
+/* EXTJS Combo List */
+.x-combo-list { border-color: #b1b1b1; background-color: #e4e4e4; font: normal .8rem sans-serif !important; }
+.x-combo-list-item { border-color: #e4e4e4; background: #e4e4e4; }
+.x-combo-list .x-combo-selected { border-color: #ff5d4b !important; background-color: #ff5d4b; color: #fff; }
+/* EXTJS Row Expander */
+.x-grid3-body .x-grid3-td-expander { background-image: none; background-color: transparent; }
+.x-grid3-row-expander { background-color: transparent; background-image: none; background-size: 0px; margin-top: 10px; color: #A7FC00;}
+.x-grid3-row-expanded .x-grid3-row-expander { background-position: 0px; }
+.x-grid3-row-expanded .x-grid3-row-expander::before { margin-left: 4px; content: '\21BA'; font-size: 18px; }
+.x-grid3-row-collapsed .x-grid3-row-expander::before { margin-left: 2px; content: '\268F'; font-size: 20px; }
+.x-grid3-body .x-grid3-row-selected .x-grid3-td-numberer, .x-grid3-body .x-grid3-row-selected .x-grid3-td-checker, .x-grid3-body .x-grid3-row-selected .x-grid3-td-expander { background-image: none; }
+
+.layerBackGround {
+  display          : block;
+  position         : absolute;
+  top              : 0%;
+  left             : 0%;
+  width            : 100%;
+  height           : 100%;
+  max-height       : 100%;
+  background-color : rgba(0, 0, 0, .0);
+}
+
+/* ==========================================================================
+   [FIX FINAL] Override selected row untuk light theme
+   Specificity lebih tinggi dari rule default di atas
+   ========================================================================== */
+
+/* Selected row - light theme: sage solid + teks putih */
+/* [SSOT] Blok selected hard-coded light #5f7d6b / dark #728E7E (termasuk varian
+   td.x-grid3-col-0..9) DIHAPUS. Warna & teks selected kini var(--grid-selected-bg /
+   --grid-selected-text) tema via blok SSOT di akhir file; border-bottom/top: none
+   tetap dipertahankan agar tinggi baris tidak berubah. */
+html[data-theme="light"] .x-grid3-row-selected,
+html[data-theme="light"] .x-grid3-row-selected .x-grid3-cell,
+html[data-theme="light"] .x-grid3-row-selected .x-grid3-cell-inner,
+html[data-theme="light"] .x-grid3-row-selected td,
+html[data-theme="dark"] .x-grid3-row-selected,
+html[data-theme="dark"] .x-grid3-row-selected .x-grid3-cell,
+html[data-theme="dark"] .x-grid3-row-selected .x-grid3-cell-inner,
+html[data-theme="dark"] .x-grid3-row-selected td,
+html[data-theme="light"] .x-grid3-row-selected td.x-grid3-col,
+html[data-theme="dark"] .x-grid3-row-selected td.x-grid3-col,
+html[data-theme="light"] .x-grid3-row-selected .x-grid3-row,
+html[data-theme="light"] .x-grid3-row-selected .x-grid3-row td,
+html[data-theme="dark"] .x-grid3-row-selected .x-grid3-row,
+html[data-theme="dark"] .x-grid3-row-selected .x-grid3-row td {
+  background-image: none !important;
+  border-bottom: none !important;
+  border-top: none !important;
+}
+
+/* ==========================================================================
+   [SSOT] Blok "Light Green untuk Selected Row" (#A8D5A2) tanpa selector tema
+   DIHAPUS: warna selected kini diatur terpusat oleh blok
+   "GRID ROW STATE SYSTEM — SSOT" di akhir file (var(--grid-selected-bg)
+   per tema light/dark) agar tidak menimpa selected pada tema lain.
+   ========================================================================== */
+
+
+/* --- Layout Base from css/header.black.css --- */
+#mainHeader { background: rgba(0, 0, 0, 0.3); }
+#mainHeaderText { color: #fff; }
+
+#menuForm a:hover {background-color: rgba(0, 0, 0, .4);}
+/*#editorForm {background: #fff;}*/
+/*input[type="checkbox"]+label:before{background-color: #ebe6de;}
+input[type="radio"]+label:before{background:none ;}
+input[type="radio"]:checked+label:before{background:none;}*/
+#editorForm {background: #091a29;}
+#editorFormHeader, #addFormHeader, #uploadFormHeader, #prnFormHeader {background: transparent;}
+#editorFormMain, #addFormMain, #uploadFormMain, #prnFormMain {background: transparent;}
+.x-form-text, textarea.x-form-field {background-color: transparent;}
+/* .x-combo-list-item { border-color: #f6f6f6; background: #f6f6f6; } */
+.x-grid3-gridDetail .x-grid3-hd-row td, .x-grid3-gridDetail .x-grid3-header, .x-grid3-gridDetail .x-grid3-header-inner {background-color: rgba(0, 0, 0, .1) !important; color: #21ff00;}
+
+.x-grid3-gridDetail2 .x-grid3-hd-row td, .x-grid3-gridDetail2 .x-grid3-header, .x-grid3-gridDetail2 .x-grid3-header-inner {background-color: rgba(0, 0, 0, .1) !important; color: #00ffff;}
+
+.x-grid3-gridDetail1 .x-grid3-hd-row td, .x-grid3-gridDetail1 .x-grid3-header, .x-grid3-gridDetail1 .x-grid3-header-inner {background-color: rgba(0, 0, 0, .1) !important; color: #ffff00;}
+
+.x-grid3-gridEditor .x-grid3-hd-row td, .x-grid3-gridEditor .x-grid3-header, .x-grid3-gridEditor .x-grid3-header-inner {background-color: #194a82 !important; color: #fff;}
+.x-grid3-gridEditor .x-grid3-hd-row td {border-left-color: transparent; border-right-color: transparent;}
+.x-grid3-gridEditor .x-grid3-row td { color: #e2e8f0;}
+.x-grid3-gridEditor .x-grid3-row-alt {background-color:rgba(143, 164, 177, 0.1);}
+.x-grid3-gridEditor .x-panel-bbar .x-toolbar, .x-grid3-gridEditor .x-panel-tbar .x-toolbar {background-color: #194a82;}
+.x-grid3-gridEditor .x-toolbar div.xtb-text {background-color: #194a82;}
+.x-grid3-gridEditor .x-tbar-page-number {background-color: #194a82 !important;}
+
+.x-grid3-gridAddItem .x-grid3-hd-row td, .x-grid3-gridAddItem .x-grid3-header-offset, .x-grid3-gridAddItem .x-grid3-header, .x-grid3-gridAddItem .x-grid3-header-inner {
+  font-size: 13px !important;
+  font-weight: 300;
+  background-image: none !important;
+  background-color: #602b5e !important;
+  color: #fff;
+}
+.x-grid3-hd-row td {border-left-color:rgba(0, 0, 0, .0); border-right-color: rgba(0, 0, 0, .0);}
+.x-grid3-gridAddItem .x-grid3-hd-row td {border: transparent;}
+.x-grid3-gridAddItem .x-grid3-row td { color: #e2e8f0;}
+.x-grid3-gridAddItem .x-panel-bbar .x-toolbar, .x-grid3-gridAddItem .x-panel-tbar .x-toolbar {background-color: #602b5e;}
+.x-grid3-gridAddItem .x-toolbar div.xtb-text {background-color: #602b5e;}
+.x-grid3-gridAddItem .x-tbar-page-number {background-color: #602b5e !important;}
+.x-grid3-gridAddItem .x-grid3-col.x-grid3-cell {border-left: 1px solid transparent; border-right: 1px solid transparent; border-bottom: 1px solid transparent;}
+.x-grid3-gridAddItem .x-grid3-row-alt {background-color:rgba(143, 164, 177, 0.1);}
+
+.x-grid3-hd-row-user-2092ee .x-grid3-row td {color: #e2e8f0;}
+.x-grid3-hd-row-user-48B66A .x-grid3-row td {color: #e2e8f0;}
+.x-grid3-hd-row-user-FA9939 .x-grid3-row td {color: #e2e8f0;}
+#divMainGrid {
+  /*background-color: rgba(255, 0, 255, .3);*/
+}
+#divDetailGrid {
+  /*width: 98%;
+  height: 48%;
+  position: relative;
+  margin: 10 auto;*/
+  /*background-color: rgba(0, 0, 255, .3);*/
+}
+/* ============================================================
+   FIX: Tombol OK/Yes/No/Cancel pada Ext.Msg.alert / Ext.Msg.confirm
+   Sebelumnya tombol ini tidak ada override sama sekali, jadi masih
+   pakai warna default ExtJS (nyaris tak kelihatan di atas dark theme).
+   Class 'ext-mb-window' adalah class bawaan window MessageBox ExtJS 3.x.
+   ============================================================ */
+.ext-mb-window {
+  background: #1e222d !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+}
+.ext-mb-window .x-window-header,
+.ext-mb-window .x-window-tl,
+.ext-mb-window .x-window-tc,
+.ext-mb-window .x-window-tr,
+.ext-mb-window .x-window-bl,
+.ext-mb-window .x-window-bc,
+.ext-mb-window .x-window-br,
+.ext-mb-window .x-window-ml,
+.ext-mb-window .x-window-mc,
+.ext-mb-window .x-window-mr {
+  background-color: #1e222d !important;
+  background-image: none !important;
+}
+.ext-mb-window .x-window-header .x-window-header-text {
+  color: #ffffff !important;
+}
+.ext-mb-window .ext-mb-text,
+.ext-mb-window .ext-mb-content,
+.ext-mb-window td {
+  color: #ffffff !important;
+}
+.ext-mb-window .x-toolbar,
+.ext-mb-window .x-panel-btns,
+.ext-mb-window .x-window-bwrap {
+  background: transparent !important;
+}
+
+/* Tombol itu sendiri (OK / Yes / No / Cancel / Submit) */
+.ext-mb-window .x-btn button,
+.x-window-dlg .x-btn button,
+.x-msgbox .x-btn button {
+  color: #ffffff !important;
+}
+.ext-mb-window .x-btn-mc,
+.x-window-dlg .x-btn-mc,
+.x-msgbox .x-btn-mc {
+  background-color: #2e7dd1 !important;
+  background-image: none !important;
+  border-radius: 4px;
+}
+.ext-mb-window .x-btn-mc em.x-btn-arrow,
+.ext-mb-window .x-btn-tl, .ext-mb-window .x-btn-tr,
+.ext-mb-window .x-btn-bl, .ext-mb-window .x-btn-br,
+.ext-mb-window .x-btn-ml, .ext-mb-window .x-btn-mr {
+  background: none !important;
+  background-image: none !important;
+}
+.ext-mb-window .x-btn-over .x-btn-mc,
+.x-window-dlg .x-btn-over .x-btn-mc {
+  background-color: #4695e6 !important;
+}
+.grey-field-button .x-btn-mc {
+    background-color: #ffffff30;
+    border: 1px solid #ffffff !important;
+    border-radius: 15px;
+}
+.field-button .x-btn-mc {
+  padding: 10px 30px !important;
+}
+x-grid3 {
+    background-color: #1a3a52;
+}
+
+
+/* --- Layout Base from css/grddetail.css --- */
+/******************************************************************************/
+/* FIX: WEB BASE COLOR TO DARK BLUE & FULL SYSTEM MATCHING                    */
+/******************************************************************************/
+
+/* 1. Warna Latar Belakang Utama Aplikasi & Web Page */
+html, body {
+    background-color: #020c1b !important;   /* Dark Blue / Navy Gelap */
+    color: #89b3d9 !important;
+    font-family: 'Inter', 'Segoe UI', sans-serif !important;
+}
+
+/* Sembunyikan Layer Overlay Lama jika Ada */
+.layerBackGround {
+    display: none !important;
+}
+
+/* Latar Belakang Container Utama ExtJS Panel & Viewport */
+body .x-panel-body,
+body .x-grid3,
+body .x-grid3-viewport,
+body .x-grid3-scroller,
+#container,
+#content {
+    background-color: #020c1b !important;
+}
+
+/* 2. Main Grid Header */
+body .x-grid3-header,
+body .x-grid3-header-inner,
+body .x-grid3-hd-row,
+body .x-grid3-hd-row td,
+body td.x-grid3-hd,
+body td.x-grid3-hd-over,
+body td.x-grid3-hd-click,
+body td.x-grid3-hd-menu-open,
+body .x-grid3-hd-inner,
+body .x-grid3-hd-tool {
+    background-color: #041426 !important;   /* Dark Blue Header */
+    background-image: none !important;
+    border-top: none !important;
+    border-bottom: 1px solid #0a2d4a !important;
+    border-right: 1px solid rgba(10, 45, 74, 0.3) !important;
+}
+
+body .x-grid3-hd-inner,
+body .x-grid3-hd-inner div,
+body .x-grid3-hd-inner a,
+body .x-grid3-hd-btn {
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    font-size: 11px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.5px !important;
+}
+
+/* 3. Baris Data Grid Utama (Normal & Zebra Striping) */
+body .x-grid3-row,
+body .x-grid3-row td,
+body .x-grid3-cell,
+body .x-grid3-cell-inner {
+    background-color: #020c1b ;   /* Dark Blue Match Page Base */
+    background-image: none !important;
+    color: #89b3d9 !important;
+    border-top: none !important;
+    border-bottom: 1px solid var(--grid-border-color, #07192b) !important;
+    border-left: none !important;
+    border-right: none !important;
+    font-size: var(--grid-font-size, 13.5px) !important;
+    outline: none !important;
+}
+
+body .x-grid3-row-alt,
+body .x-grid3-row-alt td,
+body .x-grid3-row-alt .x-grid3-cell-inner {
+    background-color: #ffffff10 !important;   /* Dark-blue zebra stripe */
+}
+
+/* 4 & 5. [SSOT] Hover (#082138) & Selected (#0a2d4a) hard-coded tanpa tema DIHAPUS.
+   Warna & border kini diatur terpusat oleh blok "GRID ROW STATE SYSTEM — SSOT"
+   di akhir file (var(--grid-hover-bg/--grid-selected-bg, --grid-*-text) per tema).
+   Border-bottom tetap dipertahankan agar tidak mengubah tinggi baris. */
+body .x-grid3-row-over,
+body .x-grid3-row-over td,
+body .x-grid3-row-over .x-grid3-cell,
+body .x-grid3-row-over .x-grid3-cell-inner {
+    background-image: none !important;
+    border-top: none !important;
+    border-bottom: 1px solid #07192b !important;
+    border-left: none !important;
+    border-right: none !important;
+    outline: none !important;
+}
+
+body .x-grid3-row-selected,
+body .x-grid3-row-selected td,
+body .x-grid3-row-selected .x-grid3-cell,
+body .x-grid3-row-selected .x-grid3-cell-inner {
+    background-image: none !important;
+    border-top: none !important;
+    border-bottom: 1px solid #0d3b61 !important;
+    border-left: none !important;
+    border-right: none !important;
+    outline: none !important;
+}
+
+body .x-grid3-row-selected *,
+body .x-grid3-row-selected .x-grid3-cell-inner,
+body .x-grid3-row-selected .x-grid3-cell-inner span,
+body .x-grid3-row-selected .x-grid3-cell-inner a {
+    font-weight: 600 !important;
+}
+
+/* 6. Panel Detail / Rincian (Gradient Blue) */
+.detail-panel-container {
+    padding: 15px;
+    margin-top: 10px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #0d2838 0%, #061522 100%) !important;
+    border: 1px solid rgba(56, 189, 248, 0.3) !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+}
+
+.detail-title {
+    color: #38bdf8 !important;
+    font-size: 1.3rem;
+    line-height: 1.4;
+    font-weight: 600;
+    margin: 0 0 8px 0;
+    opacity: 1 !important;
+    font-family: 'Rajdhani', sans-serif, 'Lato';
+}
+
+.detail-hr {
+    border: none !important;
+    border-top: 1px solid #1a3a52 !important;
+    margin-bottom: 12px;
+    opacity: 1 !important;
+}
+
+.detail-table {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+.detail-table th,
+.detail-table td {
+    color: #cbd5e1 !important;
+    font-size: 12px;
+    padding: 8px 10px;
+    opacity: 1 !important;
+    border-bottom: 1px solid rgba(26, 58, 82, 0.5) !important;
+}
+
+.detail-table tr.header-row th {
+    color: #38bdf8 !important;
+    font-size: 13px;
+    font-weight: bold;
+    padding: 8px;
+    border-bottom: 1px solid #1a3a52 !important;
+}
+
+.detail-table th.align-right,
+.detail-table td.align-right,
+.detail-table th:nth-child(4),
+.detail-table td:nth-child(4),
+.detail-table th:nth-child(5),
+.detail-table td:nth-child(5),
+.detail-table th:nth-child(6),
+.detail-table td:nth-child(6) {
+    text-align: right !important;
+}
+
+.link-rab-manual {
+    color: #94a3b8 !important;
+}
+
+.link-rab-active {
+    color: #10b981 !important;
+}
+
+.detail-table .subtotal-val {
+    color: #38bdf8 !important;
+    text-align: right !important;
+    font-weight: 600;
+}
+
+.detail-table .total-row td,
+.detail-table .total-row .total-label,
+.detail-table .total-row .total-val {
+    padding-top: 12px;
+    font-weight: bold;
+    color: #38bdf8 !important;
+    text-align: right !important;
+    border-top: 1px dashed #1a3a52 !important;
+}
+
+/* ===== Project Payment (ID 145) - scoped styles migrated from inline ===== */
+.pp-ai-project {
+    font-family: 'Rajdhani', sans-serif, 'Lato';
+    font-size: 13px;
+    line-height: 1.5;
+}
+.pp-ai-risk {
+    font-weight: bold;
+    color: #fff !important;
+    padding: 3px 10px;
+    border-radius: 3px;
+    font-size: 13px;
+    white-space: nowrap;
+    display: inline-block;
+}
+.pp-ai-risk-low   { background: #2e9e4f; }
+.pp-ai-risk-medium { background: #e6a817; }
+.pp-ai-risk-high,
+.pp-ai-risk-critical { background: #e05353; }
+.pp-ai-headline {
+    font-size: 15px;
+    font-style: italic;
+    margin-bottom: 8px;
+}
+.pp-ai-metrics {
+    margin: 6px 0;
+}
+.pp-ai-rec li {
+    margin-bottom: 6px;
+}
+.pp-ai-questions li {
+    margin-bottom: 4px;
+}
+.pp-ai-findings {
+    margin-top: 12px;
+}
+.pp-ai-finding-item {
+    border-left: 4px solid #2bc1e2;
+    background: #0b141b;
+    padding: 4px 8px;
+    margin-bottom: 4px;
+}
+.pp-ai-finding-item.sev-high,
+.pp-ai-finding-item.sev-critical { border-left-color: #e05353; }
+.pp-ai-finding-item.sev-medium  { border-left-color: #e6a817; }
+.pp-ai-finding-item.sev-low     { border-left-color: #2bc1e2; }
+.pp-ai-finding-item .finding-title {
+    font-size: 12px;
+    font-weight: bold;
+}
+.pp-detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+}
+.pp-detail-info {
+    padding: 4px 2px 10px 2px;
+}
+.sisa-low   { color: #2e9e4f !important; }
+.sisa-high  { color: #e6a817 !important; }
+.sisa-critical { color: #e05353 !important; }
+.pp-action-btn {
+    margin: 0 6px 6px 0;
+    padding: 5px 12px;
+    background: #03615e;
+    color: #fff;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    font-weight: bold;
+}
+.pp-hdr-form {
+    margin-bottom: 6px;
+}
+.pp-totals-div {
+    padding: 10px 14px;
+    margin-top: 8px;
+    font-weight: bold;
+    font-size: 14px;
+    font-family: arial;
+    text-align: right;
+    background: #1f2d3a;
+    color: #ffffff !important;
+    border-radius: 4px;
+}
+.pp-totals-div .totals-excess {
+    font-size: 14px;
+    font-family: arial;
+    line-height: 22px;
+    font-weight: normal;
+    margin-top: 4px;
+}
+
+/* Sinkronisasi Light Theme (Soft Cool Slate) untuk baris ganjil & header grid */
+html[data-theme="light"] body .x-grid3-row,
+html[data-theme="light"] body .x-grid3-row td,
+html[data-theme="light"] body .x-grid3-row .x-grid3-cell-inner {
+  background: #F8FAFC !important;
+  background-color: #F8FAFC !important;
+  color: #0F172A !important;
+}
+html[data-theme="light"] body .x-grid3-row-alt,
+html[data-theme="light"] body .x-grid3-row-alt td,
+html[data-theme="light"] body .x-grid3-row-alt .x-grid3-cell-inner {
+  background: #EDF2F7 !important;
+  background-color: #EDF2F7 !important;
+  color: #0F172A !important;
+}
+/* [SSOT] Selected light #DBEAFE hard-coded DIHAPUS — warna dari var(--grid-selected-bg)
+   tema via blok SSOT di akhir file. */
+
+
+/* ==========================================================================
+   GLOBAL GRID & DETAIL TABLE POLISH (BERLAKU UNTUK SELURUH FORM APLIKASI)
+   ========================================================================== */
+
+/* 1. Rapikan Garis Antar-Row Grid Utama ExtJS (Tanpa garis putus di dalam sel) */
+html[data-theme="light"] .x-grid3-row {
+  border-bottom: 1px solid #CBD5E1 !important;
+}
+html[data-theme="light"] .x-grid3-row-table,
+html[data-theme="light"] .x-grid3-row td.x-grid3-col {
+  border-top: none !important;
+  border-bottom: none !important;
+}
+html[data-theme="light"] .x-grid3-cell-inner {
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+}
+
+/* 2. Pembeda Antar-Row (Zebra Striping) & Garis Tegas di Semua Grid Detail Form */
+.proyek-dtl-table th,
+.detail-panel-container table th,
+#poDtlContainer table th {
+  padding: 9px 10px !important;
+  font-weight: 700 !important;
+  vertical-align: middle !important;
+}
+.proyek-dtl-table td,
+.detail-panel-container table td,
+#poDtlContainer table td {
+  padding: 9px 10px !important;
+  vertical-align: top !important;
+  line-height: 1.45 !important;
+}
+
+/* Light Theme: Zebra striping & garis batas tegas antar-baris detail */
+html[data-theme="light"] .proyek-dtl-table th,
+html[data-theme="light"] .detail-panel-container table th,
+html[data-theme="light"] #poDtlContainer table th {
+  background-color: #CBD5E1 !important;
+  color: #0F172A !important;
+  border-bottom: 2px solid #94A3B8 !important;
+}
+html[data-theme="light"] .proyek-dtl-table tbody tr:nth-child(odd) td,
+html[data-theme="light"] .detail-panel-container table tbody tr:nth-child(odd) td,
+html[data-theme="light"] #poDtlContainer table tbody tr:nth-child(odd) td {
+  background-color: #F8FAFC !important;
+  color: #0F172A !important;
+  border-bottom: 1px solid #CBD5E1 !important;
+}
+html[data-theme="light"] .proyek-dtl-table tbody tr:nth-child(even) td,
+html[data-theme="light"] .detail-panel-container table tbody tr:nth-child(even) td,
+html[data-theme="light"] #poDtlContainer table tbody tr:nth-child(even) td {
+  background-color: #E8EEF5 !important;
+  color: #0F172A !important;
+  border-bottom: 1px solid #CBD5E1 !important;
+}
+
+/* Dark Theme: Zebra striping & garis batas tegas antar-baris detail */
+html[data-theme="dark"] .proyek-dtl-table th,
+html[data-theme="dark"] .detail-panel-container table th,
+html[data-theme="dark"] #poDtlContainer table th {
+  background-color: #1E293B !important;
+  color: #38BDF8 !important;
+  border-bottom: 2px solid #334155 !important;
+}
+html[data-theme="dark"] .proyek-dtl-table tbody tr:nth-child(odd) td,
+html[data-theme="dark"] .detail-panel-container table tbody tr:nth-child(odd) td,
+html[data-theme="dark"] #poDtlContainer table tbody tr:nth-child(odd) td {
+  background-color: #111827 !important;
+  color: #F1F5F9 !important;
+  border-bottom: 1px solid #1E293B !important;
+}
+html[data-theme="dark"] .proyek-dtl-table tbody tr:nth-child(even) td,
+html[data-theme="dark"] .detail-panel-container table tbody tr:nth-child(even) td,
+html[data-theme="dark"] #poDtlContainer table tbody tr:nth-child(even) td {
+  background-color: #0F172A !important;
+  color: #F1F5F9 !important;
+  border-bottom: 1px solid #1E293B !important;
+}
+
+/* Badge Status Kontras Tinggi di Semua Grid Detail */
+.proyek-status-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+html[data-theme="dark"] .proyek-status-badge {
+  background-color: #064E3B !important;
+  color: #6EE7B7 !important;
+}
+html[data-theme="light"] .proyek-status-badge {
+  background-color: #D1FAE5 !important;
+  color: #065F46 !important;
+  border: 1px solid #6EE7B7 !important;
+}
+
+/* Cabut border-bottom di dalam sel (.x-grid3-cell & .x-grid3-cell-inner) dengan spesifisitas lebih tinggi dari baris 57 */
+html body .x-grid3-row td,
+html body .x-grid3-cell,
+html body .x-grid3-cell-inner {
+  border-top: none !important;
+  border-bottom: none !important;
+}
+
+/* Garis pembatas baris penuh 100% hanya pada kontainer baris (.x-grid3-row) */
+html[data-theme="light"] body .x-grid3-row {
+  border-bottom: 1px solid #CBD5E1 !important;
+}
+html[data-theme="dark"] body .x-grid3-row {
+  border-bottom: 1px solid #1E293B !important;
+}
+
+/* Cabut border-bottom pada .x-grid3-cell & .x-grid3-cell-inner saat hover maupun selected */
+html body .x-grid3-row-over td,
+html body .x-grid3-row-over .x-grid3-cell,
+html body .x-grid3-row-over .x-grid3-cell-inner,
+html body .x-grid3-row-selected td,
+html body .x-grid3-row-selected .x-grid3-cell,
+html body .x-grid3-row-selected .x-grid3-cell-inner {
+  border-top: none !important;
+  border-bottom: none !important;
+}
+
+/* [SSOT] Seluruh blok hover hard-coded light #BAE6FD / dark #16324A (termasuk varian
+   table.x-grid3-row-table, td.x-grid3-col, td, .x-grid3-cell, .x-grid3-cell-inner,
+   dan pengaturan vertical-align) DIHAPUS. Warna & teks hover kini sepenuhnya dari
+   var(--grid-hover-bg / --grid-hover-text) tema melalui blok SSOT di akhir file,
+   yang juga mencakup semua level row/table/td/cell/cell-inner. */
+
+
+/* --- Layout Base from css/frm.css --- */
+/* ====================================================================
+   FILE: css/frm.css
+   DESKRIPSI: Master Styling Form Modal, Trigger Inputs, Grid, Dialog, & DatePicker (Multi-Modul)
+   ==================================================================== */
+
+/* 1. ELIMINASI KEBOCORAN BACKGROUND PUTIH / KREM */
+body {
+   background: none;
+}
+
+.x-window,
+.x-window-body,
+.x-window-bwrap,
+.x-window-mc,
+.x-window-ml,
+.x-window-mr,
+.x-window-bl,
+.x-window-bc,
+.x-window-br,
+.x-window-tl,
+.x-window-tc,
+.x-window-tr,
+.x-window-header,
+.x-window-footer,
+.x-panel,
+.x-panel-body,
+.x-panel-bwrap,
+.x-panel-tbar,
+.x-panel-bbar,
+.x-panel-fbar,
+.x-toolbar,
+#editorWdw,
+#popWdw,
+#editorForm,
+#addForm,
+#editorFormMain,
+#editorFormHeader,
+#editorFormGrid {
+    background-color: #091a29 !important;
+    background-image: none !important;
+    border-color: #1d4c6d !important;
+    color: #e2e8f0 !important;
+}
+
+/* 2. INPUT FIELD, TEXTAREA, & TRIGGER */
+.x-form-field-wrap input.x-form-text,
+input.x-form-text,
+input.x-form-date-trigger,
+input.x-date-field,
+.x-form-num-field {
+    background-color: #04101c !important;
+    background-image: none !important;
+    color: #ffffff !important;
+    border: 1px solid #1d4c6d !important;
+    border-radius: 3px !important;
+    height: 22px !important;
+    line-height: 22px !important;
+    padding: 0 5px !important;
+}
+
+textarea.x-form-textarea,
+textarea.x-form-field,
+.x-form-field-wrap textarea,
+.x-form-element textarea {
+    background-color: #04101c !important;
+    background-image: none !important;
+    color: #ffffff !important;
+    border: 1px solid #1d4c6d !important;
+    border-radius: 3px !important;
+    padding: 5px 7px !important;
+    line-height: 1.45 !important;
+    min-height: 54px;
+    resize: vertical;
+    box-shadow: none !important;
+    outline: none !important;
+}
+
+textarea.x-form-textarea:focus,
+input.x-form-text:focus,
+.x-form-focus {
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35) !important;
+}
+
+.x-form-display-field {
+    color: #e2e8f0 !important;
+}
+
+/* Tombol Trigger Dropdown & Kalender (Tema Gelap Serasi) */
+.x-form-field-wrap .x-form-trigger,
+.x-form-arrow-trigger,
+.x-trigger-cell {
+    background-color: #122b3e !important;
+    border: 1px solid #1d4c6d !important;
+    border-left: none !important;
+    height: 22px !important;
+    width: 20px !important;
+    cursor: pointer !important;
+    top: 0 !important;
+    margin: 0 !important;
+    box-sizing: content-box !important;
+}
+
+.x-form-arrow-trigger {
+    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="6" viewBox="0 0 10 6"><path fill="%23ffffff" d="M0 0l5 6 5-6z"/></svg>') !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+}
+
+.x-form-date-trigger,
+img.x-form-date-trigger {
+    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="%23ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>') !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+}
+
+.x-form-field-wrap .x-form-trigger:hover {
+    background-color: #1d4c6d !important;
+}
+
+/* 3. UNIFIED BUTTON - SAVE / DISCARD */
+#saveEdit,
+#discardEdit,
+#popCancel,
+#saveEdit.btn-save,
+#discardEdit.btn-discard {
+    background: transparent !important;
+    background-image: none !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    border-radius: 5px !important;
+    padding: 9px 24px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    line-height: 1.2 !important;
+    text-transform: uppercase !important;
+    box-shadow: none !important;
+    cursor: pointer !important;
+    display: inline-block !important;
+}
+
+/* SAVE - GREEN */
+#saveEdit,
+#saveEdit.btn-save {
+    border: 1px solid #10b981 !important;
+    color: #34d399 !important;
+}
+
+#saveEdit:hover,
+#saveEdit.btn-save:hover {
+    background: rgba(16, 185, 129, 0.30) !important;
+    color: #a7f3d0 !important;
+}
+
+/* DISCARD / CANCEL - RED */
+#discardEdit,
+#popCancel,
+#discardEdit.btn-discard {
+    border: 1px solid #ef4444 !important;
+    color: #f87171 !important;
+}
+
+#discardEdit:hover,
+#popCancel:hover,
+#discardEdit.btn-discard:hover {
+    background: rgba(239, 68, 68, 0.30) !important;
+    color: #fecaca !important;
+}
+
+/* 4. GRID HEADER & SCROLLBAR */
+.x-grid3,
+.x-grid3-header,
+.x-grid3-header-inner,
+.x-grid3-header-offset,
+.x-grid3-scroll-spacer,
+.x-grid3-scroller {
+    background-color: #030a12 !important;
+    background-image: none !important;
+    border-color: #1e293b !important;
+}
+
+/* 5. DROPDOWN LIST COMBOBOX */
+body .x-combo-list,
+body .x-combo-list-inner,
+body .x-combo-list-hd {
+    background-color: #091a29 !important;
+    background-image: none !important;
+    border-color: #1d4c6d !important;
+    color: #cbd5e1 !important;
+}
+
+body .x-combo-list .x-combo-list-item {
+    background-color: #091a29 !important;
+    color: #cbd5e1 !important;
+    padding: 4px 8px !important;
+    border-color: #091a29 !important;
+}
+
+body .x-combo-list .x-combo-list-item.x-combo-selected,
+body .x-combo-list .x-combo-list-item:hover {
+    background-color: #0a2d4a !important;
+    color: #38bdf8 !important;
+}
+
+/* 6. MODAL HEADER */
+.x-window-header,
+.x-window-header-text,
+#editorFormHeader,
+#editorFormHeaderText,
+#addFormHeaderText {
+    background: #091a29 !important;
+    background-color: #091a29 !important;
+    background-image: none !important;
+    border-bottom: 1px solid #1d4c6d !important;
+    color: #38bdf8 !important;
+    font-weight: 700 !important;
+    font-style: italic !important;
+}
+
+/* 7. EXT.MSG DIALOG / WINDOW KONFIRMASI & NOTIFIKASI */
+.x-window-dlg,
+.x-window-plain,
+.x-window-plain .x-window-body,
+.x-window-dlg .x-window-body,
+.x-window-dlg .x-window-bwrap,
+.x-window-dlg .x-window-mc,
+.x-window-dlg .x-panel-body,
+.x-window-dlg .x-window-footer,
+.x-window-dlg .x-panel-btns,
+.x-window-dlg .x-panel-fbar {
+    background-color: #071522 !important;
+    background-image: none !important;
+    border-color: #1a3a54 !important;
+    color: #f8fafc !important;
+}
+
+.x-window-dlg .x-window-header,
+.x-window-dlg .x-window-header-text {
+    background-color: #040d16 !important;
+    background-image: none !important;
+    color: #38bdf8 !important;
+    font-weight: bold !important;
+    font-size: 14px !important;
+    border-bottom: 1px solid #1a3a54 !important;
+}
+
+.x-window-dlg .ext-mb-text,
+.x-window-dlg .x-box-text,
+.x-window-dlg span,
+.x-window-dlg div {
+    color: #f8fafc !important;
+    font-size: 13px !important;
+    line-height: 1.6 !important;
+}
+
+.x-window-dlg .x-btn button {
+    color: #ffffff !important;
+    font-weight: bold !important;
+}
+
+.x-window-dlg .x-btn-tl, .x-window-dlg .x-btn-tr, .x-window-dlg .x-btn-tc,
+.x-window-dlg .x-btn-ml, .x-window-dlg .x-btn-mr,
+.x-window-dlg .x-btn-bl, .x-window-dlg .x-btn-br, .x-window-dlg .x-btn-bc {
+    background: none !important;
+    background-image: none !important;
+}
+
+.x-window-dlg .x-btn-mc {
+    background-color: #122b3e !important;
+    background-image: none !important;
+    border: 1px solid #1d4c6d !important;
+    border-radius: 4px !important;
+}
+
+.x-window-dlg .x-btn-over .x-btn-mc {
+    background-color: #1d4c6d !important;
+}
+
+.x-window-dlg textarea.x-form-field,
+.x-window-dlg input.x-form-text {
+    background-color: #0d2030 !important;
+    color: #ffffff !important;
+    border: 1px solid #1d4a6e !important;
+    border-radius: 4px !important;
+    font-size: 13px !important;
+    padding: 6px !important;
+}
+
+/* [BARU] 7b. Ext.Msg.prompt : kolom input / textarea memakai class bawaan ExtJS (ext-mb-input / ext-mb-textarea),
+          sebelumnya tidak tertangani sehingga tampil putih. */
+.ext-mb-input,
+.ext-mb-textarea,
+.x-window-dlg .ext-mb-input,
+.x-window-dlg .ext-mb-textarea {
+    background-color: #04101c !important;
+    background-image: none !important;
+    color: #ffffff !important;
+    border: 1px solid #1d4c6d !important;
+    border-radius: 4px !important;
+    padding: 6px 8px !important;
+    font-size: 13px !important;
+    line-height: 1.45 !important;
+    box-sizing: border-box !important;
+    width: 100% !important;          /* [NEW] ikuti lebar isi dialog, tidak lagi melewati tepi kanan */
+    max-width: 100% !important;      /* [NEW] */
+    box-shadow: none !important;
+    outline: none !important;
+}
+.ext-mb-input:focus,
+.ext-mb-textarea:focus {
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35) !important;
+}
+
+/* [BARU] 7c. Seragamkan semua lapisan bingkai dialog (sebelumnya bingkai #091a29 vs isi #071522 -> terlihat belang) */
+.x-window-dlg .x-window-tl, .x-window-dlg .x-window-tc, .x-window-dlg .x-window-tr,
+.x-window-dlg .x-window-ml, .x-window-dlg .x-window-mc, .x-window-dlg .x-window-mr,
+.x-window-dlg .x-window-bl, .x-window-dlg .x-window-bc, .x-window-dlg .x-window-br,
+.x-window-dlg .ext-mb-content, .x-window-dlg .ext-mb-fix-cursor,
+.x-window-dlg .x-window-body, .x-window-dlg .x-window-footer {
+    background-color: #071522 !important;
+    background-image: none !important;
+    border-color: #1a3a54 !important;
+}
+.x-window-dlg .x-window-header .x-tool { background-color: transparent !important; }
+
+/* ====================================================================
+   [BARU] 7d. WINDOW NOTIFIKASI TEMPLATE (#popWdw, markup: div-popUp.php)
+   Struktur: #popWdw > #popWdwOverlay + #popWdwMain.popColor > #popWdwTxt.popFontColor + #popMenuForm.popBorderColor
+             > a#popOK.pop-form-button.white-form-button + a#popCancel.pop-form-button.red-form-button
+   Warna terang berasal dari class .popColor / .popFontColor / .popBorderColor (popUp.css) dan
+   .white-form-button (mainCSS.css: #cbcbcb + color #000 !important). Di sini ditimpa dengan
+   selector berawalan #popWdw (specificity ID) + !important.
+   ==================================================================== */
+#popWdw #popWdwMain,
+#popWdw #popWdwMain.popColor {
+    background-color: #071522 !important;      /* [NEW] kotak dialog gelap, seragam dg Ext.Msg (section 7) */
+    background-image: none !important;
+    border: 1px solid #1d4c6d !important;      /* [NEW] */
+    border-radius: 1px !important;             /* [NEW] */
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.9) !important;   /* [NEW] */
+    color: #f8fafc !important;
+}
+
+#popWdw #popWdwTxt,
+#popWdw #popWdwTxt.popFontColor {
+    background: transparent !important;        /* [NEW] */
+    color: #f8fafc !important;                 /* [NEW] teks terang */
+    font-size: 16px !important;
+    line-height: 1.6 !important;
+}
+
+/* garis pemisah di atas tombol (border #popMenuForm) */
+#popWdw #popMenuForm,
+#popWdw #popMenuForm.popBorderColor {
+    background: transparent !important;        /* [NEW] */
+    border-color: #1d4c6d !important;          /* [NEW] */
+}
+
+/* POPUP OK - mengikuti unified button */
+#popWdw #popOK {
+    border: 1px solid #38bdf8 !important;
+    color: #38bdf8 !important;
+}
+
+#popWdw #popOK:hover {
+    background: rgba(56, 189, 248, 0.30) !important;
+    color: #e0f2fe !important;
+}
+
+#popWdw #popCancel {
+    margin-right: 10px !important;
+}
+
+/* ====================================================================
+   8. DATE PICKER / POPUP KALENDER (DARK HEADER & CENTERED TODAY BUTTON)
+   ==================================================================== */
+.x-date-picker {
+    background-color: #091a29 !important;
+    background-image: none !important;
+    border: 1px solid #1d4c6d !important;
+    border-radius: 6px !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.9) !important;
+    color: #e2e8f0 !important;
+    padding: 0 !important;
+}
+
+/* Matikan background image di seluruh elemen internal kalender */
+.x-date-picker *,
+.x-date-picker table,
+.x-date-picker tbody,
+.x-date-picker tr,
+.x-date-picker td,
+.x-date-picker th,
+.x-date-picker div,
+.x-date-picker span {
+    background-image: none !important;
+}
+
+/* Header Bulan & Tahun (Override total background putih bawaan ExtJS) */
+.x-date-picker .x-date-header,
+.x-date-header,
+.x-date-middle,
+.x-date-left,
+.x-date-right,
+.x-date-picker tr.x-date-header td,
+.x-date-picker td.x-date-middle,
+.x-date-picker td.x-date-left,
+.x-date-picker td.x-date-right {
+    background-color: #06131d !important;
+    background: #06131d !important;
+    background-image: none !important;
+    border-color: #1d4c6d !important;
+}
+
+.x-date-picker .x-date-middle button {
+    background: transparent !important;
+    background-image: none !important;
+    color: #38bdf8 !important;
+    border: none !important;
+    font-weight: bold !important;
+    font-size: 13px !important;
+}
+
+.x-date-picker .x-date-left a,
+.x-date-picker .x-date-right a {
+    background: transparent !important;
+    background-image: none !important;
+    color: #38bdf8 !important;
+}
+
+.x-date-picker .x-date-left a:hover,
+.x-date-picker .x-date-right a:hover {
+    background-color: #1d4c6d !important;
+    color: #ffffff !important;
+}
+
+/* Tabel Hari & Tanggal */
+.x-date-inner {
+    background-color: #091a29 !important;
+    width: 100% !important;
+}
+
+.x-date-inner th {
+    background-color: #0d2133 !important;
+    color: #94a3b8 !important;
+    border-bottom: 1px solid #1e3a5f !important;
+    font-weight: bold !important;
+    text-align: center !important;
+}
+
+.x-date-inner td {
+    background-color: transparent !important;
+    border: none !important;
+    text-align: center !important;
+}
+
+.x-date-inner td a {
+    color: #e2e8f0 !important;
+    background: transparent !important;
+    border-radius: 4px !important;
+    text-align: center !important;
+    display: block !important;
+}
+
+.x-date-inner td.x-date-active a {
+    color: #f8fafc !important;
+}
+
+.x-date-inner td.x-date-selected a {
+    background: #0284c7 !important;
+    border-color: #0284c7 !important;
+    color: #ffffff !important;
+    font-weight: bold !important;
+}
+
+.x-date-inner td.x-date-today a {
+    border: 1px solid #38bdf8 !important;
+    color: #38bdf8 !important;
+    background: transparent !important;
+}
+
+.x-date-inner td a:hover {
+    background-color: #0a2d4a !important;
+    color: #38bdf8 !important;
+}
+
+/* Footer & Tombol Today (Diposisikan di Tengah / Center) */
+.x-date-bottom {
+    background-color: #06131d !important;
+    background-image: none !important;
+    border-top: 1px solid #1d4c6d !important;
+    padding: 8px !important;
+    text-align: center !important;
+}
+
+.x-date-bottom table {
+    margin: 0 auto !important;
+    float: none !important;
+}
+
+.x-date-bottom table,
+.x-date-bottom td {
+    background-color: transparent !important;
+    background-image: none !important;
+    border: none !important;
+    text-align: center !important;
+}
+
+.x-date-bottom .x-btn {
+    margin: 0 auto !important;
+    display: table !important;
+}
+
+.x-date-bottom .x-btn-tl, .x-date-bottom .x-btn-tr, .x-date-bottom .x-btn-tc,
+.x-date-bottom .x-btn-ml, .x-date-bottom .x-btn-mr,
+.x-date-bottom .x-btn-bl, .x-date-bottom .x-btn-br, .x-date-bottom .x-btn-bc {
+    background: none !important;
+    border: none !important;
+}
+
+.x-date-bottom .x-btn-mc {
+    background-color: #122b3e !important;
+    background-image: none !important;
+    border: 1px solid #1d4c6d !important;
+    border-radius: 2px !important;
+    padding: 4px 16px !important;
+    text-align: center !important;
+}
+
+.x-date-bottom .x-btn button {
+    background: transparent !important;
+    background-image: none !important;
+    border: none !important;
+    color: #38bdf8 !important;
+    font-weight: bold !important;
+    font-size: 12px !important;
+    cursor: pointer !important;
+    text-align: center !important;
+}
+
+.x-date-bottom .x-btn-over .x-btn-mc {
+    background-color: #1d4c6d !important;
+    border-color: #38bdf8 !important;
+}
+
+.x-date-bottom .x-btn-over button {
+    color: #ffffff !important;
+}
+
+/* Menu Pemilih Bulan / Tahun */
+.x-date-mp,
+.x-date-mp table,
+.x-date-mp td {
+    background-color: #091a29 !important;
+    background-image: none !important;
+    color: #e2e8f0 !important;
+}
+
+.x-date-mp .x-date-mp-sel,
+.x-date-mp a:hover {
+    background-color: #0a2d4a !important;
+    color: #38bdf8 !important;
+}
+.x-date-middle .x-btn-mc {
+    background-color: #020c1b !important;
+    border:solid 1px #009dff !important
+
+}
+
+/* Perapian Toolbar Atas & Material Icons */
+.material-icons {
+    font-family: 'Material Icons';
+    font-weight: normal;
+    font-style: normal;
+    font-size: 18px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    vertical-align: middle;
+}
+#divToolbar a, .toolbar-top a, .header-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    text-decoration: none;
+    border-radius: 4px;
+}
+
+/* ==========================================================================
+   CENTRALIZED APPLICATION THEME STYLES (Light & Dark Theme with CSS Variables)
+   [2026-11-22] TAHAP 0 - Audit & Konsolidasi CSS Terpusat
+   Single Source of Truth untuk seluruh warna dan aturan tema:
+     - Dashboard (views/dashboard.php)
+     - Menu / Navbar (views/nav_wrapper.php, views/dashboard.php)
+     - Form & Grid ExtJS 3.4.1 (php-crud, includes/many-template-icn.php)
+   ========================================================================== */
+
+/* ------------------------------------------------------------------------
+   BAGIAN A — DESIGN TOKENS (Palet Industrial Slate & Steel Amber)
+   ------------------------------------------------------------------------ */
+/* 1. DEFAULT THEME (Gambar 1 — California Dream) */
+:root, html[data-theme="default"] {
+  --bg-main: #FCF7EF;
+  --bg-panel: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --header-bg: #243958;
+  --header-text: #FCF7EF;
+  --border-color: #7FC8D6;
+  --text-main: #243958;
+  --text-muted: #4379A2;
+  --primary: #4379A2;
+  --primary-hover: #243958;
+  --accent-strong: #F8C5AA;
+  --grid-header-bg: #F4DB96;
+  --grid-header-text: #243958;
+  --grid-row-bg: #FFFFFF;
+  --grid-row-alt: #E8F1F5;
+  --grid-cell-text: #243958;
+  --grid-hover-bg: #D1FAE5;            /* palet badge terang: hover hijau mint */
+  --grid-hover-text: #065F46;
+  --grid-hover-border: #10B981;
+  --grid-selected-bg: #FEE2E2;         /* palet badge terang: selected merah muda */
+  --grid-selected-text: #991B1B;
+  --grid-selected-border: #EF4444;
+  --grid-hover-selected-bg: #FECACA;   /* hover+selected pada tema terang */
+  --grid-hover-selected-text: #7F1D1D;
+  --input-bg: #FFFFFF;
+  --input-text: #243958;
+  --input-border: #7FC8D6;
+}
+
+/* 2. DARK THEME (Gambar 2 — Warm Obsidian & Slate) */
+html[data-theme="dark"] {
+  --bg-main: #060b16;
+  --bg-panel: #0f172a;
+  --bg-card: #0f172a;
+  --header-bg: #0b1120;
+  --header-text: #e5e9f0;
+  --border-color: #2d3a4f;
+  --text-main: #e5e9f0;
+  --text-muted: #c5c2b8;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --accent-strong: #FED7A5;
+  --grid-header-bg: #0f172a;
+  --grid-header-text: #e5e9f0;
+  --grid-row-bg: #1e293b;
+  --grid-row-alt: #172033;
+  --grid-cell-text: #e5e9f0;
+  --input-bg: #0b1120;
+  --input-text: #e5e9f0;
+  --input-border: #334155;
+}
+
+/* 3. LIGHT THEME (Gambar 3 — Soft Sage & Mint Full Palette, Tanpa Putih Polos) */
+html[data-theme="light"] {
+  --bg-main: #eceff5;
+  --bg-panel: #ffffff;
+  --bg-card: #ffffff;
+  --header-bg: #f1f4f9;
+  --header-text: #0f172a;
+  --border-color: #dbe0ea;
+  --text-main: #0f172a;
+  --text-muted: #375647;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --accent-strong: #94BC9B;
+  --grid-header-bg: #f1f5f9;
+  --grid-header-text: #0f172a;
+  --grid-row-bg: #ffffff;
+  --grid-row-alt: #f8fafc;
+  --grid-cell-text: #0f172a;
+  --grid-hover-bg: #D1FAE5;            /* palet badge light: hover hijau mint, kontras di atas sage */
+  --grid-hover-text: #065F46;
+  --grid-hover-border: #10B981;
+  --grid-selected-bg: #FEE2E2;         /* palet badge light: selected merah muda */
+  --grid-selected-text: #991B1B;
+  --grid-selected-border: #EF4444;
+  --grid-hover-selected-bg: #FECACA;   /* hover+selected pada tema terang */
+  --grid-hover-selected-text: #7F1D1D;
+  --input-bg: #edf2f6;
+  --input-text: #0f172a;
+  --input-border: #cbd5e1;
+}
+
+/* ==================== NEW THEME TOKENS ==================== */
+:root,
+html[data-theme="light"] {
+  --radius-card: 12px;
+  --radius-ctl: 8px;
+
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-success: #15803d;
+  --color-success-dark: #16a34a;
+  --color-danger: #dc2626;
+  --color-danger-dark: #ef4444;
+  --color-secondary: #64748b;
+  --color-secondary-text: #ffffff;
+  --color-secondary-dark: #334155;
+  --color-secondary-dark-text: #e5e9f0;
+  --color-muted: #64748b;
+  --color-muted-dark: #94a3b8;
+
+  /* Page/card tokens for Tahap A redesign — align with light.png/dark.png */
+  --bg-page: #eceff5;   /* Referensi light.png */
+  --text: #0f172a;      /* Referensi light.png */
+  --text-muted: #64748b; /* Referensi light.png */
+}
+
+html[data-theme="dark"] {
+  --radius-card: 12px;
+  --radius-ctl: 8px;
+
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-success: #16a34a;
+  --color-danger: #ef4444;
+  --color-secondary: #334155;
+  --color-secondary-text: #e5e9f0;
+  --color-muted: #94a3b8;
+
+  /* Page/card tokens for Tahap A redesign — align with light.png/dark.png */
+  --bg-page: #0f172a;   /* Referensi dark.png */
+  --text: #e5e9f0;      /* Referensi dark.png */
+  --text-muted: #94a3b8; /* Referensi dark.png */
+}
+
+/* ==================== PAGE TITLE ==================== */
+html[data-theme="light"] body:not(.mobile) h1:first-of-type,
+html[data-theme="dark"] body:not(.mobile) h1:first-of-type {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
+  margin: 0 0 1rem 0;
+}
+
+/* ==================== SECTION TITLE ==================== */
+body:not(.mobile) .section-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 0.75rem 0;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+/* ------------------------------------------------------------------------
+   Global Transition (tipa tema tidak merusak layout/positioning ExtJS)
+   ------------------------------------------------------------------------ */
+body, .x-panel, .x-window, .x-toolbar, .x-grid3-row, .x-form-field {
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+/* Base body */
+body {
+  background-color: var(--bg-main) !important;
+  color: var(--text-main) !important;
+}
+
+/* ==================== NAVBAR LIGHT ==================== */
+html[data-theme="light"] nav .nav-item > a {
+  color: var(--text);
+}
+html[data-theme="light"] nav .nav-item > a:hover {
+  color: var(--color-primary);
+}
+html[data-theme="light"] nav .dropdown-menu {
+  background-color: var(--bg-card);
+  border-color: var(--border-color);
+  color: var(--text);
+}
+html[data-theme="light"] nav .dropdown-menu a,
+html[data-theme="light"] nav .dropdown-menu li {
+  color: var(--text);
+}
+
+/* ------------------------------------------------------------------------
+   BAGIAN B — SCOPE DASHBOARD (.dashboard-scope / views/dashboard.php)
+   Aturan tema berbasis variabel untuk kartu, tab, dan tabel dashboard.
+   Tidak mengubah layout HTML atau <script> di views/dashboard.php.
+   ------------------------------------------------------------------------ */
+.dashboard-scope {
+  background-color: var(--bg-main);
+  color: var(--text-main);
+}
+
+/* Kartu dashboard */
+.dashboard-scope .dashboard-card,
+.dashboard-scope .bg-card,
+.dashboard-scope .card {
+  background-color: var(--bg-card) !important;
+  color: var(--text-main) !important;
+}
+
+/* Tab dashboard */
+.dashboard-scope .tab-btn {
+  background-color: var(--bg-panel) !important;
+  color: var(--text-main) !important;
+}
+.dashboard-scope .tab-btn:hover {
+  background-color: var(--primary-hover) !important;
+  color: var(--header-text) !important;
+}
+.dashboard-scope .tab-btn.active {
+  background-color: var(--primary) !important;
+  color: var(--header-text) !important;
+}
+
+/* Tabel dashboard */
+.dashboard-scope table {
+  color: var(--text-main) !important;
+}
+.dashboard-scope table thead {
+  background-color: var(--grid-header-bg) !important;
+  color: var(--grid-header-text) !important;
+}
+.dashboard-scope table tbody tr {
+  background-color: var(--grid-row-bg) !important;
+  color: var(--grid-cell-text) !important;
+}
+.dashboard-scope table tbody tr:nth-child(even) {
+  background-color: var(--grid-row-alt) !important;
+}
+
+/* ------------------------------------------------------------------------
+   BAGIAN C — SCOPE NAVBAR & DROPDOWN MENU
+   Aturan tema berbasis variabel untuk bilah navigasi utama dan dropdown
+   menu desktop/mobile.
+   ------------------------------------------------------------------------ */
+.navbar-scope,
+nav,
+.header {
+  background-color: var(--header-bg) !important;
+  color: var(--header-text) !important;
+  border-color: var(--border-color) !important;
+}
+
+.navbar-scope .nav-item > a,
+.navbar-scope .nav-item a,
+.navbar-scope a.nav-link,
+.navbar-scope .desktop-menu > li > a {
+  color: var(--header-text) !important;
+}
+.navbar-scope .nav-item > a:hover,
+.navbar-scope .nav-item a:hover,
+.navbar-scope .desktop-menu > li > a:hover {
+  color: var(--accent-strong) !important;
+  background-color: var(--primary-hover) !important;
+}
+
+.navbar-scope .dropdown-menu {
+  background-color: var(--bg-panel) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border-color) !important;
+}
+.navbar-scope .dropdown-menu a,
+.navbar-scope .dropdown-menu li a {
+  color: var(--text-main) !important;
+}
+.navbar-scope .dropdown-menu a:hover,
+.navbar-scope .dropdown-menu li a:hover {
+  background-color: var(--grid-row-alt) !important;
+  color: var(--primary) !important;
+}
+.navbar-scope .dropdown-menu h3,
+.navbar-scope .dropdown-menu .menu-column h3 {
+  color: var(--primary) !important;
+  border-bottom-color: var(--border-color) !important;
+}
+
+/* Hamburger & mobile menu */
+.navbar-scope #hamburger_btn,
+.navbar-scope .hamburger-btn {
+  background-color: var(--input-bg) !important;
+  color: var(--input-text) !important;
+  border-color: var(--input-border) !important;
+}
+.navbar-scope #mobile_dropdown,
+.navbar-scope .mobile-dropdown {
+  background-color: var(--bg-panel) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-main) !important;
+}
+.navbar-scope #mobile_dropdown a,
+.navbar-scope .mobile-dropdown a {
+  color: var(--text-main) !important;
+}
+.navbar-scope #mobile_dropdown a:hover,
+.navbar-scope .mobile-dropdown a:hover {
+  background-color: var(--grid-row-alt) !important;
+  color: var(--primary) !important;
+}
+
+/* ------------------------------------------------------------------------
+   BAGIAN D — SCOPE FORM & GRID EXTJS 3.4.1
+   Aturan tema berbasis variabel untuk .x-panel, .x-grid3, .x-window,
+   .x-toolbar, .x-tab-panel, dan .x-form-field tanpa mengubah ukuran
+   atau positioning ExtJS.
+   ------------------------------------------------------------------------ */
+
+/* Panel & Window */
+.x-panel-body,
+.x-window-body,
+.x-panel-fc,
+.x-window-mc {
+  background-color: var(--bg-panel) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border-color) !important;
+}
+
+.x-window-tc, .x-window-bc, .x-window-ml, .x-window-mr, .x-window-header {
+  background-color: var(--header-bg) !important;
+  color: var(--header-text) !important;
+  border-color: var(--border-color) !important;
+}
+
+.x-window-header-text {
+  color: var(--header-text) !important;
+}
+
+/* Grid */
+.x-grid3-hd-row td,
+.x-grid3-header-offset,
+.x-grid3-header,
+.x-grid3-header-inner {
+  background-color: var(--grid-header-bg) !important;
+  color: var(--grid-header-text) !important;
+  border-color: var(--border-color) !important;
+}
+
+.x-grid3-scroller,
+.x-grid3-row {
+  background-color: var(--grid-row-bg) !important;
+  border-color: var(--border-color) !important;
+}
+
+.x-grid3-row-alt {
+  background-color: var(--grid-row-alt) !important;
+}
+
+.x-grid3-cell {
+  color: var(--grid-cell-text) !important;
+}
+
+.x-grid3-row-selected .x-grid3-cell,
+.x-grid3-row-selected {
+  background-color: var(--grid-selected-bg) !important;
+  color: var(--grid-selected-text) !important;
+}
+
+/* Form fields */
+.x-form-text,
+.x-form-field,
+textarea.x-form-field,
+input.x-form-field {
+  background-color: var(--input-bg) !important;
+  color: var(--input-text) !important;
+  border-color: var(--input-border) !important;
+}
+
+.x-form-item label {
+  color: var(--text-muted) !important;
+}
+
+/* Toolbar & button area */
+.x-toolbar, .x-panel-btns {
+  background-color: var(--bg-panel) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-main) !important;
+}
+
+.x-btn button {
+  color: var(--text-main) !important;
+}
+
+/* Combo list */
+.x-combo-list {
+  background-color: var(--bg-panel) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-main) !important;
+}
+
+.x-combo-list-item {
+  color: var(--text-main) !important;
+}
+
+.x-combo-list-item:hover,
+.x-combo-list-selected {
+  background-color: var(--grid-selected-bg) !important;
+  color: var(--grid-selected-text) !important;
+}
+
+/* Tab panel */
+.x-tab-panel-header,
+.x-tab-strip-top {
+  background-color: var(--bg-panel) !important;
+  border-color: var(--border-color) !important;
+}
+
+.x-tab-strip-top .x-tab-strip-active {
+  background-color: var(--grid-row-bg) !important;
+  border-color: var(--border-color) !important;
+}
+
+.x-tab-strip-top .x-tab-strip-active span.x-tab-strip-text {
+  color: var(--primary) !important;
+  font-weight: bold;
+}
+
+/* Akhir file css/app-theme.css */
+
+
+/* ==========================================================================
+   TAHAP 2 & 3: DASHBOARD CONTENT & MENU OVERRIDES (POLISHED LIGHT THEME)
+   ========================================================================== */
+
+/* 1. Latar Belakang Utama */
+html[data-theme="light"] body.dashboard-scope {
+  background-color: #DCE3EC !important;
+  color: #0F172A !important;
+}
+
+/* 2. Semua Banner, Kotak Tab, Panel Section, Kartu KPI (termasuk yang memakai gradient/opacity), & Box AI */
+html[data-theme="light"] body.dashboard-scope div[class*="bg-[#0"],
+html[data-theme="light"] body.dashboard-scope div[class*="bg-[#1"],
+html[data-theme="light"] body.dashboard-scope div[class*="bg-slate-9"],
+html[data-theme="light"] body.dashboard-scope div[class*="bg-slate-8"],
+html[data-theme="light"] body.dashboard-scope div[class*="bg-gray-9"],
+html[data-theme="light"] body.dashboard-scope div[class*="bg-cyan-9"],
+html[data-theme="light"] body.dashboard-scope div[class*="bg-rose-9"],
+html[data-theme="light"] body.dashboard-scope div[class*="bg-amber-9"],
+html[data-theme="light"] body.dashboard-scope div[class*="bg-emerald-9"],
+html[data-theme="light"] body.dashboard-scope div[class*="from-"],
+html[data-theme="light"] body.dashboard-scope .bg-black {
+  background-color: #F4F7FA !important;
+  background-image: none !important;
+  color: #0F172A !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+}
+
+/* Sub-box Analisis AI di dalam Kesehatan Proyek agar lembut & sangat terbaca */
+html[data-theme="light"] body.dashboard-scope #ai_analysis_box,
+html[data-theme="light"] body.dashboard-scope [id*="ai_"][class*="rounded"] {
+  background-color: #E8EEF5 !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #0F172A !important;
+}
+
+/* 3. Navbar Atas Tetap Gelap Kokoh (z-50) */
+html[data-theme="light"] body.dashboard-scope .sticky.top-0.z-50 {
+  background-color: #0F172A !important;
+  border-bottom: 2px solid #D97706 !important;
+}
+html[data-theme="light"] body.dashboard-scope .sticky.top-0.z-50 .desktop-menu > .nav-item > a,
+html[data-theme="light"] body.dashboard-scope .sticky.top-0.z-50 .text-white-400 {
+  color: #F8FAFC !important;
+}
+html[data-theme="light"] body.dashboard-scope .sticky.top-0.z-50 .desktop-menu > .nav-item > a:hover {
+  background-color: #1E293B !important;
+  color: #38BDF8 !important;
+}
+html[data-theme="light"] body.dashboard-scope .sticky.top-0.z-50 #theme_toggle_btn {
+  background-color: #1E293B !important;
+  color: #FBBF24 !important;
+  border-color: #475569 !important;
+}
+
+/* 4. Dropdown Sub-Menu (.dropdown-menu & #mobile_dropdown): Latar Putih, Teks Gelap */
+html[data-theme="light"] body.dashboard-scope .dropdown-menu,
+html[data-theme="light"] body.dashboard-scope #mobile_dropdown {
+  background-color: #F4F7FA !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #0F172A !important;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16) !important;
+}
+html[data-theme="light"] body.dashboard-scope .dropdown-menu a,
+html[data-theme="light"] body.dashboard-scope #mobile_dropdown a {
+  color: #0F172A !important;
+}
+html[data-theme="light"] body.dashboard-scope .dropdown-menu a:hover,
+html[data-theme="light"] body.dashboard-scope #mobile_dropdown a:hover {
+  background-color: #DBEAFE !important;
+  color: #0369A1 !important;
+}
+html[data-theme="light"] body.dashboard-scope .dropdown-menu h4,
+html[data-theme="light"] body.dashboard-scope .dropdown-menu .menu-title {
+  color: #0369A1 !important;
+  border-bottom-color: #E2E8F0 !important;
+}
+
+/* 5. Tab Navigasi (.tab-btn) */
+html[data-theme="light"] body.dashboard-scope .tab-btn {
+  background-color: #E2E8F0 !important;
+  color: #0F172A !important;
+  border-color: #CBD5E1 !important;
+}
+html[data-theme="light"] body.dashboard-scope .tab-btn.active {
+  background-color: #0369A1 !important;
+  color: #FFFFFF !important;
+  border-color: #0369A1 !important;
+}
+
+/* 6. Kontras Teks & Angka di Semua Tab Dashboard */
+html[data-theme="light"] body.dashboard-scope .text-white,
+html[data-theme="light"] body.dashboard-scope .text-slate-100,
+html[data-theme="light"] body.dashboard-scope .text-slate-200,
+html[data-theme="light"] body.dashboard-scope .text-slate-300,
+html[data-theme="light"] body.dashboard-scope .text-cyan-100,
+html[data-theme="light"] body.dashboard-scope .text-cyan-200 {
+  color: #0F172A !important;
+}
+html[data-theme="light"] body.dashboard-scope .text-slate-400,
+html[data-theme="light"] body.dashboard-scope .text-slate-500 {
+  color: #475569 !important;
+}
+html[data-theme="light"] body.dashboard-scope .text-cyan-300,
+html[data-theme="light"] body.dashboard-scope .text-cyan-400 {
+  color: #0369A1 !important;
+}
+html[data-theme="light"] body.dashboard-scope .sticky.top-0.z-50 .text-cyan-300 {
+  color: #38BDF8 !important;
+}
+html[data-theme="light"] body.dashboard-scope [class*="text-amber-"],
+html[data-theme="light"] body.dashboard-scope [class*="text-yellow-"] {
+  color: #B45309 !important;
+}
+html[data-theme="light"] body.dashboard-scope [class*="text-emerald-"],
+html[data-theme="light"] body.dashboard-scope [class*="text-green-"] {
+  color: #047857 !important;
+}
+html[data-theme="light"] body.dashboard-scope [class*="text-rose-3"],
+html[data-theme="light"] body.dashboard-scope [class*="text-rose-4"],
+html[data-theme="light"] body.dashboard-scope [class*="text-red-3"],
+html[data-theme="light"] body.dashboard-scope [class*="text-red-4"] {
+  color: #B91C1C !important;
+}
+
+/* Pertahankan teks putih pada badge status & tombol aktif */
+html[data-theme="light"] body.dashboard-scope span[class*="bg-rose-6"],
+html[data-theme="light"] body.dashboard-scope span[class*="bg-red-6"],
+html[data-theme="light"] body.dashboard-scope span[class*="bg-emerald-6"],
+html[data-theme="light"] body.dashboard-scope span[class*="bg-amber-6"],
+html[data-theme="light"] body.dashboard-scope button[class*="bg-cyan-6"],
+html[data-theme="light"] body.dashboard-scope button[class*="bg-sky-6"] {
+  color: #FFFFFF !important;
+}
+
+html[data-theme="light"] body.dashboard-scope [class*="border-"] {
+  border-color: #CBD5E1 !important;
+}
+html[data-theme="light"] body.dashboard-scope select,
+html[data-theme="light"] body.dashboard-scope input {
+  background-color: #F4F7FA !important;
+  color: #0F172A !important;
+  border-color: #94A3B8 !important;
+}
+
+/* Penyesuaian Action Center Items, AI Recommendation Header, & Tombol Analisis Ulang */
+html[data-theme="light"] body.dashboard-scope [class*="bg-slate-7"],
+html[data-theme="light"] body.dashboard-scope [class*="bg-gray-8"],
+html[data-theme="light"] body.dashboard-scope [class*="bg-zinc-"],
+html[data-theme="light"] body.dashboard-scope [class*="bg-neutral-"],
+html[data-theme="light"] body.dashboard-scope #action_center_list > div,
+html[data-theme="light"] body.dashboard-scope #action_center_list > a,
+html[data-theme="light"] body.dashboard-scope [id*="action"] > div[class*="rounded"] {
+  background-color: #E8EEF5 !important;
+  background-image: none !important;
+  color: #0F172A !important;
+  border: 1px solid #CBD5E1 !important;
+}
+
+/* Judul AI Recommendation & teks ungu/pink muda agar tajam di latar terang */
+html[data-theme="light"] body.dashboard-scope [class*="text-fuchsia-"],
+html[data-theme="light"] body.dashboard-scope [class*="text-purple-"],
+html[data-theme="light"] body.dashboard-scope [class*="text-pink-"],
+html[data-theme="light"] body.dashboard-scope [class*="text-indigo-3"],
+html[data-theme="light"] body.dashboard-scope [class*="text-indigo-4"] {
+  color: #6D28D9 !important;
+}
+
+/* Tombol Analisis Ulang & tombol aksi berwarna tua tetap berteks putih */
+html[data-theme="light"] body.dashboard-scope button[class*="bg-cyan-7"],
+html[data-theme="light"] body.dashboard-scope button[class*="bg-cyan-8"],
+html[data-theme="light"] body.dashboard-scope button[class*="bg-teal-"],
+html[data-theme="light"] body.dashboard-scope button[class*="bg-blue-"] {
+  background-color: #0369A1 !important;
+  color: #FFFFFF !important;
+}
+
+
+/* Penyesuaian Lembut Action Center, AI Header, & Tombol Aksi */
+html[data-theme="light"] body.dashboard-scope [class*="bg-slate-7"],
+html[data-theme="light"] body.dashboard-scope [class*="bg-gray-8"],
+html[data-theme="light"] body.dashboard-scope #action_center_list > div,
+html[data-theme="light"] body.dashboard-scope #action_center_list > a,
+html[data-theme="light"] body.dashboard-scope [id*="action"] > div {
+  background-color: #E8EEF5 !important;
+  background-image: none !important;
+  color: #0F172A !important;
+  border-color: #CBD5E1 !important;
+}
+html[data-theme="light"] body.dashboard-scope [class*="text-fuchsia-"],
+html[data-theme="light"] body.dashboard-scope [class*="text-purple-"],
+html[data-theme="light"] body.dashboard-scope [class*="text-pink-"] {
+  color: #6D28D9 !important;
+}
+html[data-theme="light"] body.dashboard-scope button[class*="bg-cyan-"],
+html[data-theme="light"] body.dashboard-scope button[class*="bg-teal-"],
+html[data-theme="light"] body.dashboard-scope button[class*="bg-blue-"] {
+  background-color: #0369A1 !important;
+  color: #F8FAFC !important;
+}
+
+/* Override khusus item Action Center yang memakai inline style / kelas dinamis JS */
+html[data-theme="light"] body.dashboard-scope #actionCenterList > *,
+html[data-theme="light"] body.dashboard-scope #action_center > *,
+html[data-theme="light"] body.dashboard-scope [id*="action" i] a,
+html[data-theme="light"] body.dashboard-scope [id*="action" i] div[style*="background"] {
+  background: #E8EEF5 !important;
+  background-color: #E8EEF5 !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #0F172A !important;
+}
+html[data-theme="light"] body.dashboard-scope [id*="action" i] a:hover,
+html[data-theme="light"] body.dashboard-scope [id*="action" i] div[style*="background"]:hover {
+  background: #DBEAFE !important;
+  background-color: #DBEAFE !important;
+}
+
+/* Exact Selector untuk item <li> di dalam #action_list (Action Center) */
+html[data-theme="light"] body.dashboard-scope #action_list li.bg-\[\#071d30\],
+html[data-theme="light"] body.dashboard-scope

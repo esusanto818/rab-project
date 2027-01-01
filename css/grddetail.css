@@ -1,0 +1,431 @@
+/******************************************************************************/
+/* FIX: WEB BASE COLOR TO DARK BLUE & FULL SYSTEM MATCHING                    */
+/******************************************************************************/
+
+/* 1. Warna Latar Belakang Utama Aplikasi & Web Page */
+html, body {
+    background-color: #020c1b !important;   /* Dark Blue / Navy Gelap */
+    color: #89b3d9 !important;
+    font-family: 'Inter', 'Segoe UI', sans-serif !important;
+}
+
+/* Sembunyikan Layer Overlay Lama jika Ada */
+.layerBackGround {
+    display: none !important;
+}
+
+/* Latar Belakang Container Utama ExtJS Panel & Viewport */
+body .x-panel-body,
+body .x-grid3,
+body .x-grid3-viewport,
+body .x-grid3-scroller,
+#container,
+#content {
+    background-color: #020c1b !important;
+}
+
+/* 2. Main Grid Header */
+body .x-grid3-header,
+body .x-grid3-header-inner,
+body .x-grid3-hd-row,
+body .x-grid3-hd-row td,
+body td.x-grid3-hd,
+body td.x-grid3-hd-over,
+body td.x-grid3-hd-click,
+body td.x-grid3-hd-menu-open,
+body .x-grid3-hd-inner,
+body .x-grid3-hd-tool {
+    background-color: #041426 !important;   /* Dark Blue Header */
+    background-image: none !important;
+    border-top: none !important;
+    border-bottom: 1px solid #0a2d4a !important;
+    border-right: 1px solid rgba(10, 45, 74, 0.3) !important;
+}
+
+body .x-grid3-hd-inner,
+body .x-grid3-hd-inner div,
+body .x-grid3-hd-inner a,
+body .x-grid3-hd-btn {
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    font-size: 11px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.5px !important;
+}
+
+/* 3. Baris Data Grid Utama (Normal & Zebra Striping) */
+body .x-grid3-row,
+body .x-grid3-row td,
+body .x-grid3-cell,
+body .x-grid3-cell-inner {
+    background-color: #020c1b ;   /* Dark Blue Match Page Base */
+    background-image: none !important;
+    color: #89b3d9 !important;
+    border-top: none !important;
+    border-bottom: 1px solid #07192b !important;
+    border-left: none !important;
+    border-right: none !important;
+    font-size: 12px !important;
+    outline: none !important;
+}
+
+body .x-grid3-row-alt,
+body .x-grid3-row-alt td,
+body .x-grid3-row-alt .x-grid3-cell-inner {
+    background-color: #ffffff10 !important;   /* Dark-blue zebra stripe */
+}
+
+/* 4. Hover Condition — warna diseragamkan ke SSOT app-theme.css (var --grid-hover-*):
+   hijau gelap transparan nuansa badge "Diterima Penuh" (#18352c / rgba(52,211,153,.14)).
+   Selector di sini sengaja TANPA !important pada background-color agar blok SSOT
+   (yang dimuat belakangan dan memakai !important) selalu menang. */
+body .x-grid3-row-over,
+body .x-grid3-row-over td,
+body .x-grid3-row-over .x-grid3-cell,
+body .x-grid3-row-over .x-grid3-cell-inner {
+    background-color: var(--grid-hover-bg, #18352C);
+    background-image: none !important;
+    color: var(--grid-hover-text, #6EE7B7) !important;
+    border-top: none !important;
+    border-bottom: 1px solid #07192b !important;
+    border-left: none !important;
+    border-right: none !important;
+    outline: none !important;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+/* 5. Selection Condition — nuansa badge "BELUM BAYAR" (#3b1d26 / rgba(248,113,113,.18)),
+   teks #FCA5A5, indikator inset kiri #F87171 (SSOT di app-theme.css yang menentukan warna akhir). */
+body .x-grid3-row-selected,
+body .x-grid3-row-selected td,
+body .x-grid3-row-selected .x-grid3-cell,
+body .x-grid3-row-selected .x-grid3-cell-inner {
+    background-color: var(--grid-selected-bg, #3B1D26);
+    background-image: none !important;
+    color: var(--grid-selected-text, #FCA5A5) !important;
+    border-top: none !important;
+    border-bottom: 1px solid #0d3b61 !important;
+    border-left: none !important;
+    border-right: none !important;
+    outline: none !important;
+}
+
+body .x-grid3-row-selected *,
+body .x-grid3-row-selected .x-grid3-cell-inner,
+body .x-grid3-row-selected .x-grid3-cell-inner span,
+body .x-grid3-row-selected .x-grid3-cell-inner a {
+    color: var(--grid-selected-text, #FCA5A5) !important;
+    font-weight: 600 !important;
+}
+
+/* Hover + selected bersamaan: versi selected sedikit lebih terang */
+body .x-grid3-row-over.x-grid3-row-selected,
+body .x-grid3-row-over.x-grid3-row-selected td,
+body .x-grid3-row-over.x-grid3-row-selected .x-grid3-cell,
+body .x-grid3-row-over.x-grid3-row-selected .x-grid3-cell-inner {
+    background-color: var(--grid-hover-selected-bg, rgba(248, 113, 113, 0.25));
+}
+
+/* 6. Panel Detail / Rincian (Gradient Blue) */
+.detail-panel-container {
+    padding: 15px;
+    margin-top: 10px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #0d2838 0%, #061522 100%) !important;
+    border: 1px solid rgba(56, 189, 248, 0.3) !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+}
+
+.detail-title {
+    color: #38bdf8 !important;
+    font-size: 1.3rem;
+    line-height: 1.4;
+    font-weight: 600;
+    margin: 0 0 8px 0;
+    opacity: 1 !important;
+    font-family: 'Rajdhani', sans-serif, 'Lato';
+}
+
+.detail-hr {
+    border: none !important;
+    border-top: 1px solid #1a3a52 !important;
+    margin-bottom: 12px;
+    opacity: 1 !important;
+}
+
+.detail-table {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+.detail-table th,
+.detail-table td {
+    color: #cbd5e1 !important;
+    font-size: 12px;
+    padding: 8px 10px;
+    opacity: 1 !important;
+    border-bottom: 1px solid rgba(26, 58, 82, 0.5) !important;
+}
+
+.detail-table tr.header-row th {
+    color: #38bdf8 !important;
+    font-size: 13px;
+    font-weight: bold;
+    padding: 8px;
+    border-bottom: 1px solid #1a3a52 !important;
+}
+
+.detail-table th.align-right,
+.detail-table td.align-right,
+.detail-table th:nth-child(4),
+.detail-table td:nth-child(4),
+.detail-table th:nth-child(5),
+.detail-table td:nth-child(5),
+.detail-table th:nth-child(6),
+.detail-table td:nth-child(6) {
+    text-align: right !important;
+}
+
+.link-rab-manual {
+    color: #94a3b8 !important;
+}
+
+.link-rab-active {
+    color: #10b981 !important;
+}
+
+.detail-table .subtotal-val {
+    color: #38bdf8 !important;
+    text-align: right !important;
+    font-weight: 600;
+}
+
+.detail-table .total-row td,
+.detail-table .total-row .total-label,
+.detail-table .total-row .total-val {
+    padding-top: 12px;
+    font-weight: bold;
+    color: #38bdf8 !important;
+    text-align: right !important;
+    border-top: 1px dashed #1a3a52 !important;
+}
+
+
+/* Sinkronisasi Light Theme (Soft Cool Slate) untuk baris ganjil & header grid */
+html[data-theme="light"] body .x-grid3-row,
+html[data-theme="light"] body .x-grid3-row td,
+html[data-theme="light"] body .x-grid3-row .x-grid3-cell-inner {
+  background: #F8FAFC !important;
+  background-color: #F8FAFC !important;
+  color: #0F172A !important;
+}
+html[data-theme="light"] body .x-grid3-row-alt,
+html[data-theme="light"] body .x-grid3-row-alt td,
+html[data-theme="light"] body .x-grid3-row-alt .x-grid3-cell-inner {
+  background: #EDF2F7 !important;
+  background-color: #EDF2F7 !important;
+  color: #0F172A !important;
+}
+html[data-theme="light"] body .x-grid3-row-selected,
+html[data-theme="light"] body .x-grid3-row-selected td,
+html[data-theme="light"] body .x-grid3-row-selected .x-grid3-cell-inner {
+  background: var(--grid-selected-bg, #F6DCDC) !important;
+  background-color: var(--grid-selected-bg, #F6DCDC) !important;
+  color: var(--grid-selected-text, #7F1D1D) !important;
+}
+
+
+/* ==========================================================================
+   GLOBAL GRID & DETAIL TABLE POLISH (BERLAKU UNTUK SELURUH FORM APLIKASI)
+   ========================================================================== */
+
+/* 1. Rapikan Garis Antar-Row Grid Utama ExtJS (Tanpa garis putus di dalam sel) */
+html[data-theme="light"] .x-grid3-row {
+  border-bottom: 1px solid #CBD5E1 !important;
+}
+html[data-theme="light"] .x-grid3-row-table,
+html[data-theme="light"] .x-grid3-row td.x-grid3-col {
+  border-top: none !important;
+  border-bottom: none !important;
+}
+html[data-theme="light"] .x-grid3-cell-inner {
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+}
+
+/* 2. Pembeda Antar-Row (Zebra Striping) & Garis Tegas di Semua Grid Detail Form */
+.proyek-dtl-table th,
+.detail-panel-container table th,
+#poDtlContainer table th {
+  padding: 9px 10px !important;
+  font-weight: 700 !important;
+  vertical-align: middle !important;
+}
+.proyek-dtl-table td,
+.detail-panel-container table td,
+#poDtlContainer table td {
+  padding: 9px 10px !important;
+  vertical-align: top !important;
+  line-height: 1.45 !important;
+}
+
+/* Light Theme: Zebra striping & garis batas tegas antar-baris detail */
+html[data-theme="light"] .proyek-dtl-table th,
+html[data-theme="light"] .detail-panel-container table th,
+html[data-theme="light"] #poDtlContainer table th {
+  background-color: #CBD5E1 !important;
+  color: #0F172A !important;
+  border-bottom: 2px solid #94A3B8 !important;
+}
+html[data-theme="light"] .proyek-dtl-table tbody tr:nth-child(odd) td,
+html[data-theme="light"] .detail-panel-container table tbody tr:nth-child(odd) td,
+html[data-theme="light"] #poDtlContainer table tbody tr:nth-child(odd) td {
+  background-color: #F8FAFC !important;
+  color: #0F172A !important;
+  border-bottom: 1px solid #CBD5E1 !important;
+}
+html[data-theme="light"] .proyek-dtl-table tbody tr:nth-child(even) td,
+html[data-theme="light"] .detail-panel-container table tbody tr:nth-child(even) td,
+html[data-theme="light"] #poDtlContainer table tbody tr:nth-child(even) td {
+  background-color: #E8EEF5 !important;
+  color: #0F172A !important;
+  border-bottom: 1px solid #CBD5E1 !important;
+}
+
+/* Dark Theme: Zebra striping & garis batas tegas antar-baris detail */
+html[data-theme="dark"] .proyek-dtl-table th,
+html[data-theme="dark"] .detail-panel-container table th,
+html[data-theme="dark"] #poDtlContainer table th {
+  background-color: #1E293B !important;
+  color: #38BDF8 !important;
+  border-bottom: 2px solid #334155 !important;
+}
+html[data-theme="dark"] .proyek-dtl-table tbody tr:nth-child(odd) td,
+html[data-theme="dark"] .detail-panel-container table tbody tr:nth-child(odd) td,
+html[data-theme="dark"] #poDtlContainer table tbody tr:nth-child(odd) td {
+  background-color: #111827 !important;
+  color: #F1F5F9 !important;
+  border-bottom: 1px solid #1E293B !important;
+}
+html[data-theme="dark"] .proyek-dtl-table tbody tr:nth-child(even) td,
+html[data-theme="dark"] .detail-panel-container table tbody tr:nth-child(even) td,
+html[data-theme="dark"] #poDtlContainer table tbody tr:nth-child(even) td {
+  background-color: #0F172A !important;
+  color: #F1F5F9 !important;
+  border-bottom: 1px solid #1E293B !important;
+}
+
+/* Badge Status Kontras Tinggi di Semua Grid Detail */
+.proyek-status-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+html[data-theme="dark"] .proyek-status-badge {
+  background-color: #064E3B !important;
+  color: #6EE7B7 !important;
+}
+html[data-theme="light"] .proyek-status-badge {
+  background-color: #D1FAE5 !important;
+  color: #065F46 !important;
+  border: 1px solid #6EE7B7 !important;
+}
+
+/* Cabut border-bottom di dalam sel (.x-grid3-cell & .x-grid3-cell-inner) dengan spesifisitas lebih tinggi dari baris 57 */
+html body .x-grid3-row td,
+html body .x-grid3-cell,
+html body .x-grid3-cell-inner {
+  border-top: none !important;
+  border-bottom: none !important;
+}
+
+/* Garis pembatas baris penuh 100% hanya pada kontainer baris (.x-grid3-row) */
+html[data-theme="light"] body .x-grid3-row {
+  border-bottom: 1px solid #CBD5E1 !important;
+}
+html[data-theme="dark"] body .x-grid3-row {
+  border-bottom: 1px solid #1E293B !important;
+}
+
+/* Cabut border-bottom pada .x-grid3-cell & .x-grid3-cell-inner saat hover maupun selected */
+html body .x-grid3-row-over td,
+html body .x-grid3-row-over .x-grid3-cell,
+html body .x-grid3-row-over .x-grid3-cell-inner,
+html body .x-grid3-row-selected td,
+html body .x-grid3-row-selected .x-grid3-cell,
+html body .x-grid3-row-selected .x-grid3-cell-inner {
+  border-top: none !important;
+  border-bottom: none !important;
+}
+
+/* Warna Hover yang jelas & kontras pada Light Theme dan Dark Theme.
+   Semua warna kini dari variabel SSOT (--grid-hover-*) agar seragam dengan
+   grid lain: dark = #18352C + teks #6EE7B7; light = hijau terang + teks #14532D. */
+html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected),
+html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) td,
+html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell,
+html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
+  background-color: var(--grid-hover-bg, #D9EFE3) !important;
+  color: var(--grid-hover-text, #14532D) !important;
+}
+
+html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected),
+html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) td,
+html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell,
+html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
+  background-color: var(--grid-hover-bg, #18352C) !important;
+  color: var(--grid-hover-text, #6EE7B7) !important;
+}
+
+/* Pastikan warna latar hover & selected penuh 100% tinggi baris (tidak naik-turun mengikuti tinggi teks cell-inner) */
+html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected),
+html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) table.x-grid3-row-table,
+html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) td.x-grid3-col {
+  background-color: var(--grid-hover-bg, #D9EFE3) !important;
+  vertical-align: middle !important;
+}
+html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell,
+html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
+  background-color: transparent !important;
+  color: var(--grid-hover-text, #14532D) !important;
+}
+
+html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected),
+html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) table.x-grid3-row-table,
+html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) td.x-grid3-col {
+  background-color: var(--grid-hover-bg, #18352C) !important;
+  vertical-align: middle !important;
+}
+html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell,
+html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
+  background-color: transparent !important;
+  color: var(--grid-hover-text, #6EE7B7) !important;
+}
+
+/* Pastikan warna hover muncul penuh di seluruh <td> dan posisi teks tidak bergeser (tetap top) */
+html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected),
+html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) table.x-grid3-row-table,
+html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) td,
+html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell {
+  background-color: var(--grid-hover-bg, #D9EFE3) !important;
+  vertical-align: top !important;
+}
+html[data-theme="light"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
+  background-color: transparent !important;
+  color: var(--grid-hover-text, #14532D) !important;
+}
+
+html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected),
+html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) table.x-grid3-row-table,
+html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) td,
+html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell {
+  background-color: var(--grid-hover-bg, #18352C) !important;
+  vertical-align: top !important;
+}
+html[data-theme="dark"] body .x-grid3-row-over:not(.x-grid3-row-selected) .x-grid3-cell-inner {
+  background-color: transparent !important;
+  color: var(--grid-hover-text, #6EE7B7) !important;
+}

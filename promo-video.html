@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Smart PO Parser - Kelola PO & Stok Gudang Cukup Lewat Chat WA dan Kirim Foto">
+    <title>Smart PO Parser - Promo Video</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;700;900&display=swap');
+
+        :root {
+            --bg-deep: #060b18;
+            --bg-dark: #051525;
+            --bg-card: #0c1426;
+            --accent: #00d2d3;
+            --accent-2: #38bdf8;
+            --text-main: #f8fafc;
+            --text-sub: #94a3b8;
+            --hover-bg: #16233d;
+            --green: #10b981;
+            --orange: #f59e0b;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, var(--bg-deep) 0%, var(--bg-dark) 100%);
+            color: var(--text-main);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .video-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Scene Container */
+        .scene {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            transition: opacity 1s ease-in-out;
+            pointer-events: none;
+        }
+
+        .scene.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Background elements */
+        .bg-cyan-dots {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: radial-gradient(circle at 20% 20%, rgba(0, 210, 211, 0.1) 0%, transparent 20%),
+                              radial-gradient(circle at 80% 30%, rgba(0, 210, 211, 0.15) 0%, transparent 20%),
+                              radial-gradient(circle at 40% 70%, rgba(0, 210, 211, 0.08) 0%, transparent 15%),
+                              radial-gradient(circle at 60% 80%, rgba(0, 210, 211, 0.12) 0%, transparent 18%);
+            z-index: 0;
+        }
+
+        /* Title styles */
+        .scene-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3.5rem;
+            font-weight: 800;
+            text-align: center;
+            margin-bottom: 2rem;
+            background: linear-gradient(135deg, var(--text-main) 0%, var(--accent) 70%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .scene-subtitle {
+            font-family: 'Inter', sans-serif;
+            font-size: 1.5rem;
+            text-align: center;
+            color: var(--text-sub);
+            margin-bottom: 3rem;
+            max-width: 800px;
+            line-height: 1.6;
+        }
+
+        .scene-highlight {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2rem;
+            text-align: center;
+            color: var(--accent);
+            margin: 1rem 0;
+            text-shadow: 0 0 20px rgba(0, 210, 211, 0.5);
+        }
+
+        /* Badge styles */
+        .badge {
+            display: inline-block;
+            padding: 0.5rem 1.25rem;
+            border-radius: 9999px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin: 0.25rem;
+            animation: pulse-var 2s infinite;
+        }
+
+        .badge-success {
+            background: linear-gradient(135deg, var(--green) 0%, #059669 100%);
+            color: white;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+        }
+
+        .badge-accent {
+            background: linear-gradient(135deg, var(--accent) 0%, #0ea5e9 100%);
+            color: var(--bg-deep);
+            box-shadow: 0 0 20px rgba(0, 210, 211, 0.4);
+        }
+
+        .badge-warning {
+            background: linear-gradient(135deg, var(--orange) 0%, #ea580c 100%);
+            color: white;
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.4);
+        }
+
+        @keyframes pulse-var {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        /* WhatsApp Simulation */
+        .wa-container {
+            background: var(--bg-card);
+            border-radius: 1.5rem;
+            width: 90%;
+            max-width: 500px;
+            height: 400px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            margin: 2rem auto;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .wa-header {
+            background: linear-gradient(90deg, var(--bg-dark) 0%, var(--bg-card) 100%);
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid rgba(0, 210, 211, 0.2);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .wa-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 10px var(--green);
+        }
+
+        .wa-dot-offline {
+            background: var(--text-sub);
+        }
+
+        .wa-messages {
+            flex: 1;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .wa-message {
+            max-width: 80%;
+            padding: 1rem;
+            border-radius: 1.25rem;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .wa-message.user {
+            background: var(--accent);
+            color: var(--bg-deep);
+            align-self: flex-start;
+            border-bottom-left-radius: 0.5rem;
+        }
+
+        .wa-message.bot {
+            background: var(--bg-dark);
+            color: var(--text-main);
+            align-self: flex-end;
+            border-bottom-right-radius: 0.5rem;
+            border: 1px solid rgba(0, 210, 211, 0.2);
+        }
+
+        .wa-message.bot .po-text {
+            color: var(--accent);
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        /* Scan Animation */
+        .scan-container {
+            position: relative;
+            width: 300px;
+            height: 400px;
+            margin: 2rem auto;
+            border: 2px dashed var(--accent);
+            border-radius: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .scan-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+            animation: scan 2s linear infinite;
+        }
+
+        @keyframes scan {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(200%); }
+        }
+
+        .document {
+            width: 200px;
+            height: 280px;
+            background: white;
+            border-radius: 0.5rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .document-header {
+            background: var(--accent);
+            color: var(--bg-deep);
+            padding: 0.75rem;
+            text-align: center;
+            font-weight: 600;
+            font-size: 0.875rem;
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        .document-content {
+            padding: 1rem;
+            font-size: 0.75rem;
+            color: #333;
+        }
+
+        /* Dashboard Card */
+        .dashboard-card {
+            background: var(--bg-card);
+            border-radius: 1.5rem;
+            width: 90%;
+            max-width: 800px;
+            padding: 2.5rem;
+            margin: 2rem auto;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(0, 210, 211, 0.15);
+        }
+
+        .dashboard-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2rem;
+            text-align: center;
+            color: var(--accent);
+            margin-bottom: 2rem;
+        }
+
+        .stock-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stock-item {
+            background: var(--bg-dark);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            text-align: center;
+            border: 1px solid rgba(0, 210, 211, 0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .stock-item:hover {
+            transform: translateY(-5px);
+            border-color: rgba(0, 210, 211, 0.3);
+        }
+
+        .stock-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: var(--accent);
+            margin-bottom: 0.5rem;
+            text-shadow: 0 0 15px rgba(0, 210, 211, 0.3);
+        }
+
+        .stock-label {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.875rem;
+            color: var(--text-sub);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* Counter Animation */
+        .counter {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3rem;
+            font-weight: 800;
+            text-align: center;
+            color: var(--accent);
+            margin: 2rem 0;
+            text-shadow: 0 0 25px rgba(0, 210, 211, 0.4);
+        }
+
+        /* Security Highlight */
+        .security-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2rem;
+            margin: 2rem 0;
+        }
+
+        .security-item {
+            background: var(--bg-card);
+            border-radius: 1rem;
+            padding: 1.5rem 2.5rem;
+            border-left: 4px solid var(--accent);
+            text-align: center;
+            animation: slideIn 0.5s ease forwards;
+            opacity: 0;
+        }
+
+        @keyframes slideIn {
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .security-item.stamper {
+            animation-delay: 0s;
+        }
+
+        .security-item.ai-machine {
+            animation-delay: 1.5s;
+        }
+
+        .security-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            color: var(--accent);
+            margin-bottom: 0.5rem;
+        }
+
+        .security-desc {
+            font-family: 'Inter', sans-serif;
+            color: var(--text-sub);
+            text-align: center;
+        }
+
+        /* CTA Section */
+        .cta-container {
+            position: absolute;
+            bottom: 5rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .cta-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.5rem;
+            text-align: center;
+            background: linear-gradient(135deg, var(--text-main) 0%, var(--accent) 70%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .cta-button {
+            background: linear-gradient(135deg, var(--accent) 0%, #38bdf8 100%);
+            color: var(--bg-deep);
+            border: none;
+            padding: 1.25rem 3rem;
+            border-radius: 9999px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 30px rgba(0, 210, 211, 0.4);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cta-button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 40px rgba(0, 210, 211, 0.6);
+        }
+
+        .cta-button:active {
+            transform: scale(0.98);
+        }
+
+        .cta-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: 0.5s;
+        }
+
+        .cta-button:hover::before {
+            left: 0;
+        }
+
+        /* Play Button (Circle) */
+        .play-button {
+            position: absolute;
+            bottom: 3rem;
+            left: 3rem;
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(135deg, var(--accent) 0%, #38bdf8 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(0, 210, 211, 0.4);
+            transition: all 0.3s ease;
+            opacity: 0;
+            animation: fadeIn 0.5s ease 35s forwards;
+        }
+
+        .play-button:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 30px rgba(0, 210, 211, 0.6);
+        }
+
+        .play-button::after {
+            content: '';
+            display: block;
+            width: 0;
+            height: 0;
+            border-left: 20px solid var(--bg-deep);
+            border-top: 15px solid transparent;
+            border-bottom: 15px solid transparent;
+            margin-left: 8px;
+        }
+
+        /* Progress Bar */
+        .progress-container {
+            position: absolute;
+            bottom: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent) 0%, #38bdf8 100%);
+            transition: width 0.1s linear;
+            border-radius: 2px;
+        }
+
+        /* Start Button */
+        .start-button {
+            position: absolute;
+            left: 2rem;
+            bottom: 2rem;
+            background: var(--bg-card);
+            color: var(--accent);
+            border: 1px solid var(--accent);
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            z-index: 100;
+        }
+
+        .start-button:hover {
+            background: var(--accent);
+            color: var(--bg-deep);
+        }
+
+        /* Keyframes for Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        @keyframes countUp {
+            from { content: "0"; }
+        }
+
+        @keyframes slideIn {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        /* Particle effect for extra polish */
+        .particles {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .particle {
+            position: absolute;
+            background: rgba(0, 210, 211, 0.3);
+            border-radius: 50%;
+            animation: float 20s infinite linear;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0) rotate(0deg); }
+            100% { transform: translateY(-200px) rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="video-container">
+        <div class="bg-cyan-dots"></div>
+
+        <!-- Background particles -->
+        <div class="particles" id="particles"></div>
+
+        <!-- Start Button -->
+        <div class="start-button" id="startButton">MULAI PRESENTASI (FULLSCREEN)</div>
+
+        <!-- Progress Bar -->
+        <div class="progress-container">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+
+        <!-- Scene 1: Hook -->
+        <div class="scene active" id="scene1">
+            <div class="scene-title">Kelola PO & Stok Gudang Cukup Lewat Chat WA</div>
+            <div class="scene-subtitle">Smart PO Parser - Deteksi otomatis PO dari foto Surat Jalan dengan bantuan AI</div>
+            <div class="security-container">
+                <span class="badge badge-success">&lt; 3 Detik</span>
+                <span class="badge badge-accent">100% Akurat</span>
+            </div>
+        </div>
+
+        <!-- Scene 2: WhatsApp Chat + Scan -->
+        <div class="scene" id="scene2">
+            <div class="scene-highlight">Kirim Foto Surat Jalan → PO Terbentuk Otomatis</div>
+            <div class="scene-subtitle">Bot AI membaca foto, mengekstrak data PO, dan membuat transaksi stok secara otomatis</div>
+
+            <div class="wa-container" id="waContainer">
+                <div class="wa-header">
+                    <div class="wa-dot"></div>
+                    <div class="wa-dot-offline" style="margin-left: auto;"></div>
+                    <span style="font-family: 'Orbitron', sans-serif; color: var(--text-main); font-size: 0.875rem;">Supplier Semen Gresik</span>
+                </div>
+                <div class="wa-messages" id="waMessages">
+                    <div class="wa-message user">
+                        STOK SEMEN 50KG<br>
+                                <span style="font-size: 0.75rem;">Qty: 500 sak | No:SJ/2026/12/001</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="scan-container" id="scanContainer">
+                <div class="document">
+                    <div class="document-header">SURAT JALAN</div>
+                    <div class="document-content" id="documentContent">
+                        No: SJ/2026/12/001<br>
+                        Tanggal: 16/12/2026<br>
+                        Supplier: Semen Gresik<br>
+                        Barang: Semen 50kg<br>
+                        Qty: 500 sak<br>
+                        <br>
+                        <div style="color: var(--accent); font-weight: 600; margin-top: 1rem;">✓ DIVERIFIKASI<br>PO Created Successfully!</div>
+                    </div>
+                </div>
+                <div class="scan-line"></div>
+            </div>
+        </div>
+
+        <!-- Scene 3: Dashboard -->
+        <div class="scene" id="scene3">
+            <div class="dashboard-card">
+                <div class="dashboard-title">Satu Layar Pantau PO & Mutasi Stok</div>
+
+                <div class="counter" id="stockCounter">365.00 <span style="font-size: 1rem; color: var(--text-sub);">sak</span></div>
+
+                <div class="stock-grid">
+                    <div class="stock-item">
+                        <div class="stock-value" id="stockValue1">1.245</div>
+                        <div class="stock-label">PO Terbuka</div>
+                    </div>
+                    <div class="stock-item">
+                        <div class="stock-value" id="stockValue2">89</div>
+                        <div class="stock-label">Stok Gudang</div>
+                    </div>
+                    <div class="stock-item">
+                        <div class="stock-value" id="stockValue3">365</div>
+                        <div class="stock-label">Material Out</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scene 4: Security + AI -->
+        <div class="scene" id="scene4">
+            <div class="scene-title">8 Lapis Pengaman Stok & 3 Mesin AI</div>
+            <div class="scene-subtitle">Setiap material dilacak akurat, terlindungi oleh sistem keamanan berlapis</div>
+
+            <div class="security-container">
+                <div class="security-item stamper" id="security1">
+                    <div class="security-title">✓ Progress-Gated Issue</div>
+                    <div class="security-desc">Material hanya dikeluarkan sesuai progres fisik</div>
+                </div>
+
+                <div class="security-item stamper" id="security2">
+                    <div class="security-title">✓ Hard Lock RAB</div>
+                    <div class="security-desc">Tidak boleh PO melebihi total RAB</div>
+                </div>
+
+                <div class="security-item stamper" id="security3">
+                    <div class="security-title">✓ Auto-Posting Jurnal</div>
+                    <div class="security-desc">Setiap transaksi otomatis terjurnal</div>
+                </div>
+
+                <div class="security-item ai-machine" id="ai1">
+                    <div class="security-title">🤖 AI Vision Extraction</div>
+                    <div class="security-desc">Membaca foto Surat Jalan & Nota dengan akurat</div>
+                </div>
+
+                <div class="security-item ai-machine" id="ai2">
+                    <div class="security-title">🧠 AI Variance Analysis</div>
+                    <div class="security-desc">Mendeteksi keraguan penggunaan material</div>
+                </div>
+
+                <div class="security-item ai-machine" id="ai3">
+                    <div class="security-title">🎯 AI Predictive Stock</div>
+                    <div class="security-desc">Memprediksi kebutuhan material masa depan</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scene 5: CTA -->
+        <div class="scene" id="scene5">
+            <div class="cta-container">
+                <div class="cta-title">Siap Kelola Gudang Tanpa Perintah Rumit?</div>
+                <div class="cta-button" id="ctaButton">Masuk ke Aplikasi Smart PO</div>
+            </div>
+        </div>
+
+        <!-- Play Button (appears after video) -->
+        <div class="play-button" id="playButton"></div>
+    </div>
+
+    <script>
+        // GSAP CDN
+        const gsapScript = document.createElement('script');
+        gsapScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js';
+        document.head.appendChild(gsapScript);
+
+        let currentScene = 1;
+        const totalScenes = 5;
+        const sceneDuration = [8, 10, 10, 8, 9]; // Duration for each scene in seconds
+        let totalTime = 0;
+
+        // Calculate end times for each scene
+        const sceneEnds = sceneDuration.map((d, i) => {
+            totalTime += d;
+            return totalTime;
+        });
+
+        const progressBar = document.getElementById('progressBar');
+        const scenes = document.querySelectorAll('.scene');
+        const startButton = document.getElementById('startButton');
+        const playButton = document.getElementById('playButton');
+
+        // Create particles
+        function createParticles() {
+            const particlesContainer = document.getElementById('particles');
+            for (let i = 0; i < 20; i++) {
+                const particle = document.createElement('div');
+                particle.classList.add('particle');
+                const size = Math.random() * 4 + 2;
+                particle.style.width = size + 'px';
+                particle.style.height = size + 'px';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.top = Math.random() * 100 + '%';
+                particle.style.animationDuration = (Math.random() * 10 + 10) + 's';
+                particle.style.animationDelay = Math.random() * 5 + 's';
+                particlesContainer.appendChild(particle);
+            }
+        }
+
+        // Stock counter animation
+        function animateCounter(element, start, end, duration) {
+            let startTimestamp = null;
+            const formatNumber = (num) => {
+                return new Intl.NumberFormat('id-ID').format(Math.floor(num));
+            };
+
+            const animate = (timestamp) => {
+                if (!startTimestamp) startTimestamp = timestamp;
+                const progress = Math.min((timestamp - startTimestamp) / (duration * 1000), 1);
+                const value = start + (end - start) * progress;
+                element.textContent = formatNumber(value) + (element.textContent.includes('sak') ? '' : ' <span style="font-size: 1rem; color: var(--text-sub);">sak</span>');
+                if (progress < 1) {
+                    window.requestAnimationFrame(animate);
+                }
+            };
+            window.requestAnimationFrame(animate);
+        }
+
+        // WhatsApp message simulation
+        function simulateWhatsApp() {
+            const container = document.getElementById('waContainer');
+            const messages = document.getElementById('waMessages');
+
+            // User message appears
+            setTimeout(() => {
+                const userMsg = document.createElement('div');
+                userMsg.className = 'wa-message user';
+                userMsg.innerHTML = 'STOK SEMEN 50KG<br><span style="font-size: 0.75rem;">Qty: 500 sak | No:SJ/2026/12/001</span>';
+                messages.appendChild(userMsg);
+
+                // Wait for scroll
+                container.scrollTop = container.scrollHeight;
+
+                // Bot response after 1s
+                setTimeout(() => {
+                    const botMsg = document.createElement('div');
+                    botMsg.className = 'wa-message bot';
+                    botMsg.innerHTML = '<div class="po-text">PO Terbentuk</div><div style="font-size: 0.75rem; margin-top: 0.25rem;">No: PO/2026/12/045</div><div style="font-size: 0.75rem;">Material: Semen Gresik 50kg - 500 sak</div>';
+                    messages.appendChild(botMsg);
+                    container.scrollTop = container.scrollHeight;
+
+                    // Update document
+                    setTimeout(() => {
+                        const docContent = document.getElementById('documentContent');
+                        docContent.innerHTML = 'No: SJ/2026/12/001<br>Tanggal: 16/12/2026<br>Supplier: Semen Gresik<br>Barang: Semen 50kg<br>Qty: 500 sak<br><br><div style="color: var(--accent); font-weight: 600; margin-top: 1rem;">✓ DIVERIFIKASI<br>PO Created Successfully!</div>';
+                    }, 800);
+                }, 1000);
+            }, 500);
+        }
+
+        // Main video timeline
+        function startVideo() {
+            startButton.style.opacity = '0';
+            startButton.style.pointerEvents = 'none';
+
+            let startTime = null;
+            const totalDuration = 45; // Total video duration in seconds
+
+            function updateProgress(timestamp) {
+                if (!startTime) startTime = timestamp;
+                const elapsed = (timestamp - startTime) / 1000;
+                const progress = (elapsed / totalDuration) * 100;
+                progressBar.style.width = Math.min(progress, 100) + '%';
+
+                // Update scene based on elapsed time
+                scenes.forEach((scene, index) => {
+                    const end = sceneEnds[index];
+                    if (elapsed >= (index === 0 ? 0 : sceneEnds[index - 1]) && elapsed < end) {
+                        scene.classList.add('active');
+                    } else {
+                        scene.classList.remove('active');
+                    }
+                });
+
+                // Scene-specific animations
+                if (elapsed >= 0 && elapsed < 8 && !window.scene2Started) {
+                    window.scene2Started = true;
+                    simulateWhatsApp();
+                }
+
+                if (elapsed >= 18 && elapsed < 28 && !window.counterAnimated) {
+                    window.counterAnimated = true;
+                    animateCounter(document.getElementById('stockCounter'), 0, 365.00, 2);
+                }
+
+                if (elapsed >= 28 && elapsed < 36) {
+                    // Security items appear one by one
+                    if (elapsed >= 28.5 && !window.security1) { document.getElementById('security1').style.animation = 'slideIn 0.5s ease forwards'; window.security1 = true; }
+                    if (elapsed >= 29 && !window.security2) { document.getElementById('security2').style.animation = 'slideIn 0.5s ease 0.3s forwards'; window.security2 = true; }
+                    if (elapsed >= 29.5 && !window.security3) { document.getElementById('security3').style.animation = 'slideIn 0.5s ease 0.6s forwards'; window.security3 = true; }
+                    if (elapsed >= 30 && !window.ai1) { document.getElementById('ai1').style.animation = 'slideIn 0.5s ease 0.9s forwards'; window.ai1 = true; }
+                    if (elapsed >= 30.5 && !window.ai2) { document.getElementById('ai2').style.animation = 'slideIn 0.5s ease 1.2s forwards'; window.ai2 = true; }
+                    if (elapsed >= 31 && !window.ai3) { document.getElementById('ai3').style.animation = 'slideIn 0.5s ease 1.5s forwards'; window.ai3 = true; }
+                }
+
+                if (elapsed >= 36 && elapsed < 45) {
+                    playButton.style.opacity = '1';
+                }
+
+                if (elapsed < totalDuration) {
+                    requestAnimationFrame(updateProgress);
+                } else {
+                    playButton.style.opacity = '1';
+                }
+            }
+
+            requestAnimationFrame(updateProgress);
+        }
+
+        // Event listeners
+        startButton.addEventListener('click', () => {
+            // Request fullscreen
+            if (document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen();
+            } else if (document.body.requestFullscreen) {
+                document.body.requestFullscreen();
+            }
+            startVideo();
+            createParticles();
+        });
+
+        playButton.addEventListener('click', () => {
+            if (document.fullscreenElement) {
+                document.exitFullscreen();
+            }
+            location.reload();
+        });
+
+        // Preload GSAP
+        gsapScript.onload = function() {
+            console.log('GSAP loaded');
+        };
+    </script>
+</body>
+</html>

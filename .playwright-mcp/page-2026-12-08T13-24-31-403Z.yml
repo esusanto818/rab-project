@@ -1,0 +1,601 @@
+- generic [active] [ref=e1]:
+  - navigation [ref=e2]:
+    - generic [ref=e3]:
+      - generic [ref=e4]:
+        - generic [ref=e5]: R
+        - generic [ref=e6]:
+          - generic [ref=e7]: RAB-PROJECT
+          - generic [ref=e8]: "Smart ERP for Contractors: Zero-Manual Accounting, AI-Driven Insights"
+      - generic [ref=e9]:
+        - link "Dashboard" [ref=e10] [cursor=pointer]:
+          - /url: "#dashboard"
+        - link "Fitur" [ref=e11] [cursor=pointer]:
+          - /url: "#features"
+        - link "AI Features" [ref=e12] [cursor=pointer]:
+          - /url: "#ai"
+        - link "Modul" [ref=e13] [cursor=pointer]:
+          - /url: "#modules"
+        - link "Perbandingan" [ref=e14] [cursor=pointer]:
+          - /url: "#comparison"
+        - link "Kontak" [ref=e15] [cursor=pointer]:
+          - /url: "#contact"
+      - link "Login" [ref=e16] [cursor=pointer]:
+        - /url: login.php
+  - generic [ref=e18]:
+    - generic [ref=e19]:
+      - generic [ref=e20]: "ERP Konstruksi Modern: Auto-Posting Jurnal Akuntansi & Analisa Proyek Berbasis AI"
+      - heading "Stop Kebocoran Material. Mulai AI Monitoring Real-time." [level=1] [ref=e22]
+      - paragraph [ref=e23]:
+        - text: Sistem ERP
+        - strong [ref=e24]: khusus kontraktor
+        - text: dengan kontrol material berbasis progres,
+        - strong [ref=e25]: AI Task Breakdown
+        - text: ","
+        - strong [ref=e26]: AI Variance Analysis
+        - text: ", auto-posting jurnal, dan financial reporting terintegrasi."
+      - link "Lihat Dashboard" [ref=e28] [cursor=pointer]:
+        - /url: "#dashboard"
+      - generic [ref=e29]:
+        - generic [ref=e30]:
+          - generic [ref=e31]: 100%
+          - generic [ref=e32]: Auto-Posting Jurnal
+        - generic [ref=e33]:
+          - generic [ref=e34]: 8+
+          - generic [ref=e35]: Kontrol Bisnis Ketat
+        - generic [ref=e36]:
+          - generic [ref=e37]: AI
+          - generic [ref=e38]: Task & Variance
+    - generic [ref=e41]:
+      - generic [ref=e42]: RAB-PROJECT Dashboard
+      - generic [ref=e47]:
+        - generic [ref=e48]:
+          - generic [ref=e49]: Total Budget RAB
+          - generic [ref=e50]: Rp 1.009.400.000
+        - generic [ref=e51]:
+          - generic [ref=e52]: Material Out
+          - generic [ref=e53]: Rp 242.850.000
+        - generic [ref=e54]:
+          - generic [ref=e55]: Sisa Budget
+          - generic [ref=e56]: Rp 766.550.000
+        - generic [ref=e57]:
+          - generic [ref=e58]: Penyerapan
+          - generic [ref=e59]: 24.06%
+      - generic [ref=e60]:
+        - generic [ref=e61]: 🎯 AI Milestone Terdekat
+        - generic [ref=e62]:
+          - generic [ref=e63]: 📅 Pembersihan Akhir & Serah Terima - 2026-10-31
+          - generic [ref=e64]: ⛏️ Pekerjaan Tanah dan Pondasi - 2026-11-01
+  - generic [ref=e69]:
+    - generic [ref=e70]:
+      - generic [ref=e71]: DASHBOARD MONITORING
+      - heading "Satu Layar untuk Semua Keputusan" [level=2] [ref=e72]
+      - paragraph [ref=e73]: Dashboard eksekutif real-time yang menggabungkan financial aging, profitabilitas, monitoring material, dan AI milestone dalam satu tampilan.
+    - generic [ref=e74]:
+      - generic [ref=e75]:
+        - heading "FINANCIAL AGING ANALYSIS" [level=3] [ref=e76]
+        - table [ref=e77]:
+          - rowgroup [ref=e78]:
+            - row [ref=e79]:
+              - columnheader "Kategori" [ref=e80]
+              - columnheader "<30 Hari" [ref=e81]
+              - columnheader "31-60" [ref=e82]
+              - columnheader "61-90" [ref=e83]
+              - columnheader ">90" [ref=e84]
+              - columnheader "Total" [ref=e85]
+          - rowgroup [ref=e86]:
+            - row [ref=e87]:
+              - cell "Piutang (AR) 3 invoice outstanding" [ref=e88]:
+                - text: Piutang (AR)
+                - generic [ref=e89]: 3 invoice outstanding
+              - cell "265.000.000" [ref=e90]
+              - cell "0" [ref=e91]
+              - cell "0" [ref=e92]
+              - cell "0" [ref=e93]
+              - cell "265.000.000" [ref=e94]
+            - row [ref=e95]:
+              - cell "Hutang (AP) 1 invoice outstanding" [ref=e96]:
+                - text: Hutang (AP)
+                - generic [ref=e97]: 1 invoice outstanding
+              - cell "274.336.500" [ref=e98]
+              - cell "0" [ref=e99]
+              - cell "0" [ref=e100]
+              - cell "0" [ref=e101]
+              - cell "274.336.500" [ref=e102]
+            - row [ref=e103]:
+              - cell "Netto (AR-AP)" [ref=e104]
+              - cell "-9.336.500" [ref=e105]
+              - cell "0" [ref=e106]
+              - cell "0" [ref=e107]
+              - cell "0" [ref=e108]
+              - cell "-9.336.500" [ref=e109]
+        - generic [ref=e110]: Umur dihitung dari tanggal invoice, per 2026-12-08
+      - generic [ref=e111]:
+        - heading "PROFITABILITAS PROYEK (MARGIN)" [level=3] [ref=e112]
+        - table [ref=e113]:
+          - rowgroup [ref=e114]:
+            - row [ref=e115]:
+              - columnheader "Proyek" [ref=e116]
+              - columnheader "Kontrak" [ref=e117]
+              - columnheader "Spent" [ref=e118]
+              - columnheader "Margin %" [ref=e119]
+          - rowgroup [ref=e120]:
+            - row [ref=e121]:
+              - cell "Renovasi Gedung Kantor Pusat" [ref=e122]
+              - cell "Rp 1.250.000.000" [ref=e123]
+              - cell "Rp 1.150.000.000" [ref=e124]
+              - cell "8.0%" [ref=e125]
+            - row [ref=e126]:
+              - cell "Pembangunan Ruko Grand Blok C" [ref=e127]
+              - cell "Rp 900.000.000" [ref=e128]
+              - cell "Rp 320.000.000" [ref=e129]
+              - cell "64.4%" [ref=e130]
+            - row [ref=e131]:
+              - cell "Pembangunan Gudang Logistik Sidoarjo" [ref=e132]
+              - cell "Rp 900.000.000" [ref=e133]
+              - cell "Rp 0" [ref=e134]
+              - cell "100.0%" [ref=e135]
+            - row [ref=e136]:
+              - cell "Gedung Wisma A - Surabaya" [ref=e137]
+              - cell "Rp 150.000.000" [ref=e138]
+              - cell "Rp 0" [ref=e139]
+              - cell "100.0%" [ref=e140]
+    - generic [ref=e141]:
+      - heading "RINCIAN PENGGUNAAN MATERIAL OUT PROYEK" [level=3] [ref=e142]
+      - table [ref=e144]:
+        - rowgroup [ref=e145]:
+          - row [ref=e146]:
+            - columnheader "Nama / Kode Material" [ref=e147]
+            - columnheader "Satuan" [ref=e148]
+            - columnheader "Budget Qty" [ref=e149]
+            - columnheader "Total Budget" [ref=e150]
+            - columnheader "Material Out" [ref=e151]
+            - columnheader "Total Realisasi" [ref=e152]
+            - columnheader "Sisa Qty" [ref=e153]
+            - columnheader "% Terpakai" [ref=e154]
+            - columnheader "Status" [ref=e155]
+        - rowgroup [ref=e156]:
+          - row [ref=e157]:
+            - cell "Cat Tembok Exterior 20Kg MAT-CAT-05" [ref=e158]:
+              - text: Cat Tembok Exterior 20Kg
+              - generic [ref=e159]: MAT-CAT-05
+            - cell "Pail" [ref=e160]
+            - cell "170,00" [ref=e161]
+            - cell "Rp 144.500.000" [ref=e162]
+            - cell "120,00" [ref=e163]
+            - cell "Rp 102.000.000" [ref=e164]
+            - cell "50,00" [ref=e165]
+            - cell "70.59%" [ref=e166]
+            - cell "ON_TRACK" [ref=e167]
+          - row [ref=e168]:
+            - cell "Keramik 60x60 Polished MAT-KRM-07" [ref=e169]:
+              - text: Keramik 60x60 Polished
+              - generic [ref=e170]: MAT-KRM-07
+            - cell "Dus" [ref=e171]
+            - cell "450,00" [ref=e172]
+            - cell "Rp 83.250.000" [ref=e173]
+            - cell "440,00" [ref=e174]
+            - cell "Rp 81.400.000" [ref=e175]
+            - cell "10,00" [ref=e176]
+            - cell "97.78%" [ref=e177]
+            - cell "WARNING" [ref=e178]
+          - row [ref=e179]:
+            - cell "Semen Semen Gresik 50kg MAT-SMC-01" [ref=e180]:
+              - text: Semen Semen Gresik 50kg
+              - generic [ref=e181]: MAT-SMC-01
+            - cell "Sak" [ref=e182]
+            - cell "3.800,00" [ref=e183]
+            - cell "Rp 258.400.000" [ref=e184]
+            - cell "775,00" [ref=e185]
+            - cell "Rp 52.700.000" [ref=e186]
+            - cell "3.025,00" [ref=e187]
+            - cell "20.39%" [ref=e188]
+            - cell "ON_TRACK" [ref=e189]
+  - generic [ref=e191]:
+    - generic [ref=e192]:
+      - generic [ref=e193]: FITUR UNGGULAN
+      - heading "8 Senjata Pertahanan Proyek Anda" [level=2] [ref=e194]
+      - paragraph [ref=e195]: Bukan sekadar pencatat data — RAB-PROJECT adalah sistem pertahanan finansial & operasional.
+    - generic [ref=e196]:
+      - generic [ref=e197]:
+        - generic [ref=e198]: 🛡️
+        - heading "Progress-Gated Issue" [level=3] [ref=e199]
+        - paragraph [ref=e200]: Gudang diblokir otomatis mengeluarkan material jika melebihi batas progres fisik & pembayaran klien.
+      - generic [ref=e201]:
+        - generic [ref=e202]: 🔒
+        - heading "Plafon Ketat" [level=3] [ref=e203]
+        - paragraph [ref=e204]: Total RAB dilarang keras melebihi Nilai Kontrak. Penambahan wajib isi alasan addendum.
+      - generic [ref=e205]:
+        - generic [ref=e206]: 🧠
+        - heading "AI Variance Analysis" [level=3] [ref=e207]
+        - paragraph [ref=e208]: Deteksi otomatis deviasi % Pemakaian vs % Progres dengan flag NORMAL / WASPADA / KRITIS.
+      - generic [ref=e209]:
+        - generic [ref=e210]: 💱
+        - heading "Multi-Currency" [level=3] [ref=e211]
+        - paragraph [ref=e212]: RAB dalam USD, PO dalam IDR? Sistem konversi otomatis dengan kurs anggaran terkunci.
+      - generic [ref=e213]:
+        - generic [ref=e214]: 📉
+        - heading "Purchase Planning" [level=3] [ref=e215]
+        - paragraph [ref=e216]: Hitung otomatis sisa perlu beli = RAB − PO. Centang item, klik "Buat PO".
+      - generic [ref=e217]:
+        - generic [ref=e218]: 📒
+        - heading "Auto-Posting Jurnal" [level=3] [ref=e219]
+        - paragraph [ref=e220]: Setiap transaksi otomatis menjurnal dengan atomic transaction. Stok & keuangan 100% sinkron.
+      - generic [ref=e221]:
+        - generic [ref=e222]: 🔄
+        - heading "Material Left Over" [level=3] [ref=e223]
+        - paragraph [ref=e224]: Retur sisa material otomatis mengurangi WIP & menambah stok gudang (FIFO).
+      - generic [ref=e225]:
+        - generic [ref=e226]: 🧾
+        - heading "Auto-Invoice Termin" [level=3] [ref=e227]
+        - paragraph [ref=e228]: Tagihan DP/Termin di-generate otomatis berdasarkan task yang diverifikasi Auditor.
+  - generic [ref=e230]:
+    - generic [ref=e231]:
+      - generic [ref=e232]: ARTIFICIAL INTELLIGENCE
+      - heading "3 Fitur AI yang Mengubah Cara Kerja" [level=2] [ref=e233]
+      - paragraph [ref=e234]: Bukan sekadar dashboard — RAB-PROJECT memiliki AI yang bekerja untuk Anda 24/7.
+    - generic [ref=e235]:
+      - generic [ref=e236]:
+        - generic [ref=e237]: 🤖
+        - heading "AI Task Breakdown" [level=3] [ref=e238]
+        - paragraph [ref=e239]: Otomatis memecah lingkup proyek menjadi sub-task dengan jadwal realistis berdasarkan definisi & rentang tanggal.
+        - generic [ref=e240]:
+          - generic [ref=e241]: "📋 Contoh Output AI:"
+          - generic [ref=e242]:
+            - generic [ref=e243]: 🏗️ Pekerjaan Persiapan → 2026-10-21
+            - generic [ref=e244]: ⛏️ Pekerjaan Tanah & Pondasi → 2026-10-25
+            - generic [ref=e245]: 🏢 Struktur Kolom & Balok → 2026-11-02
+        - generic [ref=e246]: → Hemat 80% waktu planning
+      - generic [ref=e247]:
+        - generic [ref=e248]: 📊
+        - heading "AI Variance Analysis" [level=3] [ref=e249]
+        - paragraph [ref=e250]: Analisis otomatis selisih biaya & jadwal dengan label risiko (LOW/MEDIUM/HIGH/CRITICAL) + rekomendasi mitigasi.
+        - generic [ref=e251]:
+          - generic [ref=e252]: 🔍 AI Cost & Schedule Variance
+          - generic [ref=e253]: "RISK: LOW"
+          - generic [ref=e254]: Proyek menunjukkan efisiensi biaya sangat baik. Realisasi aktual Rp 37.500.000 dari anggaran Rp 150.000.000, menghasilkan sisa anggaran (favorable variance) sebesar Rp 112.500.000.
+          - generic [ref=e255]: "Rekomendasi: Lakukan audit kualitas (QC) secara ketat dan tinjau ulang sisa ruang lingkup pekerjaan."
+        - generic [ref=e256]: → Deteksi masalah sebelum terjadi
+      - generic [ref=e257]:
+        - generic [ref=e258]: 🎯
+        - heading "AI Milestone Prediction" [level=3] [ref=e259]
+        - paragraph [ref=e260]: Prediksi milestone terdekat 14 hari ke depan berdasarkan progres, jadwal, dan historis proyek sejenis.
+        - generic [ref=e261]:
+          - generic [ref=e262]: "📅 Milestone Terdekat:"
+          - generic [ref=e263]:
+            - generic [ref=e264]:
+              - generic [ref=e265]: Pembersihan Akhir & Serah Terima
+              - generic [ref=e266]: Gedung Wisma A - Surabaya
+              - generic [ref=e267]: 2026-10-31
+            - generic [ref=e268]:
+              - generic [ref=e269]: Pekerjaan Tanah dan Pondasi
+              - generic [ref=e270]: Pembangunan Gudang MERR
+              - generic [ref=e271]: 2026-11-01
+        - generic [ref=e272]: → Tidak ada deadline terlewat
+  - generic [ref=e274]:
+    - generic [ref=e275]:
+      - generic [ref=e276]: MODUL KEUANGAN LENGKAP
+      - heading "Dari Jurnal Otomatis hingga Laporan Keuangan" [level=2] [ref=e277]
+      - paragraph [ref=e278]: Auto-posting jurnal untuk setiap transaksi, fiscal config yang dapat dikustomisasi, dan laporan keuangan real-time.
+    - generic [ref=e279]:
+      - heading "FISCAL CONFIG — AUTO POSTING RULES" [level=3] [ref=e280]
+      - table [ref=e282]:
+        - rowgroup [ref=e283]:
+          - row [ref=e284]:
+            - columnheader "Rule Code" [ref=e285]
+            - columnheader "Nama Rule" [ref=e286]
+            - columnheader "Debit" [ref=e287]
+            - columnheader "Kredit" [ref=e288]
+            - columnheader "Status" [ref=e289]
+        - rowgroup [ref=e290]:
+          - row [ref=e291]:
+            - cell "ISSUE_PROJECT" [ref=e292]
+            - cell "Issue material ke proyek" [ref=e293]
+            - cell "1700 - WIP Proyek" [ref=e294]
+            - cell "1500 - Persediaan" [ref=e295]
+            - cell "Aktif" [ref=e296]
+          - row [ref=e297]:
+            - cell "WIP_RELEASE" [ref=e298]
+            - cell "Pelepasan WIP ke HPP" [ref=e299]
+            - cell "5100 - Beban Pokok" [ref=e300]
+            - cell "1700 - WIP Proyek" [ref=e301]
+            - cell "Aktif" [ref=e302]
+          - row [ref=e303]:
+            - cell "PROJECT_INVOICE" [ref=e304]
+            - cell "Tagihan Termin Proyek" [ref=e305]
+            - cell "1200 - Piutang Usaha" [ref=e306]
+            - cell "4300 - Pendapatan" [ref=e307]
+            - cell "Aktif" [ref=e308]
+          - row [ref=e309]:
+            - cell "PRJ_PAY_AR" [ref=e310]
+            - cell "Pembayaran Termin" [ref=e311]
+            - cell "1111 - Bank BCA" [ref=e312]
+            - cell "1200 - Piutang Usaha" [ref=e313]
+            - cell "Aktif" [ref=e314]
+          - row [ref=e315]:
+            - cell "GRN_RCV" [ref=e316]
+            - cell "Penerimaan Barang (GRN)" [ref=e317]
+            - cell "1500 - Persediaan" [ref=e318]
+            - cell "2600 - GRN Clearing" [ref=e319]
+            - cell "Aktif" [ref=e320]
+      - generic [ref=e321]: ✓ 25+ rule auto-posting siap pakai untuk konstruksi
+    - generic [ref=e322]:
+      - generic [ref=e323]:
+        - heading "📊 NERACA — PERIODE 2026-12" [level=3] [ref=e324]
+        - generic [ref=e325]:
+          - generic [ref=e326]:
+            - generic [ref=e327]: ASET
+            - generic [ref=e328]:
+              - generic [ref=e329]:
+                - generic [ref=e330]: 1112 - Bank Mandiri
+                - generic [ref=e331]: Rp 750.000.000
+              - generic [ref=e332]:
+                - generic [ref=e333]: 1200 - Piutang Usaha
+                - generic [ref=e334]: Rp 15.000.000
+              - generic [ref=e335]:
+                - generic [ref=e336]: 1500 - Persediaan
+                - generic [ref=e337]: Rp 24.000.000
+              - generic [ref=e338]:
+                - generic [ref=e339]: 1700 - WIP Proyek
+                - generic [ref=e340]: Rp 16.828.000
+              - generic [ref=e341]:
+                - generic [ref=e342]: Total Aset
+                - generic [ref=e343]: Rp 805.828.000
+          - generic [ref=e344]:
+            - generic [ref=e345]: LIABILITAS
+            - generic [ref=e346]:
+              - generic [ref=e347]:
+                - generic [ref=e348]: 2600 - GRN Clearing
+                - generic [ref=e349]: Rp 234.350.000
+              - generic [ref=e350]:
+                - generic [ref=e351]: Total Liabilitas
+                - generic [ref=e352]: Rp 234.350.000
+          - generic [ref=e353]:
+            - generic [ref=e354]: EKUITAS
+            - generic [ref=e355]:
+              - generic [ref=e356]:
+                - generic [ref=e357]: Laba Kumulatif
+                - generic [ref=e358]: Rp 571.478.000
+              - generic [ref=e359]:
+                - generic [ref=e360]: Total Ekuitas
+                - generic [ref=e361]: Rp 571.478.000
+          - generic [ref=e362]:
+            - generic [ref=e363]:
+              - generic [ref=e364]: Total Liabilitas + Ekuitas
+              - generic [ref=e365]: Rp 805.828.000
+            - generic [ref=e366]: ✓ BALANCE
+      - generic [ref=e367]:
+        - heading "📈 LAPORAN LABA RUGI" [level=3] [ref=e368]
+        - generic [ref=e369]:
+          - generic [ref=e370]:
+            - generic [ref=e371]: PENDAPATAN
+            - generic [ref=e372]:
+              - generic [ref=e373]:
+                - generic [ref=e374]: 4300 - Pendapatan Proyek
+                - generic [ref=e375]: Rp 765.000.000
+              - generic [ref=e376]:
+                - generic [ref=e377]: Total Pendapatan
+                - generic [ref=e378]: Rp 765.000.000
+          - generic [ref=e379]:
+            - generic [ref=e380]: BEBAN
+            - generic [ref=e381]:
+              - generic [ref=e382]:
+                - generic [ref=e383]: 5100 - Beban Pokok
+                - generic [ref=e384]: Rp 193.522.000
+              - generic [ref=e385]:
+                - generic [ref=e386]: Total Beban
+                - generic [ref=e387]: Rp 193.522.000
+          - generic [ref=e388]:
+            - generic [ref=e389]:
+              - generic [ref=e390]: LABA BERSIH
+              - generic [ref=e391]: Rp 571.478.000
+            - generic [ref=e392]:
+              - generic [ref=e393]: 💰 Margin Bersih
+              - generic [ref=e394]: 74.7% — Sangat sehat untuk industri konstruksi
+  - generic [ref=e396]:
+    - generic [ref=e397]:
+      - generic [ref=e398]: MODUL LENGKAP
+      - heading "12+ Modul Terintegrasi" [level=2] [ref=e399]
+      - paragraph [ref=e400]: Satu sistem untuk seluruh siklus hidup proyek konstruksi.
+    - generic [ref=e401]:
+      - generic [ref=e402]:
+        - generic [ref=e403]: 🏗️
+        - heading "Master Proyek" [level=3] [ref=e404]
+        - paragraph [ref=e405]: Setup proyek, klien, PIC, lokasi, budget, plafon kontrak, cadangan, PPN, retensi, DP minimum.
+      - generic [ref=e406]:
+        - generic [ref=e407]: 📊
+        - heading "RAB Material" [level=3] [ref=e408]
+        - paragraph [ref=e409]: Entry RAB dengan validasi plafon ketat, manajemen cadangan, wajib alasan addendum.
+      - generic [ref=e410]:
+        - generic [ref=e411]: 🤖
+        - heading "AI Task Breakdown" [level=3] [ref=e412]
+        - paragraph [ref=e413]: Otomatis pecah lingkup proyek jadi sub-task dengan jadwal realistis.
+      - generic [ref=e414]:
+        - generic [ref=e415]: 📦
+        - heading "Purchase Order" [level=3] [ref=e416]
+        - paragraph [ref=e417]: PO dengan validasi kuota RAB + toleransi, multi-currency, PPN otomatis.
+      - generic [ref=e418]:
+        - generic [ref=e419]: 📉
+        - heading "Purchase Planning" [level=3] [ref=e420]
+        - paragraph [ref=e421]: Hitung otomatis sisa perlu beli = RAB − PO. Centang & buat PO dalam 1 klik.
+      - generic [ref=e422]:
+        - generic [ref=e423]: 🏭
+        - heading "Warehouse (WMS)" [level=3] [ref=e424]
+        - paragraph [ref=e425]: GRN, Issue Material, Stock Opname, Transfer, Retur Supplier — semua dengan auto-posting.
+      - generic [ref=e426]:
+        - generic [ref=e427]: 📝
+        - heading "SPK (Surat Perintah Kerja)" [level=3] [ref=e428]
+        - paragraph [ref=e429]: Alokasi kuota material per mandor/subkon dengan progress-gated issue.
+      - generic [ref=e430]:
+        - generic [ref=e431]: 📸
+        - heading "Progress Proyek" [level=3] [ref=e432]
+        - paragraph [ref=e433]: Laporan progres lapangan + foto, verifikasi Auditor HO, update % progres real-time.
+      - generic [ref=e434]:
+        - generic [ref=e435]: 🧾
+        - heading "Invoice Termin" [level=3] [ref=e436]
+        - paragraph [ref=e437]: Auto-generate invoice dari task/progres, PPN, faktur pajak, monitoring jatuh tempo.
+      - generic [ref=e438]:
+        - generic [ref=e439]: 💰
+        - heading "Pembayaran" [level=3] [ref=e440]
+        - paragraph [ref=e441]: Terima pembayaran klien, alokasi ke invoice, deposit otomatis, AI variance analysis.
+      - generic [ref=e442]:
+        - generic [ref=e443]: 🔄
+        - heading "Material Left Over" [level=3] [ref=e444]
+        - paragraph [ref=e445]: Retur sisa material dari lapangan, kurangi WIP, tambah stok gudang (FIFO).
+      - generic [ref=e446]:
+        - generic [ref=e447]: 📒
+        - heading "Financial Report" [level=3] [ref=e448]
+        - paragraph [ref=e449]: Neraca, Laba Rugi, Cash Flow, PPN Report — semua real-time & balance otomatis.
+  - generic [ref=e451]:
+    - generic [ref=e452]:
+      - generic [ref=e453]: PERBANDINGAN
+      - heading "Mengapa Bukan ERP Lain?" [level=2] [ref=e454]
+      - paragraph [ref=e455]: ERP generik butuh kustomisasi mahal. App PM tidak punya kontrol material. RAB-PROJECT dirancang khusus untuk kontraktor.
+    - table [ref=e457]:
+      - rowgroup [ref=e458]:
+        - row [ref=e459]:
+          - columnheader "Fitur" [ref=e460]
+          - columnheader "RAB-PROJECT" [ref=e461]
+          - columnheader "ERP Generik (Odoo/SAP)" [ref=e462]
+          - columnheader "App PM (Trello/Asana)" [ref=e463]
+      - rowgroup [ref=e464]:
+        - row [ref=e465]:
+          - cell "Kontrol Issue vs Progres" [ref=e466]
+          - cell "✓ Progress-Gated" [ref=e467]
+          - cell "⚠ Kustomisasi" [ref=e468]
+          - cell "✗ Tidak ada" [ref=e469]
+        - row [ref=e470]:
+          - cell "Plafon Kontrak Ketat" [ref=e471]
+          - cell "✓ Hard Lock" [ref=e472]
+          - cell "⚠ Setup manual" [ref=e473]
+          - cell "✗ Tidak ada" [ref=e474]
+        - row [ref=e475]:
+          - cell "AI Task Breakdown" [ref=e476]
+          - cell "✓ Otomatis" [ref=e477]
+          - cell "✗ Tidak ada" [ref=e478]
+          - cell "✗ Tidak ada" [ref=e479]
+        - row [ref=e480]:
+          - cell "AI Variance Analysis" [ref=e481]
+          - cell "✓ + Rekomendasi" [ref=e482]
+          - cell "⚠ Angka mentah" [ref=e483]
+          - cell "✗ Tidak ada" [ref=e484]
+        - row [ref=e485]:
+          - cell "Akuntansi Konstruksi" [ref=e486]
+          - cell "✓ Auto-Posting" [ref=e487]
+          - cell "⚠ Mapping COA" [ref=e488]
+          - cell "✗ Tidak ada" [ref=e489]
+        - row [ref=e490]:
+          - cell "Fokus Industri" [ref=e491]
+          - cell "🎯 Konstruksi ID" [ref=e492]
+          - cell "🌐 Umum" [ref=e493]
+          - cell "🌐 Umum" [ref=e494]
+  - generic [ref=e496]:
+    - generic [ref=e497]:
+      - generic [ref=e498]: KEMAMPUAN SISTEM
+      - heading "Dibangun untuk Efisiensi Nyata" [level=2] [ref=e499]
+    - generic [ref=e500]:
+      - generic [ref=e501]:
+        - generic [ref=e502]: 🛡️
+        - heading "Pencegahan Kebocoran" [level=3] [ref=e503]
+        - paragraph [ref=e504]: Dengan progress-gated issue
+      - generic [ref=e505]:
+        - generic [ref=e506]: ⚡
+        - heading "Laporan Real-time" [level=3] [ref=e507]
+        - paragraph [ref=e508]: Hemat waktu vs bulanan
+      - generic [ref=e509]:
+        - generic [ref=e510]: 📒
+        - heading "100% Auto-Posting" [level=3] [ref=e511]
+        - paragraph [ref=e512]: Jurnal akurat & atomic
+      - generic [ref=e513]:
+        - generic [ref=e514]: 🤖
+        - heading "80% Lebih Cepat" [level=3] [ref=e515]
+        - paragraph [ref=e516]: AI task breakdown
+    - generic [ref=e517]:
+      - heading "💼 Cocok Untuk:" [level=3] [ref=e518]
+      - generic [ref=e519]:
+        - generic [ref=e520]:
+          - generic [ref=e521]: ✓
+          - generic [ref=e522]: Kontraktor bangunan & sipil (pemula hingga menengah)
+        - generic [ref=e523]:
+          - generic [ref=e524]: ✓
+          - generic [ref=e525]: Kontraktor MEP & interior yang butuh kontrol material ketat
+        - generic [ref=e526]:
+          - generic [ref=e527]: ✓
+          - generic [ref=e528]: Developer perumahan & apartemen skala kecil-menengah
+        - generic [ref=e529]:
+          - generic [ref=e530]: ✓
+          - generic [ref=e531]: Manajemen proyek multi-site yang butuh visibilitas real-time
+  - generic [ref=e534]:
+    - generic [ref=e535]: 🎯 KOMITMEN & FOKUS KAMI
+    - blockquote [ref=e536]:
+      - paragraph [ref=e537]: "\"RAB-PROJECT dibangun dari pengalaman langsung menghadapi tantangan manajemen proyek di lapangan. Kami tidak menjual janji kosong. Sistem ini dirancang dengan logika bisnis yang ketat untuk memastikan setiap rupiah budget terpantau, setiap material teraccountability, dan setiap progres terverifikasi. Fokus kami adalah memberikan Anda alat pertahanan finansial yang andal sejak hari pertama penggunaan.\""
+      - generic [ref=e538]: — Tim Pengembang RAB-PROJECT
+  - generic [ref=e542]:
+    - heading "Siap Hentikan Kebocoran & Mulai AI Monitoring?" [level=2] [ref=e543]
+    - paragraph [ref=e544]: Akses sistem sekarang untuk melihat langsung bagaimana RAB-PROJECT bisa menyelamatkan margin proyek Anda.
+    - link "Hubungi Tim Sales" [ref=e546] [cursor=pointer]:
+      - /url: mailto:eddy.dev1302@gmail.com
+    - generic [ref=e549]:
+      - generic [ref=e550]:
+        - generic [ref=e551]: ✓
+        - text: Setup cepat (1-2 minggu)
+      - generic [ref=e552]:
+        - generic [ref=e553]: ✓
+        - text: Training included
+      - generic [ref=e554]:
+        - generic [ref=e555]: ✓
+        - text: Support lokal Indonesia
+      - generic [ref=e556]:
+        - generic [ref=e557]: ✓
+        - text: Data migration gratis
+  - contentinfo [ref=e558]:
+    - generic [ref=e559]:
+      - generic [ref=e560]:
+        - generic [ref=e561]:
+          - generic [ref=e562]:
+            - generic [ref=e563]: R
+            - generic [ref=e564]:
+              - generic [ref=e565]: RAB-PROJECT
+              - generic [ref=e566]: Construction ERP + AI
+          - paragraph [ref=e567]: Sistem manajemen proyek konstruksi terintegrasi dengan AI khusus untuk kontraktor Indonesia.
+        - generic [ref=e568]:
+          - heading "Produk" [level=4] [ref=e569]
+          - list [ref=e570]:
+            - listitem [ref=e571]:
+              - link "Dashboard" [ref=e572] [cursor=pointer]:
+                - /url: "#dashboard"
+            - listitem [ref=e573]:
+              - link "AI Features" [ref=e574] [cursor=pointer]:
+                - /url: "#ai"
+            - listitem [ref=e575]:
+              - link "Modul" [ref=e576] [cursor=pointer]:
+                - /url: "#modules"
+            - listitem [ref=e577]:
+              - link "Keuangan" [ref=e578] [cursor=pointer]:
+                - /url: "#financial"
+            - listitem [ref=e579]:
+              - link "Perbandingan" [ref=e580] [cursor=pointer]:
+                - /url: "#comparison"
+        - generic [ref=e581]:
+          - heading "Modul Utama" [level=4] [ref=e582]
+          - list [ref=e583]:
+            - listitem [ref=e584]: RAB Material
+            - listitem [ref=e585]: Purchase Order
+            - listitem [ref=e586]: Warehouse (WMS)
+            - listitem [ref=e587]: Progress & Invoice
+            - listitem [ref=e588]: AI Variance Analysis
+            - listitem [ref=e589]: Financial Report
+        - generic [ref=e590]:
+          - heading "Kontak" [level=4] [ref=e591]
+          - list [ref=e592]:
+            - listitem [ref=e593]: 📧 eddy.dev1302@gmail.com
+            - listitem [ref=e594]: 💬 +62 812-3178-8177
+            - listitem [ref=e595]: 📍 Sidoarjo, Indonesia
+      - generic [ref=e596]:
+        - generic [ref=e597]: © 2026 RAB-PROJECT. All rights reserved.
+        - generic [ref=e598]:
+          - link "Privacy" [ref=e599] [cursor=pointer]:
+            - /url: "#"
+          - link "Terms" [ref=e600] [cursor=pointer]:
+            - /url: "#"
+          - link "Support" [ref=e601] [cursor=pointer]:
+            - /url: "#"

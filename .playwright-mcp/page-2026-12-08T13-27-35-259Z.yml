@@ -1,0 +1,351 @@
+- generic [active] [ref=f2e1]:
+  - banner [ref=f2e2]:
+    - generic [ref=f2e4]:
+      - generic [ref=f2e5]:
+        - link [ref=f2e6] [cursor=pointer]:
+          - /url: dashboard.php
+          - img "Logo" [ref=f2e7]
+        - list [ref=f2e8]:
+          - listitem [ref=f2e9]:
+            - link "I. MASTER" [ref=f2e10] [cursor=pointer]:
+              - /url: "#"
+          - listitem [ref=f2e11]:
+            - link "II. PURCHASE" [ref=f2e12] [cursor=pointer]:
+              - /url: "#"
+          - listitem [ref=f2e13]:
+            - link "III. INVENTORY" [ref=f2e14] [cursor=pointer]:
+              - /url: "#"
+          - listitem [ref=f2e15]:
+            - link "IV. ACCOUNTING" [ref=f2e16] [cursor=pointer]:
+              - /url: "#"
+          - listitem [ref=f2e17]:
+            - link "V. PROYEK" [ref=f2e18] [cursor=pointer]:
+              - /url: "#"
+          - listitem [ref=f2e19]:
+            - link "VI. UTILITY" [ref=f2e20] [cursor=pointer]:
+              - /url: "#"
+      - generic [ref=f2e21]:
+        - button "☀️" [ref=f2e22] [cursor=pointer]
+        - generic [ref=f2e23]:
+          - text: "User:"
+          - strong [ref=f2e24]: eddy
+        - link "Logout" [ref=f2e25] [cursor=pointer]:
+          - /url: logout.php
+  - main [ref=f2e26]:
+    - generic [ref=f2e27]:
+      - generic [ref=f2e28]:
+        - heading "RAB-PROJECT MONITORING DASHBOARD" [level=1] [ref=f2e29]
+        - paragraph [ref=f2e30]: Monitoring Proyek, Arus Kas, Inventory & Profitabilitas Real-time
+      - generic [ref=f2e31]:
+        - generic [ref=f2e32]: "Filter Proyek:"
+        - combobox "Filter Proyek:" [ref=f2e33]:
+          - option "-- Semua Proyek --" [selected]
+          - option "Gedung Wisma A - Surabaya"
+          - option "Pembangunan Gedung Perkantoran Surabaya"
+          - option "Pembangunan Gudang Logistik"
+          - option "Pembangunan Gudang Logistik Sidoarjo"
+          - option "Pembangunan Gudang MERR"
+          - option "Pembangunan Jembatan Desa"
+          - option "Pembangunan Ruko Grand Blok C"
+          - option "Renovasi Gedung Kantor Pusat"
+          - option "Renovasi Jembatan & Akses Jalan Tambak"
+          - option "test-001"
+    - tablist [ref=f2e34]:
+      - button "Ringkasan Proyek" [ref=f2e35] [cursor=pointer]
+      - button "Keuangan" [ref=f2e36] [cursor=pointer]
+      - button "Material & RAB" [ref=f2e37] [cursor=pointer]
+    - generic [ref=f2e38]:
+      - generic [ref=f2e39]:
+        - generic [ref=f2e40]:
+          - heading "🩺 Kesehatan Proyek (Progres vs Pemakaian Biaya)" [level=2] [ref=f2e41]
+          - generic [ref=f2e42]: Klik kartu untuk analisis AI | Status = gap biaya (WASPADA >= 10, KRITIS >= 25), indeks biaya CPI (<0.9 / <0.8), jadwal, dan hasil AI terakhir
+        - generic [ref=f2e43]:
+          - 'generic "Budget Rp 450.000.000 | Biaya Rp 0 (Material Rp 0, Pengeluaran Rp 0, Subkon Rp 0) | Waktu terpakai 100% | Lewat jadwal 115 hari | AI terakhir: HIGH (2026-11-29 17:40:23.377905) | Alasan status: Melewati tanggal selesai 115 hari; Analisis AI terakhir: risiko HIGH" [ref=f2e73] [cursor=pointer]':
+            - generic [ref=f2e74]:
+              - generic [ref=f2e75]: 🏗️ Renovasi Jembatan & Akses Jalan Tambak
+              - generic [ref=f2e76]: 🔴 KRITIS • AI
+            - generic [ref=f2e77]:
+              - generic [ref=f2e78]: "Progres: 0%"
+              - generic [ref=f2e79]: "Pemakaian: 0%"
+              - generic [ref=f2e80]: "Gap: 0"
+          - 'generic "Budget Rp 850.000.000 | Biaya Rp 0 (Material Rp 0, Pengeluaran Rp 0, Subkon Rp 0) | Waktu terpakai 100% | Lewat jadwal 161 hari | Alasan status: Melewati tanggal selesai 161 hari; Biaya kemungkinan belum tercatat (pemakaian jauh di bawah progres)" [ref=f2e84] [cursor=pointer]':
+            - generic [ref=f2e85]:
+              - generic [ref=f2e86]: 🏢 Pembangunan Gudang Logistik Sidoarjo
+              - generic [ref=f2e87]: 🔴 KRITIS
+            - generic [ref=f2e88]:
+              - generic [ref=f2e89]: "Progres: 33%"
+              - generic [ref=f2e90]: "Pemakaian: 0%"
+              - generic [ref=f2e91]: "Gap: -33"
+          - 'generic "Budget Rp 850.000.000 | Biaya Rp 0 (Material Rp 0, Pengeluaran Rp 0, Subkon Rp 0) | Waktu terpakai 100% | Lewat jadwal 69 hari | Alasan status: Melewati tanggal selesai 69 hari; Biaya kemungkinan belum tercatat (pemakaian jauh di bawah progres)" [ref=f2e96] [cursor=pointer]':
+            - generic [ref=f2e97]:
+              - generic [ref=f2e98]: 🏘️ Pembangunan Ruko Grand Blok C
+              - generic [ref=f2e99]: 🔴 KRITIS
+            - generic [ref=f2e100]:
+              - generic [ref=f2e101]: "Progres: 45%"
+              - generic [ref=f2e102]: "Pemakaian: 0%"
+              - generic [ref=f2e103]: "Gap: -45"
+          - 'generic "Budget Rp 1.200.000.000 | Biaya Rp 210.350.000 (Material Rp 210.350.000, Pengeluaran Rp 0, Subkon Rp 0) | CPI 5.25 | Waktu terpakai 100% | Lewat jadwal 190 hari | Alasan status: Melewati tanggal selesai 190 hari; Biaya kemungkinan belum tercatat (pemakaian jauh di bawah progres)" [ref=f2e108] [cursor=pointer]':
+            - generic [ref=f2e109]:
+              - generic [ref=f2e110]: 🏭 Renovasi Gedung Kantor Pusat
+              - generic [ref=f2e111]: 🔴 KRITIS
+            - generic [ref=f2e112]:
+              - generic [ref=f2e113]: "Progres: 92%"
+              - generic [ref=f2e114]: "Pemakaian: 18%"
+              - generic [ref=f2e115]: "Gap: -74"
+          - 'generic "Budget Rp 100.000.000 | Biaya Rp 0 (Material Rp 0, Pengeluaran Rp 0, Subkon Rp 0) | Waktu terpakai 100% | Lewat jadwal 38 hari | Alasan status: Melewati tanggal selesai 38 hari; Biaya kemungkinan belum tercatat (pemakaian jauh di bawah progres)" [ref=f2e121] [cursor=pointer]':
+            - generic [ref=f2e122]:
+              - generic [ref=f2e123]: 🏠 Gedung Wisma A - Surabaya
+              - generic [ref=f2e124]: 🔴 KRITIS
+            - generic [ref=f2e125]:
+              - generic [ref=f2e126]: "Progres: 78%"
+              - generic [ref=f2e127]: "Pemakaian: 0%"
+              - generic [ref=f2e128]: "Gap: -78"
+          - 'generic "Budget Rp 1.250.000.000 | Biaya Rp 0 (Material Rp 0, Pengeluaran Rp 0, Subkon Rp 0) | Waktu terpakai 100% | Lewat jadwal 8 hari | Alasan status: Melewati tanggal selesai 8 hari" [ref=f2e133] [cursor=pointer]':
+            - generic [ref=f2e134]:
+              - generic [ref=f2e135]: 🏗️ Pembangunan Gedung Perkantoran Surabaya
+              - generic [ref=f2e136]: 🟡 WASPADA
+            - generic [ref=f2e137]:
+              - generic [ref=f2e138]: "Progres: 0%"
+              - generic [ref=f2e139]: "Pemakaian: 0%"
+              - generic [ref=f2e140]: "Gap: 0"
+          - 'generic "Budget Rp 100.000.000 | Biaya Rp 0 (Material Rp 0, Pengeluaran Rp 0, Subkon Rp 0) | Waktu terpakai 89.2% | Alasan status: Biaya kemungkinan belum tercatat (pemakaian jauh di bawah progres)" [ref=f2e144] [cursor=pointer]':
+            - generic [ref=f2e145]:
+              - generic [ref=f2e146]: 🏢 Pembangunan Gudang MERR
+              - generic [ref=f2e147]: 🟡 WASPADA
+            - generic [ref=f2e148]:
+              - generic [ref=f2e149]: "Progres: 36%"
+              - generic [ref=f2e150]: "Pemakaian: 0%"
+              - generic [ref=f2e151]: "Gap: -36"
+        - generic [ref=f2e157]:
+          - generic [ref=f2e158]:
+            - generic [ref=f2e159]: 🧠 AI Recommendation
+            - generic [ref=f2e160]: "RISK: HIGH"
+            - generic [ref=f2e161]: Gemini • cache
+            - generic [ref=f2e162]: "2026-11-29 17:40:23.377905 • log #131"
+            - button "Analisis Ulang" [ref=f2e163] [cursor=pointer]
+          - generic [ref=f2e164]: "Renovasi Jembatan & Akses Jalan Tambak: Proyek mengalami anomali data kritis dengan progres 0% dan biaya Rp 0 padahal penagihan sudah 100%, terlambat 106 hari, serta piutang jatuh tempo Rp 250 juta."
+          - generic [ref=f2e165]: Proyek berada pada risiko tinggi karena telah melewati tanggal selesai selama 106 hari dengan 8 task terlambat (terlama task Persiapan & Mobilisasi hingga 244 hari). Terjadi anomali data di mana penagihan proyek telah tercatat 100% (Rp 454.545.454,54), namun progres fisik tercatat 0% dan akumulasi biaya masih Rp 0, yang mengindikasikan adanya keterlambatan input data operasional di ERP atau ketidaksesuaian laporan lapangan. Selain itu, terdapat piutang klien jatuh tempo sebesar Rp 250.000.000 yang mengancam arus kas proyek.
+          - generic [ref=f2e166]: Tindakan yang disarankan
+          - list [ref=f2e167]:
+            - listitem [ref=f2e168]: Lakukan verifikasi lapangan dan perbarui status progres fisik serta 8 task terlambat pada modul Project Progress.
+            - listitem [ref=f2e169]: Input seluruh dokumen realisasi biaya, pemakaian material, dan pengeluaran proyek yang belum tercatat di ERP.
+            - listitem [ref=f2e170]: Lakukan eskalasi dan tindakan penagihan segera kepada klien untuk menagih piutang jatuh tempo senilai Rp 250.000.000.
+            - listitem [ref=f2e171]: Ajukan addendum perpanjangan waktu atau mitigasi denda keterlambatan proyek yang sudah terlewat 106 hari.
+            - listitem [ref=f2e172]: Lakukan stock opname gudang proyek dan audit administrasi lapangan untuk memastikan keabsahan aset dan pekerjaan.
+          - generic [ref=f2e173]: Perlu dikonfirmasi
+          - list [ref=f2e174]:
+            - listitem [ref=f2e175]: Apakah pengerjaan fisik jembatan dan jalan di lapangan sebenarnya sudah berjalan atau selesai mengingat penagihan sudah 100%?
+            - listitem [ref=f2e176]: Mengapa seluruh biaya operasional (material, subkon, pengeluaran) masih tercatat Rp 0 di sistem ERP?
+            - listitem [ref=f2e177]: Apakah sudah ada kesepakatan tertulis/addendum waktu dengan klien terkait keterlambatan 106 hari ini untuk menghindari denda?
+          - generic [ref=f2e178]: Temuan sistem (4)
+          - generic [ref=f2e179]:
+            - generic [ref=f2e180]: Melewati tanggal selesai
+            - generic [ref=f2e181]: Tanggal selesai terlewat 106 hari, progres 0%.
+          - generic [ref=f2e182]:
+            - generic [ref=f2e183]: Piutang klien jatuh tempo
+            - generic [ref=f2e184]: 2 tagihan senilai Rp 250.000.000 sudah lewat jatuh tempo.
+          - generic [ref=f2e185]:
+            - generic [ref=f2e186]: Progres belum diperbarui
+            - generic [ref=f2e187]: Progres tercatat 0% padahal waktu terpakai 100%. Gap dan status kesehatan tidak dapat dipercaya sampai progres diisi.
+          - generic [ref=f2e188]:
+            - generic [ref=f2e189]: 8 task terlambat
+            - generic [ref=f2e190]: "Terlama: Persiapan dan Mobilisasi (244 hari)."
+      - generic [ref=f2e45]:
+        - generic [ref=f2e46]:
+          - heading "⚡ Action Center (Butuh Tindakan)" [level=2] [ref=f2e48]
+          - list [ref=f2e49]:
+            - listitem "Lewat tanggal selesai, belum Selesai" [ref=f2e191]:
+              - generic [ref=f2e192]:
+                - text: Task Proyek Terlambat
+                - generic [ref=f2e193]: Lewat tanggal selesai, belum Selesai
+              - generic [ref=f2e194]: "45"
+            - listitem "Qty RAB belum seluruhnya dipesan lewat PO" [ref=f2e195]:
+              - generic [ref=f2e196]:
+                - text: Baris RAB Material Belum di-PO
+                - generic [ref=f2e197]: Qty RAB belum seluruhnya dipesan lewat PO
+              - generic [ref=f2e198]: "62"
+            - listitem "Sudah dikirim, belum diselesaikan (ganti barang / kredit)" [ref=f2e199]:
+              - generic [ref=f2e200]:
+                - text: Retur Supplier Belum Diselesaikan
+                - generic [ref=f2e201]: Sudah dikirim, belum diselesaikan (ganti barang / kredit)
+              - generic [ref=f2e202]: "3"
+            - listitem "Sudah mulai, tetapi belum ada issue material" [ref=f2e203]:
+              - generic [ref=f2e204]:
+                - text: Proyek Berjalan Belum Ada Pengeluaran Material
+                - generic [ref=f2e205]: Sudah mulai, tetapi belum ada issue material
+              - generic [ref=f2e206]: "6"
+            - listitem "Belum ada termin yang diterbitkan" [ref=f2e207]:
+              - generic [ref=f2e208]:
+                - text: Proyek Berjalan Belum Ditagih
+                - generic [ref=f2e209]: Belum ada termin yang diterbitkan
+              - generic [ref=f2e210]: "2"
+            - listitem "Invoice ber-PPN (keluaran & masukan) tanpa nomor faktur pajak" [ref=f2e211]:
+              - generic [ref=f2e212]:
+                - text: Faktur Pajak Belum Diisi
+                - generic [ref=f2e213]: Invoice ber-PPN (keluaran & masukan) tanpa nomor faktur pajak
+              - generic [ref=f2e214]: "1"
+            - listitem [ref=f2e215]: ✔ 8 indikator lain aman
+        - generic [ref=f2e51]:
+          - heading "🎯 Milestone Task Proyek (14 Hari & Terlambat)" [level=2] [ref=f2e53]
+          - generic [ref=f2e54]:
+            - generic [ref=f2e216]:
+              - generic [ref=f2e217]:
+                - generic [ref=f2e218]: Pekerjaan Persiapan dan Pengukuran
+                - generic [ref=f2e219]: Renovasi Gedung Kantor Pusat
+              - generic [ref=f2e220]:
+                - generic [ref=f2e221]: 2025-11-15
+                - generic [ref=f2e222]: Belum Mulai - Terlambat 388 hari
+            - generic [ref=f2e223]:
+              - generic [ref=f2e224]:
+                - generic [ref=f2e225]: Pekerjaan Struktur dan Dinding
+                - generic [ref=f2e226]: Renovasi Gedung Kantor Pusat
+              - generic [ref=f2e227]:
+                - generic [ref=f2e228]: 2025-12-31
+                - generic [ref=f2e229]: Belum Mulai - Terlambat 342 hari
+            - generic [ref=f2e230]:
+              - generic [ref=f2e231]:
+                - generic [ref=f2e232]: Pekerjaan Persiapan dan Perizinan
+                - generic [ref=f2e233]: Pembangunan Gudang Logistik Sidoarjo
+              - generic [ref=f2e234]:
+                - generic [ref=f2e235]: 2026-01-25
+                - generic [ref=f2e236]: Belum Mulai - Terlambat 317 hari
+            - generic [ref=f2e237]:
+              - generic [ref=f2e238]:
+                - generic [ref=f2e239]: Pekerjaan Instalasi Plambing dan Sanitasi
+                - generic [ref=f2e240]: Renovasi Gedung Kantor Pusat
+              - generic [ref=f2e241]:
+                - generic [ref=f2e242]: 2026-01-31
+                - generic [ref=f2e243]: Belum Mulai - Terlambat 311 hari
+            - generic [ref=f2e244]:
+              - generic [ref=f2e245]:
+                - generic [ref=f2e246]: Pekerjaan Tanah dan Pondasi
+                - generic [ref=f2e247]: Pembangunan Gudang Logistik Sidoarjo
+              - generic [ref=f2e248]:
+                - generic [ref=f2e249]: 2026-02-20
+                - generic [ref=f2e250]: Belum Mulai - Terlambat 291 hari
+            - generic [ref=f2e251]:
+              - generic [ref=f2e252]:
+                - generic [ref=f2e253]: Pekerjaan Lantai
+                - generic [ref=f2e254]: Renovasi Gedung Kantor Pusat
+              - generic [ref=f2e255]:
+                - generic [ref=f2e256]: 2026-03-15
+                - generic [ref=f2e257]: Belum Mulai - Terlambat 268 hari
+            - generic [ref=f2e258]:
+              - generic [ref=f2e259]:
+                - generic [ref=f2e260]: Persiapan dan Mobilisasi
+                - generic [ref=f2e261]: Renovasi Jembatan & Akses Jalan Tambak
+              - generic [ref=f2e262]:
+                - generic [ref=f2e263]: 2026-03-30
+                - generic [ref=f2e264]: Belum Mulai - Terlambat 253 hari
+            - generic [ref=f2e265]:
+              - generic [ref=f2e266]:
+                - generic [ref=f2e267]: Pekerjaan Struktur Utama
+                - generic [ref=f2e268]: Pembangunan Gudang Logistik Sidoarjo
+              - generic [ref=f2e269]:
+                - generic [ref=f2e270]: 2026-04-10
+                - generic [ref=f2e271]: Belum Mulai - Terlambat 242 hari
+            - generic [ref=f2e272]:
+              - generic [ref=f2e273]:
+                - generic [ref=f2e274]: Pekerjaan Pembongkaran
+                - generic [ref=f2e275]: Renovasi Jembatan & Akses Jalan Tambak
+              - generic [ref=f2e276]:
+                - generic [ref=f2e277]: 2026-04-15
+                - generic [ref=f2e278]: Belum Mulai - Terlambat 237 hari
+            - generic [ref=f2e279]:
+              - generic [ref=f2e280]:
+                - generic [ref=f2e281]: Pekerjaan Pengecatan Eksterior
+                - generic [ref=f2e282]: Renovasi Gedung Kantor Pusat
+              - generic [ref=f2e283]:
+                - generic [ref=f2e284]: 2026-04-30
+                - generic [ref=f2e285]: Belum Mulai - Terlambat 222 hari
+            - generic [ref=f2e286]:
+              - generic [ref=f2e287]:
+                - generic [ref=f2e288]: Pekerjaan Rangka dan Penutup Atap
+                - generic [ref=f2e289]: Pembangunan Gudang Logistik Sidoarjo
+              - generic [ref=f2e290]:
+                - generic [ref=f2e291]: 2026-05-05
+                - generic [ref=f2e292]: Belum Mulai - Terlambat 217 hari
+            - generic [ref=f2e293]:
+              - generic [ref=f2e294]:
+                - generic [ref=f2e295]: Pekerjaan Tanah dan Drainase
+                - generic [ref=f2e296]: Renovasi Jembatan & Akses Jalan Tambak
+              - generic [ref=f2e297]:
+                - generic [ref=f2e298]: 2026-05-10
+                - generic [ref=f2e299]: Belum Mulai - Terlambat 212 hari
+      - generic [ref=f2e56]:
+        - heading "📊 Profitabilitas Proyek (Biaya Riil vs Tertagih)" [level=2] [ref=f2e58]
+        - table [ref=f2e60]:
+          - rowgroup [ref=f2e61]:
+            - row [ref=f2e62]:
+              - columnheader "Proyek" [ref=f2e63]
+              - columnheader "Progres" [ref=f2e64]
+              - columnheader "Kontrak (DPP)" [ref=f2e65]
+              - columnheader "Tertagih (DPP)" [ref=f2e66]
+              - columnheader "Biaya Riil" [ref=f2e67]
+              - columnheader "Biaya/Kontrak" [ref=f2e68]
+              - columnheader "Margin" [ref=f2e69]
+          - rowgroup [ref=f2e70]:
+            - row [ref=f2e300]:
+              - cell "Renovasi Gedung Kantor Pusat" [ref=f2e301]
+              - cell "92%" [ref=f2e302]
+              - cell "Rp 1.250.000.000" [ref=f2e303]
+              - cell "Rp 375.000.000" [ref=f2e304]
+              - cell "Rp 210.350.000" [ref=f2e305]
+              - cell "16.8%" [ref=f2e306]
+              - cell "43.9%" [ref=f2e307]
+            - row [ref=f2e308]:
+              - cell "Pembangunan Ruko Grand Blok C" [ref=f2e309]
+              - cell "45%" [ref=f2e310]
+              - cell "Rp 900.000.000" [ref=f2e311]
+              - cell "Rp 0" [ref=f2e312]
+              - cell "Rp 0" [ref=f2e313]
+              - cell "0.0%" [ref=f2e314]
+              - cell "-" [ref=f2e315]
+            - row [ref=f2e316]:
+              - cell "Pembangunan Gedung Perkantoran Surabaya" [ref=f2e317]
+              - cell "0%" [ref=f2e318]
+              - cell "Rp 1.300.000.000" [ref=f2e319]
+              - cell "Rp 0" [ref=f2e320]
+              - cell "Rp 0" [ref=f2e321]
+              - cell "0.0%" [ref=f2e322]
+              - cell "-" [ref=f2e323]
+            - row [ref=f2e324]:
+              - cell "Renovasi Jembatan & Akses Jalan Tambak" [ref=f2e325]
+              - cell "0%" [ref=f2e326]
+              - cell "Rp 454.545.455" [ref=f2e327]
+              - cell "Rp 454.545.455" [ref=f2e328]
+              - cell "Rp 0" [ref=f2e329]
+              - cell "0.0%" [ref=f2e330]
+              - cell "100.0%" [ref=f2e331]
+            - row [ref=f2e332]:
+              - cell "Pembangunan Gudang MERR" [ref=f2e333]
+              - cell "36%" [ref=f2e334]
+              - cell "Rp 150.000.000" [ref=f2e335]
+              - cell "Rp 150.000.000" [ref=f2e336]
+              - cell "Rp 0" [ref=f2e337]
+              - cell "0.0%" [ref=f2e338]
+              - cell "100.0%" [ref=f2e339]
+            - row [ref=f2e340]:
+              - cell "Gedung Wisma A - Surabaya" [ref=f2e341]
+              - cell "78%" [ref=f2e342]
+              - cell "Rp 150.000.000" [ref=f2e343]
+              - cell "Rp 37.500.000" [ref=f2e344]
+              - cell "Rp 0" [ref=f2e345]
+              - cell "0.0%" [ref=f2e346]
+              - cell "100.0%" [ref=f2e347]
+            - row [ref=f2e348]:
+              - cell "Pembangunan Gudang Logistik" [ref=f2e349]
+              - cell "100%" [ref=f2e350]
+              - cell "Rp 2.150.000.000" [ref=f2e351]
+              - cell "Rp 0" [ref=f2e352]
+              - cell "Rp 0" [ref=f2e353]
+              - cell "0.0%" [ref=f2e354]
+              - cell "-" [ref=f2e355]
+            - row [ref=f2e356]:
+              - cell "Pembangunan Gudang Logistik Sidoarjo" [ref=f2e357]
+              - cell "33%" [ref=f2e358]
+              - cell "Rp 900.000.000" [ref=f2e359]
+              - cell "Rp 315.000.000" [ref=f2e360]
+              - cell "Rp 0" [ref=f2e361]
+              - cell "0.0%" [ref=f2e362]
+              - cell "100.0%" [ref=f2e363]

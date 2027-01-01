@@ -1,0 +1,1677 @@
+mentById('btnPrintReceipt');
+    var closeButton = document.getElementById('btnCloseReceipt');
+    if (printButton) {
+        printButton.onclick = function () {
+            if (printButton.disabled) return;
+            fitAiSectionForPrint();
+            window.focus();
+            window.print();
+        };
+    }
+    if (closeButton) {
+        closeButton.onclick = function () {
+            window.close();
+            window.setTimeout(function () {
+                // Browsers may block window.close() when the page was not opened
+                // by script; provide a usable fallback instead of a dead button.
+                if (!window.closed) {
+                    if (window.history.length > 1) window.history.back();
+                    else window.location.href = '/rab-project/';
+                }
+            }, 120);
+        };
+    }
+
+    if (!paymentId) {
+        fail('ID pembayaran tidak valid.');
+        return;
+    }
+    request({ task: 'load_payment', id: paymentId }, function (err, res) {
+        if (err) {
+            fail('Gagal memuat tanda terima: ' + err.message);
+            return;
+        }
+        if (!res || !res.success || !res.data || !res.data.header) {
+            fail((res && res.message) || 'Data pembayaran tidak ditemukan.');
+            return;
+        }
+        renderReceipt(res.data);
+    });
+})();
+
+
+
+================================================================================
+FOLDER    : /home/myadmin/proyekgmn-dev/js
+NAMA FILE : project.pettycash.js
+PATH      : /home/myadmin/proyekgmn-dev/js/project.pettycash.js
+================================================================================
+Ext.onReady(function () {
+    Ext.QuickTips.init();
+    Ext.util.CSS.createStyleSheet(
+        '#pcItemGrid .x-grid3-cell-inner { white-space:normal !important; word-wrap:break-word !important; line-height:1.4 !important; padding-top:6px !important; padding-bottom:6px !important; }' +
+        '.pc-item-bar { display:flex; justify-content:space-between; align-items:center; padding:6px 8px; background:#0f172a; border:1px solid #1e293b; border-bottom:none; }' +
+        '.pc-modal-bar { display:flex; justify-content:flex-end; gap:8px; padding:10px 2px 2px 2px; border-top:1px solid #1e293b; margin-top:10px; }' +
+        '.pc-mbtn { border:none; border-radius:4px; padding:6px 14px; font-size:12px; font-weight:600; cursor:pointer; color:#ffffff; transition:background 0.15s ease; }' +
+        '.pc-mbtn-draft { background:#2563eb; } .pc-mbtn-draft:hover { background:#1d4ed8; }' +
+        '.pc-mbtn-approve { background:#16a34a; } .pc-mbtn-approve:hover { background:#15803d; }' +
+        '.pc-mbtn-danger { background:#dc2626; } .pc-mbtn-danger:hover { background:#b91c1c; }' +
+        '.pc-mbtn-cancel { background:#475569; } .pc-mbtn-cancel:hover { background:#334155; } ' +
+        'div#divMainGrid .x-panel-tbar table tr:hover, div#divMainGrid .x-panel-tbar table tr:hover td, div#divMainGrid .x-toolbar table tr:hover td { background:transparent !important; background-color:transparent !important; }',
+        'pcModalBtnStyle'
+    );
+
+    var CRD = main_url + '/php-crud/project.pettycashCRD.php';
+    var fmtRp = function (v) { return Ext.util.Format.number(parseFloat(v) || 0, '0,000.00'); };
+    var dataRecord = null;
+
+    if (document.getElementById('editorWdw')) document.getElementById('editorWdw').style.display = 'none';
+    if (document.getElementById('mainHeaderText')) document.getElementById('mainHeaderText').innerHTML = 'Petty Cash <em>Proyek</em>';
+
+    window.mainDs = mainStore = new Ext.data.JsonStore({
+        url: CRD, baseParams: { task: 'read', start: 0, limit: 100 },
+        root: 'data', totalProperty: 'totalCount', idProperty: 'id', autoLoad: true,
+        fields: [
+            { name: 'id', type: 'int' }, 'voucher_no', 'trx_date',
+            { name: 'project_id', type: 'int' }, 'project_name',
+            { name: 'task_id', type: 'int' }, 'task_name',
+            'paid_to', 'payment_method', { name: 'total_amount', type: 'float' },
+            'notes', 'status'
+        ]
+    });
+
+    var projStore = new Ext.data.JsonStore({
+        url: CRD, baseParams: { task: 'list_projects' }, root: 'data', autoLoad: true,
+        fields: [{ name: 'id', type: 'int' }, 'name', 'status']
+    });
+
+    var gridH = (typeof maxGridHeight === 'function') ? maxGridHeight(document.getElementById('divMainGrid')) : 460;
+
+    var gridMain = new Ext.grid.GridPanel({
+        store: mainStore, renderTo: 'divMainGrid', height: gridH,
+        viewConfig: { forceFit: true }, loadMask: true,
+        tbar: [
+            '->',
+            {
+                xtype: 'box',
+                autoEl: {
+                    tag: 'div',
+                    style: 'display:inline-flex;align-items:center;gap:6px;padding:2px 4px;',
+                    html: '<input id="pcSearchInput" type="text" placeholder="Cari No Voucher / Penerima / Proyek..." ' +
+                          'onkeydown="if(event.keyCode===13)pcDoSearch()" ' +
+                          'style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;padding:5px 10px;width:250px;font-size:12px;" />' +
+                          '<button type="button" class="pc-mbtn pc-mbtn-draft" style="padding:5px 12px;" onclick="pcDoSearch()">Cari</button>' +
+                          '<button type="button" class="pc-mbtn pc-mbtn-cancel" style="padding:5px 12px;" onclick="pcDoRefresh()">Refresh</button>'
+                }
+            }
+        ],
+        columns: [
+            { header: 'No. Voucher', dataIndex: 'voucher_no', width: 130 },
+            { header: 'Tanggal', dataIndex: 'trx_date', width: 95, align: 'center' },
+            { header: 'Proyek', dataIndex: 'project_name', width: 210 },
+            { header: 'Task WBS', dataIndex: 'task_name', width: 160, renderer: function (v) { return v || '-'; } },
+            { header: 'Dibayarkan Ke', dataIndex: 'paid_to', width: 150 },
+            { header: 'Metode', dataIndex: 'payment_method', width: 90, align: 'center' },
+            { header: 'Total (Rp)', dataIndex: 'total_amount', width: 130, align: 'right', renderer: function (v) { return '<b>' + fmtRp(v) + '</b>'; } },
+            { header: 'Status', dataIndex: 'status', width: 100, align: 'center', renderer: function (v) {
+                var c = v === 'Approved' ? '#4caf50' : (v === 'Dibatalkan' ? '#f44336' : '#ff9800');
+                return '<b style="color:' + c + '">' + v + '</b>';
+            }},
+            { header: 'Keterangan', dataIndex: 'notes', width: 160 },
+            {
+                header: 'Aksi', dataIndex: 'id', width: 185, align: 'center',
+                renderer: function (v, meta, r) {
+                    var st = r.get('status');
+                    var vno = Ext.util.Format.htmlEncode(r.get('voucher_no'));
+                    var btnOk = '<button type="button" onclick="pcRowApprove(' + v + ',\'' + vno + '\')" style="background:#16a34a;color:#fff;border:none;border-radius:4px;padding:4px 10px;cursor:pointer;font-size:11px;font-weight:600;line-height:1.2;">Setujui</button>';
+                    var btnNo = '<button type="button" onclick="pcRowCancel(' + v + ',\'' + vno + '\')" style="background:#dc2626;color:#fff;border:none;border-radius:4px;padding:4px 10px;cursor:pointer;font-size:11px;font-weight:600;line-height:1.2;">Batalkan</button>';
+                    if (st === 'Draft') {
+                        return '<div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;">' + btnOk + btnNo + '</div>';
+                    } else if (st === 'Approved') {
+                        return '<div style="display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;">' + btnNo + '</div>';
+                    }
+                    return '<span style="color:#64748b;font-size:11px;">-</span>';
+                }
+            }
+        ],
+        bbar: new Ext.PagingToolbar({ store: mainStore, pageSize: 100, displayInfo: true }),
+        listeners: {
+            rowclick: function (g, idx) {
+                var r = g.getStore().getAt(idx);
+                if (r) {
+                    dataRecord = r.data;
+                    if (typeof mainBtnEnable === 'function') { mainBtnEnable('#editData'); mainBtnEnable('#deleteData'); }
+                }
+            }
+        }
+    });
+
+    function openVoucherModal(rec) {
+        var isEdit = !!rec;
+        var taskStore = new Ext.data.JsonStore({
+            url: CRD, baseParams: { task: 'list_project_tasks', project_id: isEdit ? rec.get('project_id') : 0 },
+            root: 'data', autoLoad: isEdit, fields: [{ name: 'id', type: 'int' }, 'task_name']
+        });
+        var rabExpStore = new Ext.data.JsonStore({
+            url: CRD, baseParams: { task: 'list_rab_expenses', project_id: isEdit ? rec.get('project_id') : 0, task_id: isEdit ? rec.get('task_id') : 0 },
+            root: 'data', autoLoad: isEdit,
+            fields: [{ name: 'id', type: 'int' }, 'category', 'item_name', 'unit', { name: 'unit_price_plan', type: 'float' }, { name: 'remaining_amount', type: 'float' }, 'label']
+        });
+        var itemStore = new Ext.data.JsonStore({
+            url: CRD, baseParams: { task: 'load_items', id: isEdit ? rec.get('id') : 0 },
+            root: 'data', autoLoad: isEdit,
+            fields: [{ name: 'id', type: 'int' }, { name: 'budget_item_id', type: 'int' }, 'category', 'item_name', 'unit', 'description', { name: 'qty', type: 'float' }, { name: 'unit_price', type: 'float' }, { name: 'subtotal', type: 'float' }]
+        });
+
+        function recalc() {
+            var tot = 0;
+            itemStore.each(function (r) {
+                var sub = (parseFloat(r.get('qty')) || 0) * (parseFloat(r.get('unit_price')) || 0);
+                r.set('subtotal', sub); tot += sub;
+            });
+            var el = document.getElementById('pcModalTotalTxt');
+            if (el) el.innerHTML = 'Total: Rp ' + fmtRp(tot);
+        }
+        itemStore.on('load', recalc);
+        itemStore.on('update', recalc);
+        itemStore.on('remove', recalc);
+
+        var cbProj = new Ext.form.ComboBox({
+            fieldLabel: 'Proyek *', store: projStore, valueField: 'id', displayField: 'name',
+            mode: 'local', triggerAction: 'all', editable: true, forceSelection: true, anchor: '97%',
+            value: isEdit ? rec.get('project_id') : null,
+            listeners: { select: function (cb, r) {
+                var pid = r.get('id'); cbTask.clearValue();
+                taskStore.load({ params: { project_id: pid } });
+                rabExpStore.removeAll();
+                itemStore.removeAll(); recalc();
+            }}
+        });
+        var cbTask = new Ext.form.ComboBox({
+            fieldLabel: 'Task WBS *', store: taskStore, valueField: 'id', displayField: 'task_name',
+            mode: 'local', triggerAction: 'all', editable: false, forceSelection: true, anchor: '97%',
+            emptyText: '-- Pilih Task WBS terlebih dahulu --', value: isEdit ? rec.get('task_id') : null,
+            listeners: { select: function (cb, r) {
+                rabExpStore.load({ params: { project_id: cbProj.getValue(), task_id: r.get('id') } });
+                itemStore.removeAll(); recalc();
+            }}
+        });
+        var dtTrx = new Ext.form.DateField({ fieldLabel: 'Tanggal *', format: 'Y-m-d', value: isEdit ? rec.get('trx_date') : new Date(), anchor: '95%' });
+        var txtPaidTo = new Ext.form.TextField({ fieldLabel: 'Dibayarkan Ke *', emptyText: 'Mandor / Toko / Penerima', value: isEdit ? rec.get('paid_to') : '', anchor: '97%' });
+        var cbMethod = new Ext.form.ComboBox({
+            fieldLabel: 'Metode Kas', store: ['Tunai', 'Transfer Kas'], mode: 'local', triggerAction: 'all',
+            editable: false, value: isEdit ? rec.get('payment_method') : 'Tunai', anchor: '95%'
+        });
+        var txtNotes = new Ext.form.TextField({ fieldLabel: 'Keterangan', value: isEdit ? rec.get('notes') : '', anchor: '99%' });
+
+        var cbRabExp = new Ext.form.ComboBox({
+            store: rabExpStore, valueField: 'id', displayField: 'label', mode: 'local',
+            triggerAction: 'all', editable: true, forceSelection: true,
+            listeners: { select: function (cb, r) {
+                var sel = itemGrid.getSelectionModel().getSelectedCell();
+                if (!sel) return;
+                var row = itemStore.getAt(sel[0]);
+                row.set('category', r.get('category')); row.set('item_name', r.get('item_name')); row.set('unit', r.get('unit'));
+                if (!row.get('unit_price')) row.set('unit_price', r.get('unit_price_plan'));
+                recalc();
+            }}
+        });
+
+        var itemGrid = new Ext.grid.EditorGridPanel({
+            id: 'pcItemGrid', store: itemStore, height: 320, clicksToEdit: 1, columnLines: true, viewConfig: { forceFit: true },
+            columns: [
+                { header: 'Pos Biaya RAB (Non-Material) *', dataIndex: 'budget_item_id', width: 340, editor: cbRabExp,
+                  renderer: function (v, m, r) {
+                      var found = rabExpStore.getById(v);
+                      var txt = found ? found.get('label') : (r.get('item_name') ? '[' + r.get('category') + '] ' + r.get('item_name') : '-- Pilih Pos RAB --');
+                      return (found || r.get('item_name')) ? Ext.util.Format.htmlEncode(txt) : '<span style="color:#94a3b8">' + txt + '</span>';
+                  }},
+                { header: 'Uraian Pengeluaran (Multi-baris)', dataIndex: 'description', width: 320,
+                  editor: new Ext.form.TextArea({ grow: true, height: 56 }),
+                  renderer: function (v) {
+                      return v ? Ext.util.Format.htmlEncode(v).replace(/\n/g, '<br>') : '<span style="color:#64748b">Klik untuk isi uraian detail...</span>';
+                  }},
+                { header: 'Qty', dataIndex: 'qty', width: 75, align: 'right', editor: new Ext.form.NumberField({ allowNegative: false, decimalPrecision: 2 }), renderer: function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); } },
+                { header: 'Harga Satuan', dataIndex: 'unit_price', width: 125, align: 'right', editor: new Ext.form.NumberField({ allowNegative: false, decimalPrecision: 2 }), renderer: fmtRp },
+                { header: 'Subtotal', dataIndex: 'subtotal', width: 135, align: 'right', renderer: function (v) { return '<b>' + fmtRp(v) + '</b>'; } }
+            ]
+        });
+
+        function submitForm(approveNow) {
+            var items = [];
+            itemStore.each(function (r) {
+                if (r.get('budget_item_id') && r.get('qty') > 0) {
+                    items.push({ budget_item_id: r.get('budget_item_id'), description: r.get('description'), qty: r.get('qty'), unit_price: r.get('unit_price') });
+                }
+            });
+            Ext.Ajax.request({
+                url: CRD,
+                params: {
+                    task: 'save', id: isEdit ? rec.get('id') : 0,
+                    project_id: cbProj.getValue(), task_id: cbTask.getValue() || 0,
+                    trx_date: dtTrx.getRawValue(),
+                    paid_to: txtPaidTo.getValue(), payment_method: cbMethod.getValue(),
+                    notes: txtNotes.getValue(), approve_now: approveNow ? 1 : 0,
+                    items: Ext.encode(items)
+                },
+                success: function (resp) {
+                    var res = Ext.decode(resp.responseText);
+                    if (res.success) { win.close(); mainStore.reload(); Ext.Msg.alert('Sukses', res.message); }
+                    else { Ext.Msg.alert('Gagal', res.message); }
+                }
+            });
+        }
+
+        window.pcModalSubmit = function (approveNow) {
+            if (!approveNow) { submitForm(false); return; }
+            Ext.Msg.confirm('Konfirmasi Persetujuan', 'Voucher akan langsung disetujui, memotong sisa budget RAB, dan tidak dapat diubah lagi. Lanjutkan?', function (btn) {
+                if (btn === 'yes') submitForm(true);
+            });
+        };
+        window.pcModalClose = function () { if (win) win.close(); };
+        window.pcAddItemRow = function () {
+            if (!cbProj.getValue() || !cbTask.getValue()) { Ext.Msg.alert('Info', 'Pilih Proyek dan Task WBS terlebih dahulu.'); return; }
+            var Rec = itemStore.recordType;
+            itemStore.add(new Rec({ id: 0, budget_item_id: null, category: '-', item_name: '', unit: 'Unit', description: '', qty: 1, unit_price: 0, subtotal: 0 }));
+        };
+        window.pcDelItemRow = function () {
+            var cell = itemGrid.getSelectionModel().getSelectedCell();
+            if (cell) { itemStore.removeAt(cell[0]); recalc(); }
+        };
+
+        var itemBar = new Ext.BoxComponent({
+            autoEl: {
+                tag: 'div', cls: 'pc-item-bar',
+                html: '<div style="display:flex;gap:8px;">' +
+                      '<button type="button" class="pc-mbtn pc-mbtn-draft" onclick="pcAddItemRow()">+ Tambah Baris Biaya</button>' +
+                      '<button type="button" class="pc-mbtn pc-mbtn-danger" onclick="pcDelItemRow()">Hapus Baris</button>' +
+                      '</div><div id="pcModalTotalTxt" style="color:#4dd0e1;font-size:13px;font-weight:700;">Total: Rp 0.00</div>'
+            }
+        });
+
+        var btnBar = new Ext.BoxComponent({
+            autoEl: {
+                tag: 'div', cls: 'pc-modal-bar',
+                html: '<button type="button" class="pc-mbtn pc-mbtn-draft" onclick="pcModalSubmit(false)">Simpan Draft</button>' +
+                      '<button type="button" class="pc-mbtn pc-mbtn-approve" onclick="pcModalSubmit(true)">Simpan &amp; Setujui (Masuk RAB)</button>' +
+                      '<button type="button" class="pc-mbtn pc-mbtn-cancel" onclick="pcModalClose()">Batal</button>'
+            }
+        });
+
+        var win = new Ext.Window({
+            title: isEdit ? ('Edit Petty Cash: ' + rec.get('voucher_no')) : 'Buat Voucher Petty Cash Proyek',
+            width: 1160, height: 635, modal: true, layout: 'form', bodyStyle: 'padding:16px', labelWidth: 125,
+            items: [
+                { layout: 'column', border: false, items: [
+                    { columnWidth: 0.55, layout: 'form', border: false, items: [cbProj, cbTask, txtPaidTo] },
+                    { columnWidth: 0.45, layout: 'form', border: false, items: [dtTrx, cbMethod] }
+                ]},
+                txtNotes, itemBar, itemGrid, btnBar
+            ]
+        });
+        win.show();
+    }
+
+    if (document.getElementById('addData')) document.getElementById('addData').onclick = function () { openVoucherModal(null); };
+    if (document.getElementById('editData')) document.getElementById('editData').onclick = function () {
+        if (!dataRecord || dataRecord.status !== 'Draft') { Ext.Msg.alert('Info', 'Pilih transaksi Draft terlebih dahulu.'); return; }
+        openVoucherModal(gridMain.getSelectionModel().getSelected());
+    };
+    window.pcDoSearch = function () { var el = document.getElementById('pcSearchInput'); mainStore.load({ params: { query: el ? el.value : '' } }); };
+    window.pcDoRefresh = function () { mainStore.reload(); };
+    window.pcRowApprove = function (id, vno) {
+        Ext.Msg.confirm('Konfirmasi Persetujuan', 'Setujui voucher ' + vno + ', masukkan ke Terpakai Biaya RAB, dan auto-posting jurnal?', function (b) {
+            if (b !== 'yes') return;
+            Ext.Ajax.request({ url: CRD, params: { task: 'approve', id: id }, success: function (r) {
+                var d = Ext.decode(r.responseText);
+                Ext.Msg.alert(d.success ? 'Sukses' : 'Gagal', d.message);
+                mainStore.reload();
+            }});
+        });
+    };
+    window.pcRowCancel = function (id, vno) {
+        Ext.Msg.confirm('Konfirmasi Pembatalan', 'Batalkan voucher ' + vno + '?', function (b) {
+            if (b !== 'yes') return;
+            Ext.Ajax.request({ url: CRD, params: { task: 'cancel', id: id }, success: function (r) {
+                var d = Ext.decode(r.responseText);
+                Ext.Msg.alert(d.success ? 'Informasi' : 'Gagal', d.message);
+                mainStore.reload();
+            }});
+        });
+    };
+    if (document.getElementById('deleteData')) {
+        document.getElementById('deleteData').onclick = function () {
+            if (!dataRecord) { Ext.Msg.alert('Info', 'Pilih transaksi terlebih dahulu.'); return; }
+            window.pcRowCancel(dataRecord.id, dataRecord.voucher_no);
+        };
+    }
+    if (typeof editDataDisable === 'function') editDataDisable();
+    if (typeof mainBtnDisable === 'function') mainBtnDisable('#deleteData');
+
+    (function bindTopSearchQ() {
+        var qEl = document.getElementById('q');
+        if (!qEl || qEl._qBound) return;
+        qEl._qBound = true;
+        var tmr = null;
+        var doFilter = function () {
+            var v = (qEl.value || '').trim();
+            mainStore.baseParams.query = v;
+            mainStore.load({ params: { start: 0, limit: 100, query: v } });
+        };
+        qEl.addEventListener('keyup', function (e) {
+            if (e.key === 'Enter' || e.keyCode === 13) { clearTimeout(tmr); doFilter(); return; }
+            clearTimeout(tmr); tmr = setTimeout(doFilter, 300);
+        });
+    })();
+});
+
+
+================================================================================
+FOLDER    : /home/myadmin/proyekgmn-dev/js
+NAMA FILE : project.progress.js
+PATH      : /home/myadmin/proyekgmn-dev/js/project.progress.js
+================================================================================
+/*
+  Document      : project.progress.js?v=20261222c
+  Description   : Progress Proyek (level proyek). Grid utama = daftar proyek dengan indikator progress terverifikasi vs biaya
+                  (Earned Value sederhana); klik baris -> panel detail di bawah grid (angka EVM + riwayat klaim + tombol aksi).
+                  Alur: lapangan mengajukan klaim (persen + bukti) -> orang LAIN memverifikasi / menolak -> baru projects.progress berubah.
+                  Nilai hasil  = Budget (x kurs anggaran) x progress terverifikasi
+                  Biaya aktual = pemakaian material (issue PROJECT) + biaya non-material
+                  Indeks biaya = Nilai hasil / Biaya aktual (kuning < 0,90; merah < 0,80 -- ambang dari server)
+  Backend       : /rab-project/dev/php-crud/project.progressCRD.php
+  [NEW 2026-10-13 #2] Dialog Lapor Progress memakai gaya gelap (tombol Ajukan / Batal kini terbaca) + unggah bukti foto / PDF
+                  (maks 5 file x 5 MB) + isian teks (no. BAP). Tombol Verifikasi mengikuti flag server allow_self_verify;
+                  untuk klaim milik sendiri tampil keterangan 'verifikasi oleh pengguna lain'.
+  [NEW 2026-10-13] Tombol '+ Lapor Progress' di panel detail (selain ikon Add di toolbar); tombol Verifikasi / Tolak / Batalkan
+                  muncul di baris klaim berstatus Diajukan. Edit / Hapus sengaja dinonaktifkan (klaim tidak boleh diubah: jejak audit).
+*/
+
+Ext.onReady(function () {
+    Ext.QuickTips.init();
+    // [NEW] gaya dialog gelap (sama dengan dialog Konfirmasi Dikirim di Warehouse Issuing) agar tombol & field terbaca
+    /* [CSS-UNIFIED] Style dipindahkan ke css/app-theme.css */
+
+    // CSS Tombol Ikon Aksi Satu Baris
+    /* [CSS-UNIFIED] Style dipindahkan ke css/app-theme.css */
+
+    document.getElementById("mainHeaderText").innerHTML = "Progress <em>Proyek</em>";
+
+    var APP_BASE_URL = window.APP_BASE_URL || '/';
+  var CRD = APP_BASE_URL + 'php-crud/project.progressCRD.php';
+    var ACCESS_REPORT = 2;      // lapor / batalkan klaim
+    var ACCESS_VERIFY = 3;
+    var ACCESS_RESET  = 4;
+    var dataRecord = null;      // baris proyek terpilih
+    var currentUserId = 0;      // dari list_log (untuk aturan pelapor != pemverifikasi)
+    var allowSelfVerify = false; // dari list_log: bila true, pelapor boleh memverifikasi klaimnya sendiri (uji coba)
+    var thresholds = { yellow: 0.9, red: 0.8 };
+
+    function getFormAccess() {
+        return (typeof formAccess !== 'undefined') ? formAccess : (window.formAccess || 0);
+    }
+    function enc(v) { return Ext.util.Format.htmlEncode(v == null ? '' : v); }
+    function ymd(d) {
+        var m = d.getMonth() + 1, dd = d.getDate();
+        return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (dd < 10 ? '0' + dd : dd);
+    }
+    function fmtAmt(v) { return Ext.util.Format.number(v || 0, '0,000.00'); }
+    function fmtCpi(v) { return (v === null || v === undefined) ? '-' : Ext.util.Format.number(v, '0.00'); }
+
+    function ajax(params, onOk, onFail) {
+        Ext.Ajax.request({
+            url: CRD, method: 'POST', params: params,
+            success: function (response) {
+                var res;
+                try { res = Ext.util.JSON.decode(response.responseText); }
+                catch (e) { Ext.Msg.alert('Gagal', 'Respons server tidak valid (cek error_log PHP).'); return; }
+                onOk(res);
+            },
+            failure: function () { if (onFail) onFail(); else Ext.Msg.alert('Gagal', 'Gagal menghubungi server.'); }
+        });
+    }
+
+    function normalizeProofUrl(url) {
+        var value = String(url || '').replace(/^\s+|\s+$/g, '');
+        if (!value) { return ''; }
+
+        // URL lama dari lokasi aplikasi sebelumnya.
+        // Hanya path bukti progress yang dinormalisasi.
+        var match = value.match(/^\/(?:proyek|rab-project)\/uploads\/progress\/(.+)$/i)
+                 || value.match(/^\/uploads\/progress\/(.+)$/i);
+
+        if (match) {
+            var base = String(APP_BASE_URL || '/');
+            if (base.charAt(base.length - 1) !== '/') {
+                base += '/';
+            }
+            return base + 'uploads/progress/' + match[1];
+        }
+
+        return value;
+    }
+
+    function proofLinks(ref) {
+        if (!ref) return '-';
+        var parts = String(ref).split('|'), out = [], n = 0;
+        for (var i = 0; i < parts.length; i++) {
+            var item = String(parts[i] || '').trim();
+            if (!item) continue;
+            if (item.indexOf('uploads/progress/') >= 0 || /\.(jpg|jpeg|png|gif|webp|pdf)$/i.test(item)) {
+                n++;
+                var fname = item.split('/').pop().split('?')[0];
+                var url = '../php-crud/project.progressCRD.php?task=photo&file=' + encodeURIComponent(fname);
+                out.push('<a href="' + url + '" target="_blank" rel="noopener" style="color:#38bdf8;font-weight:700;text-decoration:underline;">Foto ' + n + '</a>');
+            } else {
+                out.push('<span>' + enc(item) + '</span>');
+            }
+        }
+        return out.length ? out.join(', ') : '-';
+    }
+
+    function cpiColor(st) {
+        switch (st) {
+            case 'OK': return '#00ff4c !important';
+            case 'KUNING': return '#e6a817 !important';
+            case 'MERAH': return '#ff4d3d !important';
+        }
+        return '#999999 !important';
+    }
+    function claimColor(st) {
+        switch (st) {
+            case 'Diajukan': return '#e6a817 !important';
+            case 'Diverifikasi': return '#00ff4c !important';
+            case 'Ditolak': return '#ff4d3d !important';
+        }
+        return '#999999 !important';
+    }
+
+    // ------------------------------------------------------------
+    // 0. Panel detail (di bawah grid utama)
+    // ------------------------------------------------------------
+    var gridContainer = document.getElementById('divMainGrid');
+    var GridMainHeight = maxGridHeight(document.getElementById('divMainGrid'));
+    var mainHeight = Math.round(GridMainHeight * 0.5);
+    var DtlHeight = Math.round(GridMainHeight - mainHeight - 30);
+
+    var dtlDiv = document.createElement('div');
+    dtlDiv.id = 'progDtlContainer';
+    dtlDiv.className = 'detail-panel-container';
+    dtlDiv.style.display = 'none';
+    dtlDiv.style.maxHeight = DtlHeight;
+    dtlDiv.style.overflowY = 'auto';
+    if (gridContainer && gridContainer.parentNode) {
+        gridContainer.parentNode.insertBefore(dtlDiv, gridContainer.nextSibling);
+    }
+
+    function loadDetail(projectId) {
+        ajax({ task: 'list_log', project_id: projectId }, function (res) {
+            if (!res.success) {
+                dtlDiv.innerHTML = '<div style="padding:10px">' + enc(res.message || 'Gagal memuat riwayat klaim.') + '</div>';
+                dtlDiv.style.display = 'block';
+                return;
+            }
+            currentUserId = res.user_id || 0;
+            allowSelfVerify = !!res.allow_self_verify;
+            renderDetail(res.data || []);
+        }, function () {
+            dtlDiv.innerHTML = '<div style="padding:10px">Gagal terhubung ke server.</div>';
+            dtlDiv.style.display = 'block';
+        });
+    }
+
+    function renderDetail(rows) {
+        var d = dataRecord;
+        if (!d) { dtlDiv.style.display = 'none'; return; }
+        var noBudget = !(d.budget_base > 0);
+        var canReport = getFormAccess() >= ACCESS_REPORT && (d.status === 'Belum Mulai' || d.status === 'Berjalan' || d.status === 'Tertunda');
+        var canReset = getFormAccess() >= ACCESS_RESET && (d.progress > 0 || rows.length > 0);
+        var resetBtnHtml = canReset ? '<button type="button" id="pgResetBtn" style="margin-right:8px;padding:6px 14px;background:#8e2b22;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:bold;">&#8634; Reset Progress (0%)</button>' : '';
+        var reportBar = '<div style="padding:2px 2px 8px 2px; text-align:right">' + resetBtnHtml +
+            (canReport
+                ? '<button type="button" id="pgReportBtn">+ Lapor Progress</button>'
+                : '<span style="font-size:11px">' + (getFormAccess() < ACCESS_REPORT ? 'Anda tidak memiliki akses melapor progress.' : 'Proyek berstatus ' + enc(d.status) + ': progress tidak dapat dilaporkan.') + '</span>') +
+            '</div>';
+        
+        var html = '<h3 class="detail-title">Progress: ' + enc(d.name) + ' &mdash; ' + (d.cpi_status === 'OK' ? 'Efisien (Sesuai Anggaran)' : (d.cpi_status === 'KUNING' ? 'Waspada (Biaya Mendekati Batas)' : (d.cpi_status === 'MERAH' ? (d.progress <= 0 ? 'Biaya Awal (Biaya Keluar, Fisik 0%)' : 'Over Budget (Biaya Melampaui Hasil)') : (d.cpi_status === 'NO BUDGET' ? 'Tanpa RAB' : 'Belum Ada Biaya')))) + '</h3>' +
+                   '<hr class="detail-hr" />' + reportBar +
+                   '<div style="padding:6px 10px; margin:0 2px 10px 2px; ; line-height:1.7">' +
+                   (noBudget
+                       ? '<span >Budget proyek belum diisi di Master Proyek - indeks biaya tidak dapat dihitung.</span><br>'
+                       : 'Budget (setara): <b>' + fmtAmt(d.budget_base) + '</b> &nbsp;|&nbsp; Progress terverifikasi: <b>' + d.progress + '%</b>' +
+                         ' &nbsp;|&nbsp; Nilai hasil: <b>' + fmtAmt(d.earned_value) + '</b><br>') +
+                   'Biaya aktual: <b>' + fmtAmt(d.cost_actual) + '</b> (material ' + fmtAmt(d.cost_material) + ' + lain ' + fmtAmt(d.cost_other) + ')' +
+                   (d.cost_pct !== null ? ' &nbsp;|&nbsp; Biaya / Budget: <b>' + fmtAmt(d.cost_pct) + '%</b>' : '') +
+                   ' &nbsp;|&nbsp; <span >Indeks biaya: <b>' + fmtCpi(d.cpi) + '</b></span>' +
+                   '<br><span style="font-size:11px">Indeks biaya = nilai hasil / biaya aktual. Di bawah ' + fmtCpi(thresholds.yellow) +
+                   ' kuning, di bawah ' + fmtCpi(thresholds.red) + ' merah (biaya melaju lebih cepat dari pekerjaan).</span></div>' +
+                   '<table class="detail-table" width="100%" cellSpacing="0" cellPadding="0"><thead><tr class="header-row">' +
+                   '<th align="left">Tanggal</th><th align="left">Task Proyek</th><th align="right">Klaim</th><th align="left">SPK By</th><th align="left">Progress Update By</th><th align="left">Bukti</th>' +
+                   '<th align="left">Catatan</th><th align="center">Status</th><th align="left">Verifikasi</th><th align="center">Aksi</th></tr></thead><tbody>';
+        
+        if (!rows.length) {
+            html += '<tr><td colspan="10" style="padding:15px; text-align:center">Belum ada klaim progress. Klik "+ Lapor Progress" untuk mengajukan; verifikasi dilakukan pengguna lain (akses level 3).</td></tr>';
+        }
+
+        // SVG Icons untuk tombol aksi
+        var iconCheck = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+        var iconCross = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+        var iconEdit  = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>';
+        var iconReturn = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>';
+        var iconBan   = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>';
+
+        Ext.each(rows, function (r) {
+            var acts = '';
+            if (r.status === 'Diajukan' || r.status === 'Dikembalikan') {
+                var btnList = [];
+                if (r.status === 'Dikembalikan') { acts += '<span style="font-size:11px;color:#fb923c;font-weight:bold;display:block;margin-bottom:3px;">Perlu Revisi</span>'; }
+                if (r.status === 'Diajukan' && getFormAccess() >= ACCESS_VERIFY && (allowSelfVerify || r.reported_by !== currentUserId)) {
+                    btnList.push('<button type="button" class="pgAct btn-act-icon btn-verify" data-act="verify" data-id="' + r.id + '" title="Verifikasi Progress">' + iconCheck + '</button>');
+                    btnList.push('<button type="button" class="pgAct btn-act-icon" style="background:#d97706;color:#fff;" data-act="return" data-id="' + r.id + '" title="Kembalikan untuk Revisi">' + iconReturn + '</button>');
+                    btnList.push('<button type="button" class="pgAct btn-act-icon btn-reject" data-act="reject" data-id="' + r.id + '" title="Tolak Permanen">' + iconCross + '</button>');
+                } else if (r.reported_by === currentUserId) {
+                    acts += '<span style="font-size:11px">Anda pelapor: verifikasi oleh pengguna lain</span> ';
+                } else if (getFormAccess() < ACCESS_VERIFY) {
+                    acts += '<span style="font-size:11px">menunggu verifikator</span> ';
+                }
+                
+                if (getFormAccess() >= ACCESS_REPORT && (r.reported_by === currentUserId || getFormAccess() >= ACCESS_VERIFY)) {
+                    btnList.push('<button type="button" class="pgAct btn-act-icon" style="background:#0369a1;color:#fff;" data-act="edit" data-id="' + r.id + '" title="Edit / Revisi Klaim">' + iconEdit + '</button>');
+                    btnList.push('<button type="button" class="pgAct btn-act-icon btn-cancel" data-act="cancel" data-id="' + r.id + '" title="Batalkan Klaim">' + iconBan + '</button>');
+                }
+
+                if (btnList.length > 0) {
+                    acts = '<div style="display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap">' + btnList.join('') + '</div>';
+                }
+            }
+
+            var ver = r.verified_at ? enc(r.verifier_name || '-') + '<br><span style="font-size:11px">' + enc(String(r.verified_at).substr(0, 16)) + '</span>' : '-';
+            if (r.verify_note) ver += '<br><span style="font-size:11px">' + enc(r.verify_note) + '</span>';
+            if (r.snap_cpi !== null && r.snap_cpi !== undefined) ver += '<br><span style="font-size:11px">indeks saat verifikasi ' + fmtCpi(r.snap_cpi) + '</span>';
+            
+            var subTag = r.subcon_contract_no ? '<br><span style="font-size:11px;color:#38bdf8;">Subkon: ' + enc(r.subcontractor_name || '-') + ' (' + enc(r.subcon_contract_no) + ')' + (r.subcon_progress_ref ? ' &rarr; <b>' + enc(r.subcon_progress_ref) + '</b>' : '') + '</span>' : '';
+            var taskLabel = r.task_name ? (enc(r.task_name) + (r.task_percent_claimed !== null && r.task_percent_claimed !== undefined ? ' <b>(' + r.task_percent_claimed + '%)</b>' : '') + subTag) : '-';
+            var stColor = r.status === 'Diverifikasi' ? '#34d399' : (r.status === 'Dikembalikan' ? '#fb923c' : (String(r.status).indexOf('Ditolak') === 0 ? '#f87171' : '#fbbf24'));
+            html += '<tr class="data-row">' +
+                    '<td align="left">' + enc(r.report_date) + '</td>' +
+                    '<td align="left">' + taskLabel + '</td>' +
+                    '<td align="right" style="white-space:nowrap;">' + (r.task_percent_claimed !== null && r.task_percent_claimed !== undefined && Number(r.task_percent_claimed) > 0 ? '<b>Task: ' + Number(r.task_percent_claimed) + '%</b><br><span style="font-size:11px;color:#94a3b8;">Proyek: ' + r.prev_percent + '% &rarr; ' + r.percent_claimed + '%</span>' : '<b>' + r.percent_claimed + '%</b> <span style="font-size:11px;color:#94a3b8;">(dari ' + r.prev_percent + '%)</span>') + '</td>' +
+                    '<td align="left">' + enc(r.req_by_name || '-') + '</td>' +
+                    '<td align="left">' + enc(r.reporter_name || '-') + '</td>' +
+                    '<td align="left">' + proofLinks(r.evidence_ref) + '</td>' +
+                    '<td align="left">' + enc(r.note || '') + '</td>' +
+                    '<td align="center" style="font-weight:bold;color:' + stColor + '">' + enc(r.status) + '</td>' +
+                    '<td align="left">' + ver + '</td>' +
+                    '<td align="center" style="white-space:nowrap">' + acts + '</td></tr>';
+        });
+        html += '</tbody></table>';
+        dtlDiv.innerHTML = html;
+        dtlDiv.style.display = 'block';
+
+        var rb = document.getElementById('pgReportBtn');
+        if (rb) { rb.onclick = function () { openClaimWindow(dataRecord); }; }
+        var resetBtn = document.getElementById('pgResetBtn');
+        if (resetBtn) { resetBtn.onclick = function () { Ext.Msg.show({ title: 'Reset Progress (0%)', msg: 'Reset progress proyek <b>' + enc(d.name) + '</b> ke <b>0%</b> dan hapus seluruh transaksi + jurnal terkait?<br>Alasan reset (min. 5 karakter):', width: 520, minWidth: 520, prompt: true, multiline: 75, buttons: Ext.Msg.OKCANCEL, fn: function (btn, text) { if (btn !== 'ok') return; text = Ext.util.Format.trim(text || ''); if (text.length < 5) { Ext.Msg.alert('Peringatan', 'Alasan minimal 5 karakter.'); return; } ajax({ task: 'reset_progress', project_id: d.id, reason: text }, function (res) { Ext.Msg.alert(res.success ? 'Sukses' : 'Gagal', res.message || ''); if (res.success) refreshAll(d.id); }); } }); }; }
+
+        var btns = dtlDiv.querySelectorAll('.pgAct');
+        for (var i = 0; i < btns.length; i++) {
+            btns[i].onclick = function () {
+                var id = parseInt(this.getAttribute('data-id'), 10), act = this.getAttribute('data-act');
+                var claim = null;
+                Ext.each(rows, function (r) { if (r.id === id) { claim = r; } });
+                if (claim) doAction(act, claim);
+            };
+        }
+    }
+
+    // ------------------------------------------------------------
+    // 1. Store & grid utama
+    // ------------------------------------------------------------
+    var projField = [
+        { name: 'id', type: 'int' }, { name: 'name' }, { name: 'status' }, { name: 'progress', type: 'int' },
+        { name: 'budget_base', type: 'float' }, { name: 'contract_value', type: 'float' },
+        { name: 'cost_material', type: 'float' }, { name: 'cost_other', type: 'float' }, { name: 'cost_actual', type: 'float' },
+        { name: 'earned_value', type: 'float' }, { name: 'cost_pct', type: 'float' }, { name: 'cpi', type: 'float' },
+        { name: 'cpi_status' }, { name: 'pending_count', type: 'int' }
+    ];
+
+    mainDs = new Ext.data.Store({
+        url: CRD,
+        idProperty: 'id',
+        baseParams: { task: 'list_projects' },
+        reader: new Ext.data.JsonReader({ root: 'data', totalProperty: 'totalCount' }, projField),
+        listeners: {
+            load: function (store) {
+                var t = (store.reader.jsonData || {}).thresholds;
+                if (t) { thresholds = t; }
+            },
+            exception: function (proxy, type, action, options, response) {
+                var msg = 'Gagal memuat data dari server.';
+                try { var r = Ext.util.JSON.decode(response.responseText); if (r && r.message) msg = r.message; }
+                catch (e) { msg += ' (respons bukan JSON, cek error_log PHP)'; }
+                Ext.Msg.alert('Gagal', msg);
+            }
+        }
+    });
+    mainDs.load();
+
+    var gridMain = new Ext.grid.GridPanel({
+        store: mainDs,
+        renderTo: 'divMainGrid',
+        height: mainHeight,
+        columns: [
+            { header: 'Proyek', dataIndex: 'name', width: 210, renderer: CellWrap },
+            { header: 'Status', dataIndex: 'status', width: 85, align: 'center' },
+            { header: 'Progress (terverifikasi)', dataIndex: 'progress', width: 110, align: 'center', renderer: function (v) { return '<b>' + (v || 0) + '%</b>'; } },
+            { header: 'Budget (setara)', dataIndex: 'budget_base', width: 130, align: 'right', renderer: function (v) { return fmtAmt(v); } },
+            { header: 'Nilai Hasil', dataIndex: 'earned_value', width: 120, align: 'right', renderer: function (v) { return fmtAmt(v); } },
+            { header: 'Biaya Aktual', dataIndex: 'cost_actual', width: 120, align: 'right', renderer: function (v) { return fmtAmt(v); } },
+            { header: 'Biaya / Budget', dataIndex: 'cost_pct', width: 90, align: 'right', renderer: function (v) { return (v === null || v === undefined) ? '-' : fmtAmt(v) + '%'; } },
+            { header: 'Indeks Biaya', dataIndex: 'cpi', width: 85, align: 'right', renderer: function (v) { return fmtCpi(v); } },
+            {
+                header: 'Indikator', dataIndex: 'cpi_status', width: 195, align: 'center',
+                renderer: function (v, meta, rec) {
+                    var prog = rec ? Number(rec.get('progress') || 0) : 0;
+                    var cpi = rec && rec.get('cpi') !== null ? Number(rec.get('cpi')).toFixed(2) : '-';
+                    var box = 'display:inline-block;padding:3px 9px;border-radius:7px;line-height:1.25;text-align:left;white-space:nowrap;';
+                    var sub = '<div style="font-size:10px;font-weight:400;opacity:0.9;margin-top:1px;">';
+                    if (v === 'OK') return '<span style="' + box + 'background:#065f46;color:#6ee7b7;border:1px solid #10b981;"><b>&#10003; Efisien</b>' + sub + 'Biaya sesuai progres (CPI ' + cpi + ')</div></span>';
+                    if (v === 'KUNING') return '<span style="' + box + 'background:#78350f;color:#fcd34d;border:1px solid #f59e0b;"><b>&#9888; Waspada</b>' + sub + 'Biaya mendekati batas (CPI ' + cpi + ')</div></span>';
+                    if (v === 'MERAH' && prog <= 0) return '<span style="' + box + 'background:#7c2d12;color:#fdba74;border:1px solid #f97316;"><b>&#9203; Biaya Awal</b>' + sub + 'Biaya keluar, fisik masih 0%</div></span>';
+                    if (v === 'MERAH') return '<span style="' + box + 'background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;"><b>&#10005; Over Budget</b>' + sub + 'Biaya melampaui hasil (CPI ' + cpi + ')</div></span>';
+                    if (v === 'NO BUDGET') return '<span style="' + box + 'background:#1e293b;color:#94a3b8;border:1px solid #475569;"><b>&#9675; Tanpa RAB</b>' + sub + 'Budget proyek belum diisi</div></span>';
+                    return '<span style="' + box + 'background:#0f172a;color:#64748b;border:1px solid #334155;"><b>&#8226; Belum Ada Biaya</b></span>';
+                }
+            },
+            {
+                header: 'Menunggu Verifikasi', dataIndex: 'pending_count', width: 110, align: 'center',
+                renderer: function (v) { return v > 0 ? '<span style="font-weight:bold">' + v + ' klaim</span>' : '-'; }
+            }
+        ],
+        viewConfig: { forceFit: true },
+        loadMask: true,
+        listeners: {
+            rowclick: function (grid, rowIndex) {
+                var rec = grid.getStore().getAt(rowIndex);
+                if (!rec) return;
+                dataRecord = rec.data;
+                loadDetail(dataRecord.id);
+            }
+        }
+    });
+
+    editDataDisable();
+    mainBtnDisable('#deleteData');
+    mainBtnEnable('#addData');
+    document.getElementById('addData').title = 'Lapor Progress (pilih proyek dulu)';
+
+    function refreshAll(projectId) {
+        mainDs.load({
+            callback: function () {
+                var idx = mainDs.findBy(function (r) { return r.get('id') === projectId; });
+                if (idx >= 0) {
+                    dataRecord = mainDs.getAt(idx).data;
+                    loadDetail(projectId);
+                } else {
+                    dataRecord = null;
+                    dtlDiv.style.display = 'none';
+                }
+            }
+        });
+    }
+
+    // ------------------------------------------------------------
+    // 2. Aksi: lapor, verifikasi, tolak, batalkan
+    // ------------------------------------------------------------
+    document.getElementById('addData').onclick = function () {
+        if (getFormAccess() < ACCESS_REPORT) {
+            Ext.Msg.alert('Akses Ditolak', 'Anda tidak memiliki hak akses untuk melaporkan progress.');
+            return;
+        }
+        if (!dataRecord) { Ext.Msg.alert('Peringatan', 'Pilih proyek terlebih dahulu dari tabel.'); return; }
+        if (dataRecord.status !== 'Belum Mulai' && dataRecord.status !== 'Berjalan' && dataRecord.status !== 'Tertunda') {
+            Ext.Msg.alert('Peringatan', 'Progress hanya bisa dilaporkan untuk proyek berstatus Berjalan / Tertunda (status sekarang: ' + dataRecord.status + ').');
+            return;
+        }
+        openClaimWindow(dataRecord);
+    };
+
+    function openClaimWindow(proj, editClaim) {
+        var isEdit = !!editClaim;
+        var taskStore = new Ext.data.ArrayStore({
+            idIndex: 0,
+            fields: ['id', 'task_name', 'task_label', 'subcon_contract_id', 'subcontractor_name', 'contract_no', { name: 'progress', type: 'float' }]
+        });
+        ajax({ task: 'list_tasks', project_id: proj.id }, function (res) {
+            if (!res.success) {
+                Ext.Msg.alert('Gagal Muat Task', res.message || 'Gagal mengambil daftar task.');
+                return;
+            }
+            var arr = [];
+            Ext.each(res.data || [], function (r) {
+                arr.push([parseInt(r.id, 10), r.task_name, r.task_label || r.task_name, r.subcon_contract_id, r.subcontractor_name, r.contract_no, parseFloat(r.progress || 0)]);
+            });
+            taskStore.loadData(arr);
+            if (isEdit && editClaim.task_id) {
+                fTask.setValue(parseInt(editClaim.task_id, 10));
+            }
+        });
+        var fTask = new Ext.form.ComboBox({
+            fieldLabel: 'Task Proyek',
+            store: taskStore,
+            valueField: 'id',
+            displayField: 'task_name',
+            mode: 'local',
+            triggerAction: 'all',
+            editable: false,
+            forceSelection: true,
+            allowBlank: false,
+            anchor: '95%',
+            emptyText: 'Pilih task yang dikerjakan...',
+            tpl: '<tpl for="."><div class="x-combo-list-item">{task_label}</div></tpl>',
+            listeners: {
+                select: function (cb, rec) {
+                    var curT = parseFloat(rec.get('progress') || 0);
+                    fPct.setMinValue(Math.min(100, Math.floor(curT) + 1));
+                    if (!fPct.getValue() || fPct.getValue() <= curT) {
+                        fPct.setValue(Math.min(100, Math.floor(curT) + 10));
+                    }
+                }
+            }
+        });
+        var initDt = (isEdit && editClaim.report_date) ? Date.parseDate(String(editClaim.report_date).substr(0, 10), 'Y-m-d') : new Date();
+        var fDate = new Ext.form.DateField({ fieldLabel: 'Tanggal Laporan', format: 'd/m/Y', value: initDt || new Date(), maxValue: new Date(), allowBlank: false, width: 130 });
+        var fPct = new Ext.form.NumberField({
+            fieldLabel: 'Progress Task (%)', allowDecimals: false, allowNegative: false, minValue: 1, maxValue: 100,
+            value: (isEdit && editClaim.task_percent_claimed) ? Number(editClaim.task_percent_claimed) : undefined,
+            allowBlank: false, width: 90
+        });
+        var fEvid = new Ext.form.TextField({ fieldLabel: 'No. BAP / keterangan bukti', anchor: '95%' });
+        var fNote = new Ext.form.TextArea({ fieldLabel: 'Catatan', anchor: '95%', height: 55 });
+
+        var proofs = [], uploading = 0, initBap = [];
+        if (isEdit && editClaim.evidence_ref) { String(editClaim.evidence_ref).split(/[\r\n|]+/).forEach(function (it) { it = String(it || '').trim(); if (!it) return; if (it.indexOf('uploads/progress/') >= 0 || /\.(jpg|jpeg|png|gif|webp|pdf)$/i.test(it)) proofs.push(it); else initBap.push(it); }); if (initBap.length) fEvid.setValue(initBap.join(', ')); }
+        if (isEdit && editClaim.note) { fNote.setValue(String(editClaim.note).replace(/\s*\[AI Verified:.*?\]$/, '')); }
+        var fProofList = new Ext.form.DisplayField({ fieldLabel: 'Bukti foto / PDF', anchor: '95%', value: '' });
+        function renderProofs() {
+            var h = '';
+            for (var i = 0; i < proofs.length; i++) {
+                h += '<div>' + (i + 1) + '. ' + proofLinks(proofs[i]) + ' &nbsp;<span style="cursor:pointer;font-weight:bold" title="Hapus" onclick="window.pgProofRemove(' + i + ');">&#10005;</span></div>';
+            }
+            if (uploading > 0) { h += '<div >Mengunggah ' + uploading + ' file...</div>'; }
+            fProofList.setValue(h || '<span >Belum ada file</span>');
+        }
+        window.pgProofRemove = function (i) { proofs.splice(i, 1); renderProofs(); };
+        var fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/*,.pdf';
+        fileInput.style.display = 'none';
+        document.body.appendChild(fileInput);
+        fileInput.onchange = function () {
+            var f = fileInput.files && fileInput.files[0];
+            if (!f) { return; }
+            if (proofs.length + uploading >= 5) { Ext.Msg.alert('Peringatan', 'Bukti maksimal 5 file.'); fileInput.value = ''; return; }
+            if (f.size > 5 * 1024 * 1024) { Ext.Msg.alert('Peringatan', 'Ukuran file maksimal 5 MB.'); fileInput.value = ''; return; }
+            var fd = new FormData();
+            fd.append('task', 'upload_evidence');
+            fd.append('file', f);
+            fileInput.value = '';
+            uploading++; renderProofs();
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', CRD);
+            xhr.onload = function () {
+                uploading--;
+                var o;
+                try { o = Ext.decode(xhr.responseText); } catch (e) { renderProofs(); Ext.Msg.alert('Gagal', 'Respons server tidak valid (cek error_log PHP).'); return; }
+                if (!o.success) { renderProofs(); Ext.Msg.alert('Gagal', o.message || 'Unggah gagal.'); return; }
+                proofs.push(o.data.url); renderProofs();
+            };
+            xhr.onerror = function () { uploading--; renderProofs(); Ext.Msg.alert('Gagal', 'Koneksi ke server gagal saat mengunggah.'); };
+            xhr.send(fd);
+        };
+        var fProofBtn = new Ext.Button({ text: '+ Unggah Foto / PDF Bukti...', minWidth: 220, handler: function () { fileInput.click(); } });
+        renderProofs();
+
+        var fAiResult = new Ext.form.DisplayField({
+            fieldLabel: 'Hasil Analisa AI',
+            anchor: '98%',
+            value: '<div style="padding:8px 10px;border-radius:6px;background:#0f172a;border:1px solid #334155;color:#94a3b8;font-size:12px;line-height:1.45;">Menunggu pengajuan klaim. AI Vision akan otomatis memeriksa kesesuaian foto dengan Task Proyek yang dipilih.</div>'
+        });
+        fNote.setHeight(65);
+
+        var btnSubmit = new Ext.Button({
+            text: isEdit ? 'Simpan Perubahan' : 'Ajukan Klaim',
+            handler: function () {
+                if (!fTask.isValid() || !fDate.isValid() || !fPct.isValid()) { Ext.Msg.alert('Peringatan', 'Pilih Task Proyek, tanggal, dan persen progress task (1-100%).'); return; }
+                if (uploading > 0) { Ext.Msg.alert('Peringatan', 'Masih ada file yang sedang diunggah, tunggu sampai selesai.'); return; }
+                var lines = proofs.slice(0);
+                if (Ext.util.Format.trim(fEvid.getValue() || '') !== '') { lines.push(Ext.util.Format.trim(fEvid.getValue())); }
+                if (!lines.length) { Ext.Msg.alert('Peringatan', 'Bukti wajib: unggah foto / PDF atau isi no. BAP.'); return; }
+                fAiResult.setValue('<div style="padding:8px 10px;border-radius:6px;background:rgba(14,165,233,0.12);border:1px solid #0284c7;color:#7dd3fc;font-size:12px;">&#9203; Sedang menganalisa foto bukti terhadap Task Proyek menggunakan AI Vision...</div>');
+                btnSubmit.disable();
+                var params = {
+                    task: isEdit ? 'edit_claim' : 'submit_claim', id: isEdit ? editClaim.id : 0, project_id: proj.id, task_id: fTask.getValue(), report_date: ymd(fDate.getValue()),
+                    task_percent_claimed: fPct.getValue(), percent_claimed: fPct.getValue(), evidence_ref: lines.join('\n'), note: fNote.getValue()
+                };
+                ajax(params, function (res) {
+                    btnSubmit.enable();
+                    if (!res.success) {
+                        fAiResult.setValue('<div style="padding:8px 10px;border-radius:6px;background:rgba(239,68,68,0.14);border:1px solid #ef4444;color:#fca5a5;font-size:12px;">' + enc(res.message || 'Gagal mengajukan klaim.') + '</div>');
+                        return;
+                    }
+                    var d = res.data || {};
+                    if (d.ai_rejected) {
+                        fAiResult.setValue('<div style="padding:10px 12px;border-radius:6px;background:rgba(239,68,68,0.16);border:1px solid #ef4444;color:#fecaca;font-size:12px;line-height:1.5;">' +
+                            '<b style="color:#f87171;font-size:12.5px;">&#9888; AUDIT AI: TIDAK SESUAI TASK (PROGRESS DICATAT 0%)</b><br>' +
+                            '<b>Task Dilaporkan:</b> ' + enc(d.ai_task || '-') + '<br>' +
+                            '<b>Analisa Foto AI:</b> ' + enc(d.ai_reason || '-') + '<br>' +
+                            '<span style="color:#cbd5e1;">Foto bukti tetap tersimpan di arsip audit dengan status <b>Ditolak (0%)</b>.</span></div>');
+                        btnSubmit.hide();
+                        btnClose.setText('Tutup');
+                        refreshAll(proj.id);
+                    } else {
+                        fAiResult.setValue('<div style="padding:10px 12px;border-radius:6px;background:rgba(16,185,129,0.16);border:1px solid #10b981;color:#a7f3d0;font-size:12px;line-height:1.5;">' +
+                            '<b style="color:#34d399;font-size:12.5px;">&#10004; AUDIT AI: FOTO SESUAI TASK</b><br>' +
+                            '<b>Task Dilaporkan:</b> ' + enc(d.ai_task || '-') + '<br>' +
+                            '<b>Analisa Foto AI:</b> ' + enc(d.ai_reason || 'Sesuai pekerjaan lapangan.') + '</div>');
+                        btnSubmit.hide();
+                        btnClose.setText('Selesai & Tutup');
+                        refreshAll(proj.id);
+                    }
+                }, function () {
+                    btnSubmit.enable();
+                    Ext.Msg.alert('Gagal', 'Gagal menghubungi server.');
+                });
+            }
+        });
+        var btnClose = new Ext.Button({ text: 'Batal', handler: function () { win.close(); } });
+
+        var win = new Ext.Window({
+            title: (isEdit ? 'Edit Klaim Progress - ' : 'Lapor Progress - ') + proj.name, width: 680, height: 590, modal: true, layout: 'fit', cls: 'whDarkWin', minButtonWidth: 140,
+            items: new Ext.form.FormPanel({
+                border: false, labelWidth: 155, bodyStyle: 'padding:14px', autoScroll: true,
+                items: (isEdit && editClaim.status === 'Dikembalikan' && editClaim.verify_note ? [{ xtype: 'displayfield', hideLabel: true, style: 'margin-bottom:8px;padding:8px 10px;border-radius:6px;background:rgba(249,115,22,0.16);border:1px solid #f97316;color:#fed7aa;', value: '<b>&#8617; Catatan Revisi Verifikator:</b> ' + enc(editClaim.verify_note) }] : []).concat([{ xtype: 'displayfield', hideLabel: true, style: 'margin-bottom:8px;color:#cbd5e1;', value: 'Pilih <b>Task Proyek</b> & unggah foto bukti. AI Vision akan memverifikasi kesesuaian foto dengan task (jika tidak sesuai, foto tetap disimpan dengan progress <b>0%</b>).' },
+                        fTask, fDate, fPct, fProofList, fProofBtn, fEvid, fNote, fAiResult])
+            }),
+            buttons: [btnSubmit, btnClose],
+            listeners: { close: function () {
+                if (fileInput.parentNode) { fileInput.parentNode.removeChild(fileInput); }
+                window.pgProofRemove = null;
+            } }
+        });
+        win.show();
+    }
+
+    function doAction(act, claim) {
+        var pid = dataRecord.id;
+        if (act === 'edit') { openClaimWindow(dataRecord, claim); return; }
+        if (act === 'cancel') {
+            Ext.Msg.confirm('Batalkan Klaim', 'Batalkan klaim progress <b>' + claim.percent_claimed + '%</b>?', function (b) {
+                if (b !== 'yes') return;
+                ajax({ task: 'cancel_claim', id: claim.id }, function (res) {
+                    Ext.Msg.alert(res.success ? 'Sukses' : 'Gagal', res.message || '');
+                    if (res.success) refreshAll(pid);
+                });
+            });
+            return;
+        }
+        if (getFormAccess() < ACCESS_VERIFY) {
+            Ext.Msg.alert('Akses Ditolak', 'Anda tidak memiliki hak akses untuk memverifikasi progress.');
+            return;
+        }
+        var approve = (act === 'verify'), isReturn = (act === 'return'), decVal = approve ? 'Diverifikasi' : (isReturn ? 'Dikembalikan' : 'Ditolak');
+        var msg;
+        if (approve) {
+            var ev = dataRecord.budget_base * claim.percent_claimed / 100;
+            var cpi = dataRecord.cost_actual > 0 ? ev / dataRecord.cost_actual : null;
+            msg = 'Setujui progress <b>' + claim.percent_claimed + '%</b> (bukti: ' + proofLinks(claim.evidence_ref) + ')?<br>' +
+                  'Pada progress ini: nilai hasil <b>' + fmtAmt(ev) + '</b>, biaya aktual <b>' + fmtAmt(dataRecord.cost_actual) + '</b>, indeks biaya <b>' + fmtCpi(cpi) + '</b>.' +
+                  (cpi !== null && cpi < thresholds.red ? '<br><span >Indeks MERAH - catatan verifikasi wajib bila tetap disetujui.</span>' : '') +
+                  '<br>Catatan verifikasi:';
+        } else {
+            msg = isReturn ? 'Kembalikan klaim <b>' + claim.percent_claimed + '%</b> ke pelapor untuk direvisi?<br>Catatan revisi (wajib):' : 'Tolak permanen klaim <b>' + claim.percent_claimed + '%</b>?<br>Alasan penolakan (wajib):';
+        }
+        // [CHANGED] Ext.Msg.prompt -> Ext.Msg.show agar ukuran dialog bisa diatur: lebar 460px, kolom catatan tinggi 90px.
+        //           Warna kolom catatan diatur di css/frm.css (.ext-mb-textarea).
+        Ext.Msg.show({
+            title: approve ? 'Verifikasi Progress' : (isReturn ? 'Kembalikan untuk Revisi' : 'Tolak Klaim'), msg: msg,
+            width: 520, minWidth: 520,                 // [CHANGED] 460 -> 520: box catatan tidak terpotong
+            prompt: true, multiline: 90,               // [CHANGED] textarea 90px (bawaan 75px)
+            buttons: Ext.Msg.OKCANCEL, scope: this,
+            fn: function (btn, text) {
+            if (btn !== 'ok') return;
+            text = Ext.util.Format.trim(text || '');
+            if (!approve && text === '') { Ext.Msg.alert('Peringatan', 'Alasan penolakan wajib diisi.'); return; }
+            ajax({ task: 'verify', id: claim.id, decision: decVal, verify_note: text }, function (res) {
+                Ext.Msg.alert(res.success ? 'Sukses' : 'Gagal', res.message || '');
+                if (res.success) refreshAll(pid);
+            });
+            }
+        });
+        // [NEW] jaga-jaga: bila ExtJS tidak memakai lebar yang diminta, paksa lebar dialog minimal 520px lalu tengahkan
+        var msgDlg = Ext.Msg.getDialog();
+        if (msgDlg && msgDlg.getWidth() < 520) { msgDlg.setWidth(520); msgDlg.doLayout(); msgDlg.center(); }
+    }
+
+    document.getElementById('popOK').onclick = function () {
+        document.getElementById('popWdw').style.display = 'none';
+        if (document.getElementById('popCancel')) {
+            document.getElementById('popCancel').style.display = 'none';
+        }
+    };
+    document.getElementById('editorWdw').style.display = 'none';
+});
+
+
+================================================================================
+FOLDER    : /home/myadmin/proyekgmn-dev/js
+NAMA FILE : project.progress.m.js
+PATH      : /home/myadmin/proyekgmn-dev/js/project.progress.m.js
+================================================================================
+/*
+  Document      : project.progress.m.js
+  Description   : Lapor Progress untuk HP (Android/iPhone). TANPA ExtJS (vanilla JS + PWA).
+                  Memakai ULANG backend modul desktop (project.progressCRD.php): lapangan mengajukan KLAIM
+                  (persen + bukti) -> office memverifikasi di desktop (akses level 3) -> baru projects.progress berubah.
+                  - Foto bukti dikompres di HP lalu diunggah (task upload_evidence), URL-nya masuk evidence_ref
+                  - OFFLINE: klaim + foto disimpan di IndexedDB, dikirim otomatis saat online / aplikasi dibuka
+                  - Aturan server (tetap berlaku): persen > progress terverifikasi, bukti wajib, hanya 1 klaim menunggu per proyek,
+                    proyek berstatus Berjalan / Tertunda
+  Backend       : /rab-project/dev/php-crud/project.progressCRD.php
+*/
+(function () {
+    'use strict';
+
+    var CRD = window.APP_BASE_URL + 'php-crud/project.progressCRD.php';
+    var ACCESS_REPORT = 2;                                  // samakan dengan PROG_ACCESS_REPORT di backend
+    var MAX_PHOTOS = 5, MAX_SIDE = 1280, JPEG_Q = 0.75;
+    var LS_PROJECTS = 'prg_claim_projects_cache';
+
+    var projects = [];         // daftar proyek terakhir dari server / cache
+    var cur = null;            // proyek terpilih
+    var photos = [];           // [{blob, url}] foto laporan yang sedang diisi
+    var geo = null;            // {lat, lng}
+    var syncing = false;
+
+    function $(id) { return document.getElementById(id); }
+    function esc(v) { var d = document.createElement('div'); d.textContent = v == null ? '' : v; return d.innerHTML; }
+    function escA(v) { return esc(v).replace(/"/g, '&quot;'); }
+    function todayStr() { var d = new Date(), m = d.getMonth() + 1, dd = d.getDate(); return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (dd < 10 ? '0' + dd : dd); }
+    function uuid() {
+        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+            var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16);
+        });
+    }
+    function showMsg(t, type) {
+        var m = $('msg'); m.textContent = t; m.className = 'msg ' + (type || '');
+        if (type === 'ok') setTimeout(function () { m.className = 'msg hidden'; }, 4000);
+    }
+    function hideMsg() { $('msg').className = 'msg hidden'; }
+    function canReportStatus(p) { return p && (p.status === 'Berjalan' || p.status === 'Tertunda'); }
+
+    // ------------------------------------------------------------
+    // 0. Jaringan
+    // ------------------------------------------------------------
+    // GET (params) / POST (formData). Error jaringan -> reject {offline:true}; 401 -> reject {auth:true}
+    function api(params, formData) {
+        var opt = { credentials: 'same-origin' }, url = CRD;
+        if (formData) { opt.method = 'POST'; opt.body = formData; }
+        else { url += '?' + Object.keys(params).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); }).join('&'); }
+        return fetch(url, opt).then(function (r) {
+            if (r.status === 401) return Promise.reject({ auth: true });
+            return r.json().catch(function () { return Promise.reject({ message: 'Respons server tidak valid.' }); });
+        }, function () { return Promise.reject({ offline: true }); });
+    }
+    function post(fields) {
+        var fd = new FormData();
+        Object.keys(fields).forEach(function (k) { fd.append(k, fields[k]); });
+        return api(null, fd);
+    }
+    function updateNet() {
+        var p = $('pillNet'); p.textContent = navigator.onLine ? 'online' : 'offline'; p.className = 'pill' + (navigator.onLine ? '' : ' off');
+    }
+    function netErr(e) {
+        if (e && e.auth) return 'Sesi berakhir. Buka ulang halaman & login.';
+        if (e && e.offline) return 'Tidak ada koneksi.';
+        return (e && e.message) || 'Gagal.';
+    }
+
+    // ------------------------------------------------------------
+    // 1. IndexedDB (antrean klaim offline)
+    // ------------------------------------------------------------
+    var dbp = null;
+    function openDb() {
+        if (dbp) return dbp;
+        dbp = new Promise(function (res, rej) {
+            var rq = indexedDB.open('prgClaimQueue', 1);
+            rq.onupgradeneeded = function () { rq.result.createObjectStore('queue', { keyPath: 'uuid' }); };
+            rq.onsuccess = function () { res(rq.result); };
+            rq.onerror = function () { rej(rq.error); };
+        });
+        return dbp;
+    }
+    function tx(mode, fn) {
+        return openDb().then(function (db) {
+            return new Promise(function (res, rej) {
+                var t = db.transaction('queue', mode), s = t.objectStore('queue'), out = fn(s);
+                t.oncomplete = function () { res(out && out.result !== undefined ? out.result : undefined); };
+                t.onerror = function () { rej(t.error); };
+            });
+        });
+    }
+    function qPut(item) { return tx('readwrite', function (s) { return s.put(item); }); }
+    function qDel(id) { return tx('readwrite', function (s) { return s.delete(id); }); }
+    function qAll() { return tx('readonly', function (s) { return s.getAll(); }).then(function (r) { return r || []; }); }
+
+    // ------------------------------------------------------------
+    // 2. Daftar proyek (cache localStorage agar tetap tampil saat offline)
+    // ------------------------------------------------------------
+    function normalize(list) {
+        return (list || []).map(function (p) {
+            return { id: p.id, name: p.name, status: p.status, progress: parseInt(p.progress, 10) || 0, pending_count: parseInt(p.pending_count, 10) || 0 };
+        });
+    }
+    function refreshProjects() {
+        return api({ task: 'list_projects' }).then(function (res) {
+            if (!res.success) { showMsg(res.message || 'Gagal memuat proyek.', 'err'); return; }
+            projects = normalize(res.data);
+            try { localStorage.setItem(LS_PROJECTS, JSON.stringify(projects)); } catch (e) {}
+            renderProjects();
+            if (cur) { for (var i = 0; i < projects.length; i++) if (projects[i].id === cur.id) cur = projects[i]; applyProjectState(); }
+        }, function (e) {
+            if (e.auth) showMsg(netErr(e), 'err');
+        });
+    }
+    function loadProjects() {
+        var cached = null;
+        try { cached = JSON.parse(localStorage.getItem(LS_PROJECTS) || 'null'); } catch (e) {}
+        if (cached) { projects = cached; renderProjects(); }
+        refreshProjects().then(function () {
+            if (!projects.length) showMsg('Daftar proyek belum tersedia. Buka sekali saat online.', 'err');
+        });
+    }
+    function renderProjects() {
+        var h = '';
+        projects.forEach(function (p) {
+            h += '<div class="card prj" data-id="' + p.id + '"><div class="nm">' + esc(p.name) +
+                 (p.pending_count > 0 ? '<span class="tag">' + p.pending_count + ' menunggu verifikasi</span>' : '') + '</div>' +
+                 '<div class="sub">' + esc(p.status || '') + ' &middot; terverifikasi ' + p.progress + '%</div>' +
+                 '<div class="bar"><i style="width:' + p.progress + '%"></i></div></div>';
+        });
+        $('prjList').innerHTML = h || '<div class="card">Belum ada proyek.</div>';
+        var cards = $('prjList').querySelectorAll('.prj');
+        for (var i = 0; i < cards.length; i++) {
+            cards[i].onclick = (function (el) {
+                return function () {
+                    var id = parseInt(el.getAttribute('data-id'), 10);
+                    for (var k = 0; k < projects.length; k++) if (projects[k].id === id) openProject(projects[k]);
+                };
+            })(cards[i]);
+        }
+    }
+
+    // ------------------------------------------------------------
+    // 3. Form klaim
+    // ------------------------------------------------------------
+    function openProject(p) {
+        cur = p; hideMsg();
+        $('vList').className = 'hidden'; $('vForm').className = '';
+        $('btnBack').className = 'btn-back'; $('ttl').textContent = p.name;
+        $('fDate').value = todayStr(); $('fNotes').value = ''; $('fEvid').value = '';
+        clearPhotos(); geo = null; $('btnGps').textContent = 'Lokasi: -';
+        applyProjectState();
+        loadTasks(p); setPct(0);
+        if (!gpsBusy) getGps();
+        renderQueueBox(); loadHistory();
+        if (navigator.onLine) refreshProjects();          // ambil progress terverifikasi & status klaim terbaru
+    }
+    function backToList() {
+        cur = null; $('vForm').className = 'hidden'; $('vList').className = '';
+        $('btnBack').className = 'btn-back hidden'; $('ttl').textContent = 'Lapor Progress'; hideMsg();
+        renderProjects();
+    }
+    // Atur form sesuai kondisi proyek (status, progress terverifikasi, klaim menunggu)
+    function applyProjectState() {
+        if (!cur) return;
+        var info = 'Progress terverifikasi: <b>' + cur.progress + '%</b>. Pilih task yang dikerjakan; klaim akan diverifikasi office sebelum berlaku.';
+        var blocked = '';
+        if (window.formAccess < ACCESS_REPORT) blocked = 'Anda tidak memiliki akses untuk melapor progress.';
+        else if (!canReportStatus(cur)) blocked = 'Proyek berstatus ' + esc(cur.status) + ': progress tidak dapat dilaporkan.';
+        else if (cur.progress >= 100) blocked = 'Progress sudah 100%.';
+        else if (cur.pending_count > 0) blocked = 'Masih ada klaim yang menunggu verifikasi. Tunggu office memverifikasi atau batalkan klaim tersebut.';
+        $('projInfo').innerHTML = info + (blocked ? '<span class="warn">' + blocked + '</span>' : '');
+        $('frmCard').className = (blocked && cur.pending_count === 0) ? 'card hidden' : 'card';
+        $('btnSave').disabled = !!blocked;
+    }
+    var tasks = [];
+    function selTask() {
+        var id = String($('fTask').value);
+        for (var i = 0; i < tasks.length; i++) if (String(tasks[i].id) === id) return tasks[i];
+        return null;
+    }
+    function renderTasks() {
+        var keep = $('fTask').value, h = '<option value="">' + (tasks.length ? '-- Pilih task --' : 'Task belum tersedia') + '</option>';
+        tasks.forEach(function (t) {
+            h += '<option value="' + escA(t.id) + '"' + (Number(t.progress) >= 100 ? ' disabled' : '') + '>' + esc(t.task_label) + '</option>';
+        });
+        $('fTask').innerHTML = h; $('fTask').value = keep;
+    }
+    function applyTask() {
+        var t = selTask();
+        setPct(t ? Math.min(100, Math.floor(Number(t.progress)) + 1) : 0);
+    }
+    function loadTasks(p) {
+        var key = 'prg_tasks_' + p.id;
+        try { tasks = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { tasks = []; }
+        $('fTask').value = ''; renderTasks();
+        return api({ task: 'list_tasks', project_id: p.id }).then(function (res) {
+            if (!res.success) return;
+            try { localStorage.setItem(key, JSON.stringify(res.data)); } catch (e) {}
+            if (cur && cur.id === p.id) { tasks = res.data; renderTasks(); }
+        }, function () {});
+    }
+    function setPct(v) {
+        v = Math.max(0, Math.min(100, Math.round(parseFloat(v) || 0)));
+        $('fRange').value = v; $('fPct').value = v; $('lblPct').textContent = v;
+    }
+
+    // Kompres foto: sisi terpanjang <= 1280px, JPEG 75%. Gagal (mis. HEIC) -> pakai file asli bila < 5 MB.
+    function compress(file) {
+        return new Promise(function (res, rej) {
+            var img = new Image(), url = URL.createObjectURL(file);
+            img.onload = function () {
+                var w = img.naturalWidth, h = img.naturalHeight, r = Math.min(1, MAX_SIDE / Math.max(w, h));
+                var c = document.createElement('canvas'); c.width = Math.round(w * r); c.height = Math.round(h * r);
+                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                URL.revokeObjectURL(url);
+                c.toBlob(function (b) { b ? res(b) : rej(new Error('compress')); }, 'image/jpeg', JPEG_Q);
+            };
+            img.onerror = function () {
+                URL.revokeObjectURL(url);
+                if (file.size < 5 * 1024 * 1024 && /^image\/(jpeg|png|webp)$/.test(file.type)) res(file); else rej(new Error('format'));
+            };
+            img.src = url;
+        });
+    }
+    function renderThumbs() {
+        var h = '';
+        photos.forEach(function (p, i) { h += '<div><img src="' + p.url + '"><b data-i="' + i + '">&times;</b></div>'; });
+        $('thumbs').innerHTML = h;
+        var xs = $('thumbs').querySelectorAll('b');
+        for (var i = 0; i < xs.length; i++) xs[i].onclick = function () {
+            var k = parseInt(this.getAttribute('data-i'), 10); URL.revokeObjectURL(photos[k].url); photos.splice(k, 1); renderThumbs();
+        };
+    }
+    function clearPhotos() { photos.forEach(function (p) { URL.revokeObjectURL(p.url); }); photos = []; renderThumbs(); }
+
+    var gpsBusy = false;
+    // Nama tempat dari OpenStreetMap Nominatim: disimpan di HP, maks 1 permintaan per detik
+    var placeQueue = Promise.resolve();
+    function placeName(lat, lng) {
+        var key = 'prg_place_' + Number(lat).toFixed(4) + ',' + Number(lng).toFixed(4);
+        var run = placeQueue.then(function () {
+            var hit = null;
+            try { hit = localStorage.getItem(key); } catch (e) {}
+            if (hit) return hit;
+            return new Promise(function (ok) { setTimeout(ok, 1100); }).then(function () {
+                return fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=id&lat=' + lat + '&lon=' + lng);
+            }).then(function (r) { if (!r.ok) throw new Error('geo'); return r.json(); }).then(function (d) {
+                var a = d.address || {};
+                var name = [a.road, a.village || a.suburb || a.neighbourhood, a.city_district, a.city || a.town || a.county]
+                    .filter(function (x, i, all) { return x && all.indexOf(x) === i; }).join(', ') || d.display_name;
+                if (!name) throw new Error('geo');
+                try { localStorage.setItem(key, name); } catch (e) {}
+                return name;
+            });
+        });
+        placeQueue = run.catch(function () {});
+        return run;
+    }
+    function fillPlaces() {
+        Array.prototype.forEach.call($('hist').querySelectorAll('a.loc'), function (a) {
+            placeName(a.getAttribute('data-lat'), a.getAttribute('data-lng')).then(function (n) { a.textContent = n; }, function () {});
+        });
+    }
+    function noteHtml(note) {
+        var s = String(note || ''), m = s.match(/\[GPS:\s*(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\]/);
+        var text = s.replace(/\[GPS:[^\]]*\]/g, '').trim();
+        var loc = m ? '<a class="loc" data-lat="' + m[1] + '" data-lng="' + m[2] + '" href="https://www.google.com/maps?q=' + m[1] + ',' + m[2] + '" target="_blank" rel="noopener">Lihat di peta</a>'
+                    : 'tidak direkam';
+        return (text ? '<div>' + esc(text) + '</div>' : '') + '<div class="meta">📍 Lokasi: ' + loc + '</div>';
+    }
+    function getGps() {
+        if (!navigator.geolocation) { showMsg('GPS tidak tersedia di perangkat ini.', 'err'); return; }
+        gpsBusy = true; $('btnGps').textContent = 'Lokasi: mencari...';
+        navigator.geolocation.getCurrentPosition(function (pos) {
+            gpsBusy = false; geo = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            $('btnGps').textContent = 'Lokasi: aktif';
+            var here = geo;
+            placeName(here.lat, here.lng).then(function (n) { if (geo === here) $('btnGps').textContent = n; }, function () {});
+        }, function (err) {
+            gpsBusy = false; geo = null; $('btnGps').textContent = 'Lokasi: gagal (ketuk untuk ulangi)';
+            var why = 'Lokasi gagal diambil.';
+            if (!window.isSecureContext) why = 'Lokasi hanya bisa dipakai lewat HTTPS. Alamat saat ini bukan HTTPS.';
+            else if (err && err.code === 1) why = 'Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini, lalu ulangi.';
+            else if (err && err.code === 2) why = 'Posisi tidak tersedia. Nyalakan GPS / Lokasi di HP, lalu coba di tempat terbuka.';
+            else if (err && err.code === 3) why = 'Pencarian lokasi terlalu lama (timeout). Coba lagi di tempat terbuka.';
+            showMsg(why + ' Klaim tetap bisa diajukan tanpa lokasi.', 'err');
+        }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    }
+
+    function saveReport() {
+        if (!cur) return;
+        if (window.formAccess < ACCESS_REPORT) { showMsg('Anda tidak memiliki akses untuk melapor progress.', 'err'); return; }
+        if (gpsBusy) { showMsg('Lokasi masih dicari, tunggu sebentar lalu simpan lagi.', 'err'); return; }
+        var pct = parseInt($('fPct').value, 10), date = $('fDate').value, evid = $('fEvid').value.replace(/^\s+|\s+$/g, '');
+        if (isNaN(pct) || pct < 0 || pct > 100) { showMsg('Persentase harus 0 - 100.', 'err'); return; }
+        var task = selTask();
+        if (!task) { showMsg('Pilih Task Proyek terlebih dahulu.', 'err'); return; }
+        if (pct <= Number(task.progress)) { showMsg('Progress task harus lebih besar dari ' + task.progress + '%.', 'err'); return; }
+        if (!date) { showMsg('Tanggal wajib diisi.', 'err'); return; }
+        if (date > todayStr()) { showMsg('Tanggal laporan tidak boleh di masa depan.', 'err'); return; }
+        if (!photos.length) { showMsg('Foto bukti wajib diambil.', 'err'); return; }
+
+        $('btnSave').disabled = true;
+        qAll().then(function (items) {
+            for (var i = 0; i < items.length; i++) {
+                if (items[i].project_id === cur.id) { throw { dup: true }; }    // server hanya mengizinkan 1 klaim menunggu per proyek
+            }
+            var gpsLine = geo ? ('[GPS: ' + geo.lat.toFixed(6) + ', ' + geo.lng.toFixed(6) + ']') : '';
+            var note = $('fNotes').value.replace(/^\s+|\s+$/g, '');
+            return qPut({
+                uuid: uuid(), task_id: task.id, task_name: task.task_name, project_id: cur.id, project_name: cur.name, report_date: date, percent: pct,
+                note: (note + (note && gpsLine ? ' ' : '') + gpsLine), evid: evid,
+                photos: photos.map(function (p) { return p.blob; }), urls: [], submitTried: false, created: Date.now(), error: ''
+            });
+        }).then(function () {
+            clearPhotos(); $('fNotes').value = ''; $('fEvid').value = ''; geo = null; $('btnGps').textContent = 'Lokasi: -';
+            return renderQueueBox();
+        }).then(function () { return syncQueue(true); }).then(function () {
+            applyProjectState();
+        }, function (e) {
+            applyProjectState();
+            if (e && e.dup) showMsg('Sudah ada klaim proyek ini yang antre. Tunggu terkirim dulu.', 'err');
+            else showMsg('Gagal menyimpan ke penyimpanan perangkat (ruang penuh / mode privat).', 'err');
+        });
+    }
+
+    // ------------------------------------------------------------
+    // 4. Antrean & sinkronisasi
+    // ------------------------------------------------------------
+    function uploadOne(blob) {
+        var ext = blob.type === 'image/png' ? 'png' : (blob.type === 'image/webp' ? 'webp' : 'jpg');
+        var fd = new FormData();
+        fd.append('task', 'upload_evidence');
+        fd.append('file', blob, 'foto.' + ext);
+        return api(null, fd);
+    }
+    // Cek apakah klaim yang sama sudah masuk (respons terputus setelah server menyimpan) -> hindari klaim ganda
+    function alreadySubmitted(it) {
+        if (!it.submitTried) return Promise.resolve(null);
+        var ev = it.urls.concat(it.evid ? [it.evid] : []).join('\n');
+        return api({ task: 'list_log', project_id: it.project_id }).then(function (res) {
+            if (!res.success) return null;
+            for (var i = 0; i < res.data.length; i++) {
+                var r = res.data[i];
+                if (r.reported_by === res.user_id && r.evidence_ref === ev) return r;
+            }
+            return null;
+        });
+    }
+    function flagged(it, why) {
+        window.alert('FOTO TIDAK SESUAI TASK "' + it.task_name + '"\n\n' + why +
+                     '\n\nFoto tetap disimpan, progress dicatat 0% dan masuk penilaian pelapor.');
+        return 'flagged';
+    }
+    // Hasil: 'sent' | 'rejected' (ditolak server, perlu tindakan user). Error jaringan/sesi -> reject ke pemanggil.
+    function sendItem(it) {
+        function nextPhoto() {
+            if (!it.photos.length) return Promise.resolve(true);
+            return uploadOne(it.photos[0]).then(function (res) {
+                if (!res.success) { it.error = res.message || 'Unggah foto ditolak.'; return qPut(it).then(function () { return false; }); }
+                it.urls.push(res.data.url); it.photos.shift();            // foto yang sudah terunggah tidak diunggah ulang
+                return qPut(it).then(nextPhoto);
+            });
+        }
+        return nextPhoto().then(function (ok) {
+            if (!ok) return 'rejected';
+            return alreadySubmitted(it).then(function (found) {
+                if (found) return qDel(it.uuid).then(function () { return String(found.status).indexOf('Ditolak AI') === 0 ? flagged(it, found.verify_note || '') : 'sent'; });
+                var lines = it.urls.slice(0);
+                if (it.evid) lines.push(it.evid);                                // format sama dengan modul desktop: satu bukti per baris
+                it.submitTried = true;
+                return qPut(it).then(function () {
+                    return post({ task: 'submit_claim', project_id: it.project_id, report_date: it.report_date,
+                                  percent_claimed: it.percent, task_id: it.task_id || 0, task_percent_claimed: it.percent, evidence_ref: lines.join('\n'), note: it.note || '' });
+                }).then(function (res) {
+                    if (res.success) return qDel(it.uuid).then(function () {
+                        var d = res.data || {};
+                        if (d.ai_rejected) return flagged(it, d.ai_reason || res.message);
+                        it.okMsg = res.message + (d.ai_reason ? ' AI: ' + d.ai_reason : '');
+                        return 'sent';
+                    });
+                    it.error = res.message || 'Ditolak server.';
+                    return qPut(it).then(function () { return 'rejected'; });
+                });
+            });
+        });
+    }
+
+    function syncQueue(announce) {
+        if (syncing) return Promise.resolve();
+        if (!navigator.onLine) {
+            return updateQueuePill().then(function () { if (announce) showMsg('Offline: klaim tersimpan di HP dan akan dikirim saat ada sinyal.', 'ok'); });
+        }
+        syncing = true;
+        if (announce) showMsg('Mengirim & memeriksa foto, mohon tunggu...', '');
+        return qAll().then(function (items) {
+            items = items.filter(function (i) { return !i.error; }).sort(function (a, b) { return a.created - b.created; });
+            var sent = 0, rejected = 0, bad = 0, okMsg = '', stopMsg = '';
+            return items.reduce(function (chain, it) {
+                return chain.then(function () {
+                    if (stopMsg) return;
+                    return sendItem(it).then(function (r) { if (r === 'sent') { sent++; okMsg = it.okMsg || ''; } else if (r === 'flagged') bad++; else rejected++; },
+                        function (e) { stopMsg = (e && e.auth) ? 'Sesi berakhir. Klaim tetap aman di HP - buka ulang halaman, login, lalu kirim lagi.'
+                                                : (e && e.offline) ? 'Sinyal terputus. Klaim tersimpan di HP dan akan dicoba lagi.' : (e.message || 'Gagal mengirim.'); });
+                });
+            }, Promise.resolve()).then(function () {
+                syncing = false;
+                if (stopMsg) showMsg(stopMsg, 'err');
+                else if (rejected > 0) showMsg(rejected + ' klaim ditolak server. Lihat bagian Antrean.', 'err');
+                else if (bad > 0) showMsg(bad + ' klaim dicatat 0%: foto tidak sesuai task.', 'err');
+                else if (sent > 0) showMsg(okMsg || (sent + ' klaim terkirim, menunggu verifikasi office.'), '');
+                else hideMsg();
+                return Promise.all([renderQueueBox(), cur ? loadHistory() : null, sent > 0 ? refreshProjects() : null, cur && sent > 0 ? loadTasks(cur) : null]);
+            });
+        }).catch(function () { syncing = false; });
+    }
+
+    function updateQueuePill() {
+        return qAll().then(function (items) {
+            var p = $('pillQ');
+            if (items.length) { p.textContent = items.length + ' antre'; p.className = 'pill q'; } else { p.className = 'pill q hidden'; }
+            return items;
+        });
+    }
+    function renderQueueBox() {
+        return updateQueuePill().then(function (items) {
+            var h = '';
+            items.filter(function (i) { return !cur || i.project_id === cur.id; }).forEach(function (it) {
+                var n = (it.photos || []).length + (it.urls || []).length;
+                h += '<div class="card"><b>' + esc(it.percent) + '%</b> &middot; ' + esc(it.report_date) + ' &middot; ' + n + ' foto' +
+                     (cur ? '' : ' &middot; ' + esc(it.project_name)) +
+                     '<div style="font-size:13px">' +
+                     (it.error ? 'DITOLAK: ' + esc(it.error) : 'Menunggu dikirim...') + '</div>' +
+                     (it.error ? '<div class="row"><button class="sec" data-retry="' + escA(it.uuid) + '">Kirim ulang</button>' +
+                                 '<button class="danger" data-del="' + escA(it.uuid) + '">Hapus</button></div>' : '') + '</div>';
+            });
+            $('qBox').innerHTML = h ? '<h2>Antrean (belum terkirim)</h2>' + h : '';
+            var ds = $('qBox').querySelectorAll('[data-del]');
+            for (var i = 0; i < ds.length; i++) ds[i].onclick = function () {
+                if (window.confirm('Hapus klaim dari antrean? Foto di HP ikut terhapus.')) qDel(this.getAttribute('data-del')).then(renderQueueBox);
+            };
+            var rs = $('qBox').querySelectorAll('[data-retry]');
+            for (var j = 0; j < rs.length; j++) rs[j].onclick = function () {
+                var id = this.getAttribute('data-retry');
+                qAll().then(function (all) {
+                    for (var k = 0; k < all.length; k++) if (all[k].uuid === id) { all[k].error = ''; return qPut(all[k]); }
+                }).then(function () { return syncQueue(true); });
+            };
+        });
+    }
+
+    // ------------------------------------------------------------
+    // 5. Riwayat klaim (online saja) + batalkan klaim sendiri yang masih Diajukan
+    // ------------------------------------------------------------
+    function renderEvidence(v) {
+        var out = '', texts = [];
+        String(v || '').split(/\r?\n/).forEach(function (l) {
+            l = l.replace(/^\s+|\s+$/g, '');
+            if (!l) return;
+
+            // Normalisasi URL foto lama agar mengikuti base URL DEV/LIVE.
+            var base = String(window.APP_BASE_URL || '/');
+            if (base.charAt(base.length - 1) !== '/') base += '/';
+
+            var match = l.match(/^(?:(?:https?:\/\/|\/).*)?\/uploads\/progress\/([^\/?#]+)$/i);
+
+            if (match) {
+                l = base + 'uploads/progress/' + match[1];
+            }
+
+            if (!/^(https?:\/\/|\/)/i.test(l)) { texts.push(esc(l)); return; }
+            if (/\.(jpe?g|png|gif|webp)(\?.*)?$/i.test(l)) out += '<a href="' + escA(l) + '" target="_blank"><img loading="lazy" src="' + escA(l) + '"></a>';
+            else texts.push('<a href="' + escA(l) + '" target="_blank" >Berkas</a>');
+        });
+        return (texts.length ? '<div class="meta">Bukti: ' + texts.join(' | ') + '</div>' : '') + (out ? '<div class="thumbs">' + out + '</div>' : '');
+    }
+    function loadHistory() {
+        if (!cur) return Promise.resolve();
+        $('hist').innerHTML = '<div class="card">Memuat...</div>';
+        return api({ task: 'list_log', project_id: cur.id }).then(function (res) {
+            if (!res.success) { $('hist').innerHTML = '<div class="card">' + esc(res.message || 'Gagal memuat riwayat.') + '</div>'; return; }
+            var h = '';
+            res.data.forEach(function (r) {
+                h += '<div class="card hist"><span class="st s-' + escA(r.status) + '">' + esc(r.status) + '</span>' +
+                     '<span class="pct">' + esc(r.percent_claimed) + '%</span> <span class="meta">(dari ' + esc(r.prev_percent) + '%) &middot; ' + esc(r.report_date) +
+                     ' &middot; ' + esc(r.reporter_name || '-') + '</span>' +
+                     (r.task_name ? '<div><b>' + esc(r.task_name) + '</b> (task ' + Number(r.task_percent_claimed || 0) + '%)</div>' : '') +
+                     noteHtml(r.note) + renderEvidence(r.evidence_ref) +
+                     (r.verified_at ? '<div class="meta" style="margin-top:6px">' + esc(r.status) + ' oleh ' + esc(r.verifier_name || '-') +
+                                      (r.verify_note ? ': ' + esc(r.verify_note) : '') + '</div>' : '');
+                if (r.status === 'Diajukan' && r.reported_by === res.user_id && window.formAccess >= ACCESS_REPORT) {
+                    h += '<div><button class="danger" data-cancel="' + r.id + '">Batalkan klaim</button></div>';
+                }
+                h += '</div>';
+            });
+            $('hist').innerHTML = h || '<div class="card">Belum ada klaim progress.</div>';
+            fillPlaces();
+            var cs = $('hist').querySelectorAll('[data-cancel]');
+            for (var i = 0; i < cs.length; i++) cs[i].onclick = function () {
+                var id = this.getAttribute('data-cancel');
+                if (!window.confirm('Batalkan klaim ini?')) return;
+                post({ task: 'cancel_claim', id: id }).then(function (r) {
+                    showMsg(r.message || (r.success ? 'Klaim dibatalkan.' : 'Gagal.'), r.success ? 'ok' : 'err');
+                    loadHistory(); refreshProjects();
+                }, function (e) { showMsg(netErr(e), 'err'); });
+            };
+        }, function (e) {
+            $('hist').innerHTML = '<div class="card">' + (e.offline ? 'Offline - riwayat tidak tersedia.' : esc(netErr(e))) + '</div>';
+        });
+    }
+
+    // ------------------------------------------------------------
+    // 6. Init
+    // ------------------------------------------------------------
+    $('btnBack').onclick = backToList;
+    $('hist').addEventListener('error', function (e) {
+        var img = e.target;
+        if (img.tagName !== 'IMG') return;
+        if (!img.getAttribute('data-fb')) {
+            img.setAttribute('data-fb', '1');
+            var url = CRD + '?task=photo&file=' + encodeURIComponent(img.getAttribute('src').split('/').pop());
+            img.parentNode.href = url; img.src = url;
+        } else {
+            img.parentNode.className = 'noimg'; img.parentNode.textContent = 'Foto tidak ditemukan';
+        }
+    }, true);
+    $('btnGps').onclick = getGps;
+    $('btnSave').onclick = saveReport;
+    $('btnPhoto').onclick = function () {
+        if (photos.length >= MAX_PHOTOS) { showMsg('Maksimal ' + MAX_PHOTOS + ' foto.', 'err'); return; }
+        $('fPhoto').click();
+    };
+    $('fPhoto').onchange = function () {
+        if (!geo && !gpsBusy) getGps();
+        var files = Array.prototype.slice.call(this.files || []), self = this;
+        files.reduce(function (chain, f) {
+            return chain.then(function () {
+                if (photos.length >= MAX_PHOTOS) return;
+                return compress(f).then(function (b) { photos.push({ blob: b, url: URL.createObjectURL(b) }); },
+                                        function () { showMsg('Foto ' + f.name + ' tidak dapat diproses (gunakan JPG/PNG).', 'err'); });
+            });
+        }, Promise.resolve()).then(function () { renderThumbs(); self.value = ''; });
+    };
+    $('fTask').onchange = applyTask;
+    $('fRange').oninput = function () { setPct(this.value); };
+    $('fPct').onchange = function () { setPct(this.value); };
+
+    window.addEventListener('online', function () { updateNet(); syncQueue(false); });
+    window.addEventListener('offline', updateNet);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) syncQueue(false); });   // iOS tanpa Background Sync
+
+    updateNet();
+    updateQueuePill();
+    loadProjects();
+    syncQueue(false);
+
+    // Minta penyimpanan permanen agar antrean (foto) tidak dihapus browser (terutama iOS/Safari)
+    if (navigator.storage && navigator.storage.persist) { navigator.storage.persist(); }
+
+    if ('serviceWorker' in navigator && window.APP_BASE_URL) {
+        var base = window.APP_BASE_URL;
+
+        navigator.serviceWorker.register(base + 'sw.progress.js', {
+            scope: base
+        }).catch(function (error) {
+            console.error('Service Worker registration gagal:', error);
+        });
+    }
+})();
+
+
+================================================================================
+FOLDER    : /home/myadmin/proyekgmn-dev/js
+NAMA FILE : project_readiness.js
+PATH      : /home/myadmin/proyekgmn-dev/js/project_readiness.js
+================================================================================
+
+window.paintTaskRow = function(tr, state) {
+    if (!tr) return;
+    var tds = tr.querySelectorAll('td');
+    var bg = '#1e293b', fg = '#e2e8f0', fw = 'normal', bdr = 'none';
+    if (state === 'active') {
+        bg = '#fed7aa'; fg = '#431407'; fw = '700'; bdr = 'inset 4px 0 0 #ea580c';
+    } else if (state === 'hover') {
+        bg = '#15803d'; fg = '#ffffff'; fw = '600'; bdr = 'inset 4px 0 0 #4ade80';
+    }
+    tr.style.setProperty('background-color', bg, 'important');
+    tr.style.setProperty('box-shadow', bdr, 'important');
+    for (var i = 0; i < tds.length; i++) {
+        tds[i].style.setProperty('background-color', bg, 'important');
+        tds[i].style.setProperty('background-image', 'none', 'important');
+        tds[i].style.setProperty('color', fg, 'important');
+        tds[i].style.setProperty('font-weight', fw, 'important');
+    }
+};
+
+window.hoverProjectTaskRow = function(trEl, isEnter) {
+    if (!trEl || trEl.classList.contains('task-row-active')) return;
+    window.paintTaskRow(trEl, isEnter ? 'hover' : 'normal');
+};
+
+window.selectProjectTaskDetail = function(trEl, projectId, projectName, taskId, taskCode, taskName) {
+    document.querySelectorAll('.task-sublist-table tbody tr.task-row-active').forEach(function(r) {
+        r.classList.remove('task-row-active');
+        window.paintTaskRow(r, 'normal');
+    });
+    if (trEl) {
+        trEl.classList.add('task-row-active');
+        window.paintTaskRow(trEl, 'active');
+    }
+
+    var detailGrid = Ext.getCmp('gridDetailReadiness');
+    if (detailGrid) {
+        detailGrid.setTitle('Rincian Material Task: ' + taskCode + '. ' + taskName + ' (' + projectName + ')');
+        var st = detailGrid.getStore();
+        st.baseParams.project_id = projectId;
+        st.baseParams.task_id = taskId;
+        st.load();
+    }
+};
+
+window.toggleProjectTasksRow = function(btnEl, projectId, projectName) {
+    var tr = btnEl.closest('tr');
+    if (!tr) return;
+    var nextTr = tr.nextElementSibling;
+    if (nextTr && nextTr.classList.contains('task-sublist-row')) {
+        nextTr.remove();
+        btnEl.innerHTML = '&#9776;';
+        btnEl.style.setProperty('background-color', '#2563eb', 'important');
+        return;
+    }
+
+    var colSpan = tr.children.length || 9;
+    var subTr = document.createElement('tr');
+    subTr.className = 'task-sublist-row';
+    subTr.innerHTML = '<td colspan="' + colSpan + '" style="background:#0b1120 !important;padding:0 !important;"><div class="task-sublist-wrap"><div class="task-sublist-msg">Memuat daftar task...</div></div></td>';
+    tr.parentNode.insertBefore(subTr, tr.nextSibling);
+    btnEl.innerHTML = '&#9650;';
+    btnEl.style.setProperty('background-color', '#0284c7', 'important');
+
+    fetch('../php-crud/project_readinessCRD.php?action=get_project_tasks&project_id=' + encodeURIComponent(projectId))
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+            var wrap = subTr.querySelector('.task-sublist-wrap');
+            var rows = (res && res.data) ? res.data : [];
+            if (!rows.length) {
+                wrap.innerHTML = '<div class="task-sublist-msg">Belum ada task terdaftar pada proyek ini.</div>';
+                return;
+            }
+            var fmt = function(n) { return Ext.util.Format.number(parseFloat(n) || 0, '0,000.00'); };
+            var html = '<table class="task-sublist-table"><thead><tr>' +
+                '<th class="task-sublist-ctr" style="width:44px;">NO</th><th>NAMA TASK</th><th class="task-sublist-ctr">STATUS</th>' +
+                '<th class="task-sublist-num">PROGRES</th><th class="task-sublist-ctr">ITEM SIAP</th>' +
+                '<th class="task-sublist-num">ALOKASI</th><th class="task-sublist-num">ISSUED</th>' +
+                '<th class="task-sublist-num">RETUR</th><th class="task-sublist-ctr">MATERIAL</th>' +
+                '</tr></thead><tbody>';
+
+            rows.forEach(function(t) {
+                var stCls = (t.task_status === 'Selesai') ? 'ai-badge-ok' : (t.task_status === 'Berjalan' ? 'ai-badge-warn' : 'ai-badge-danger');
+                var mtCls = (t.material_readiness === 'SIAP') ? 'ai-badge-ok' : (t.material_readiness === 'PARSIAL' ? 'ai-badge-warn' : 'ai-badge-danger');
+                var jProj = Ext.util.Format.htmlEncode(projectName || '').replace(/'/g, "\\'");
+                var jCode = Ext.util.Format.htmlEncode(t.task_code || '').replace(/'/g, "\\'");
+                var jTask = Ext.util.Format.htmlEncode(t.task_name || '').replace(/'/g, "\\'");
+                html += '<tr style="background:#1e293b !important;color:#e2e8f0 !important;cursor:pointer;" ' +
+                    'onmouseenter="hoverProjectTaskRow(this, true);" ' +
+                    'onmouseleave="hoverProjectTaskRow(this, false);" ' +
+                    'onmousedown="event.stopPropagation();" onclick="event.stopPropagation(); selectProjectTaskDetail(this, ' + projectId + ', \'' + jProj + '\', ' + t.task_id + ', \'' + jCode + '\', \'' + jTask + '\');">' +
+                    '<td class="task-sublist-ctr"><strong>' + Ext.util.Format.htmlEncode(t.task_code || '-') + '</strong></td>' +
+                    '<td>' + Ext.util.Format.htmlEncode(t.task_name || '-') + '</td>' +
+                    '<td class="task-sublist-ctr"><span class="' + stCls + '">' + Ext.util.Format.htmlEncode(t.task_status || '-') + '</span></td>' +
+                    '<td class="task-sublist-num">' + (parseFloat(t.progress_pct || 0)).toFixed(0) + '%</td>' +
+                    '<td class="task-sublist-ctr">' + (t.item_siap || 0) + ' / ' + (t.total_item_rab || 0) + '</td>' +
+                    '<td class="task-sublist-num">' + fmt(t.qty_alokasi) + '</td>' +
+                    '<td class="task-sublist-num">' + fmt(t.qty_issued) + '</td>' +
+                    '<td class="task-sublist-num">' + fmt(t.qty_retur) + '</td>' +
+                    '<td class="task-sublist-ctr"><span class="' + mtCls + '">' + Ext.util.Format.htmlEncode(t.material_readiness || '-') + '</span></td>' +
+                    '</tr>';
+            });
+            html += '</tbody></table>';
+            wrap.innerHTML = html;
+            wrap.querySelectorAll('tbody tr').forEach(function(r) {
+                window.paintTaskRow(r, 'normal');
+            });
+        })
+        .catch(function() {
+            var wrap = subTr.querySelector('.task-sublist-wrap');
+            if (wrap) wrap.innerHTML = '<div class="task-sublist-msg">Gagal memuat daftar task.</div>';
+        });
+};
+
+Ext.onReady(function () {
+    if (typeof editWdwClose === "function") editWdwClose();
+    var ew = document.getElementById("editorWdw");
+    if (ew) ew.style.display = "none";
+    Ext.QuickTips.init();
+    if (document.getElementById('mainHeaderText')) {
+        document.getElementById('mainHeaderText').innerHTML = 'Kesiapan <em>Proyek</em>';
+    }
+
+    ['addData', 'editData', 'deleteData', 'printData'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+    });
+
+    var CRD = '../php-crud/project_readin

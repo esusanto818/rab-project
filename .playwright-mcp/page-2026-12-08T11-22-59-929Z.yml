@@ -1,0 +1,142 @@
+- generic [active] [ref=f8e1]:
+  - banner [ref=f8e2]:
+    - generic [ref=f8e4]:
+      - generic [ref=f8e5]:
+        - link [ref=f8e6] [cursor=pointer]:
+          - /url: dashboard.php
+          - img "Logo" [ref=f8e7]
+        - list [ref=f8e8]:
+          - listitem [ref=f8e9]:
+            - link "I. MASTER" [ref=f8e10] [cursor=pointer]:
+              - /url: "#"
+          - listitem [ref=f8e11]:
+            - link "II. PURCHASE" [ref=f8e12] [cursor=pointer]:
+              - /url: "#"
+          - listitem [ref=f8e13]:
+            - link "III. INVENTORY" [ref=f8e14] [cursor=pointer]:
+              - /url: "#"
+          - listitem [ref=f8e15]:
+            - link "IV. ACCOUNTING" [ref=f8e16] [cursor=pointer]:
+              - /url: "#"
+          - listitem [ref=f8e17]:
+            - link "V. PROYEK" [ref=f8e18] [cursor=pointer]:
+              - /url: "#"
+          - listitem [ref=f8e19]:
+            - link "VI. UTILITY" [ref=f8e20] [cursor=pointer]:
+              - /url: "#"
+      - generic [ref=f8e21]:
+        - button "☀️" [ref=f8e22] [cursor=pointer]
+        - generic [ref=f8e23]:
+          - text: "User:"
+          - strong [ref=f8e24]: eddy
+        - link "Logout" [ref=f8e25] [cursor=pointer]:
+          - /url: logout.php
+  - main [ref=f8e26]:
+    - generic [ref=f8e27]:
+      - generic [ref=f8e28]:
+        - heading "RAB-PROJECT MONITORING DASHBOARD" [level=1] [ref=f8e29]
+        - paragraph [ref=f8e30]: Monitoring Proyek, Arus Kas, Inventory & Profitabilitas Real-time
+      - generic [ref=f8e31]:
+        - generic [ref=f8e32]: "Filter Proyek:"
+        - combobox "Filter Proyek:" [ref=f8e33]:
+          - option "-- Semua Proyek --" [selected]
+          - option "Gedung Wisma A - Surabaya"
+          - option "Pembangunan Gedung Perkantoran Surabaya"
+          - option "Pembangunan Gudang Logistik"
+          - option "Pembangunan Gudang Logistik Sidoarjo"
+          - option "Pembangunan Gudang MERR"
+          - option "Pembangunan Jembatan Desa"
+          - option "Pembangunan Ruko Grand Blok C"
+          - option "Renovasi Gedung Kantor Pusat"
+          - option "Renovasi Jembatan & Akses Jalan Tambak"
+          - option "test-001"
+    - tablist [ref=f8e34]:
+      - button "Ringkasan Proyek" [ref=f8e35] [cursor=pointer]
+      - button "Keuangan" [ref=f8e36] [cursor=pointer]
+      - button "Material & RAB" [ref=f8e37] [cursor=pointer]
+    - generic [ref=f8e38]:
+      - generic [ref=f8e39]:
+        - generic [ref=f8e40]:
+          - heading "🩺 Kesehatan Proyek (Progres vs Pemakaian Biaya)" [level=2] [ref=f8e41]
+          - generic [ref=f8e42]: Klik kartu untuk analisis AI | Status = gap biaya (WASPADA >= 10, KRITIS >= 25), indeks biaya CPI (<0.9 / <0.8), jadwal, dan hasil AI terakhir
+        - generic [ref=f8e43]:
+          - 'generic "Budget Rp 450.000.000 | Biaya Rp 0 (Material Rp 0, Pengeluaran Rp 0, Subkon Rp 0) | Waktu terpakai 100% | Lewat jadwal 115 hari | AI terakhir: HIGH (2026-11-29 17:40:23.377905) | Alasan status: Melewati tanggal selesai 115 hari; Analisis AI terakhir: risiko HIGH" [ref=f8e44] [cursor=pointer]':
+            - generic [ref=f8e45]:
+              - generic [ref=f8e46]: 🏗️ Renovasi Jembatan & Akses Jalan Tambak
+              - generic [ref=f8e47]: 🔴 KRITIS • AI
+            - generic [ref=f8e48]:
+              - generic [ref=f8e49]: "Progres: 0%"
+              - generic [ref=f8e50]: "Pemakaian: 0%"
+              - generic [ref=f8e51]: "Gap: 0"
+          - 'generic "Budget Rp 850.000.000 | Biaya Rp 0 (Material Rp 0, Pengeluaran Rp 0, Subkon Rp 0) | Waktu terpakai 100% | Lewat jadwal 161 hari | Alasan status: Melewati tanggal selesai 161 hari; Biaya kemungkinan belum tercatat (pemakaian jauh di bawah progres)" [ref=f8e55] [cursor=pointer]':
+            - generic [ref=f8e56]:
+              - generic [ref=f8e57]: 🏢 Pembangunan Gudang Logistik Sidoarjo
+              - generic [ref=f8e58]: 🔴 KRITIS
+            - generic [ref=f8e59]:
+              - generic [ref=f8e60]: "Progres: 33%"
+              - generic [ref=f8e61]: "Pemakaian: 0%"
+              - generic [ref=f8e62]: "Gap: -33"
+          - 'generic "Budget Rp 850.000.000 | Biaya Rp 0 (Material Rp 0, Pengeluaran Rp 0, Subkon Rp 0) | Waktu terpakai 100% | Lewat jadwal 69 hari | Alasan status: Melewati tanggal selesai 69 hari; Biaya kemungkinan belum tercatat (pemakaian jauh di bawah progres)" [ref=f8e67] [cursor=pointer]':
+            - generic [ref=f8e68]:
+              - generic [ref=f8e69]: 🏘️ Pembangunan Ruko Grand Blok C
+              - generic [ref=f8e70]: 🔴 KRITIS
+            - generic [ref=f8e71]:
+              - generic [ref=f8e72]: "Progres: 45%"
+              - generic [ref=f8e73]: "Pemakaian: 0%"
+              - generic [ref=f8e74]: "Gap: -45"
+          - 'generic "Budget Rp 1.200.000.000 | Biaya Rp 210.350.000 (Material Rp 210.350.000, Pengeluaran Rp 0, Subkon Rp 0) | CPI 5.25 | Waktu terpakai 100% | Lewat jadwal 190 hari | Alasan status: Melewati tanggal selesai 190 hari; Biaya kemungkinan belum tercatat (pemakaian jauh di bawah progres)" [ref=f8e79] [cursor=pointer]':
+            - generic [ref=f8e80]:
+              - generic [ref=f8e81]: 🏭 Renovasi Gedung Kantor Pusat
+              - generic [ref=f8e82]: 🔴 KRITIS
+            - generic [ref=f8e83]:
+              - generic [ref=f8e84]: "Progres: 92%"
+              - generic [ref=f8e85]: "Pemakaian: 18%"
+              - generic [ref=f8e86]: "Gap: -74"
+          - 'generic "Budget Rp 100.000.000 | Biaya Rp 0 (Material Rp 0, Pengeluaran Rp 0, Subkon Rp 0) | Waktu terpakai 100% | Lewat jadwal 38 hari | Alasan status: Melewati tanggal selesai 38 hari; Biaya kemungkinan belum tercatat (pemakaian jauh di bawah progres)" [ref=f8e92] [cursor=pointer]':
+            - generic [ref=f8e93]:
+              - generic [ref=f8e94]: 🏠 Gedung Wisma A - Surabaya
+              - generic [ref=f8e95]: 🔴 KRITIS
+            - generic [ref=f8e96]:
+              - generic [ref=f8e97]: "Progres: 78%"
+              - generic [ref=f8e98]: "Pemakaian: 0%"
+              - generic [ref=f8e99]: "Gap: -78"
+          - 'generic "Budget Rp 1.250.000.000 | Biaya Rp 0 (Material Rp 0, Pengeluaran Rp 0, Subkon Rp 0) | Waktu terpakai 100% | Lewat jadwal 8 hari | Alasan status: Melewati tanggal selesai 8 hari" [ref=f8e104] [cursor=pointer]':
+            - generic [ref=f8e105]:
+              - generic [ref=f8e106]: 🏗️ Pembangunan Gedung Perkantoran Surabaya
+              - generic [ref=f8e107]: 🟡 WASPADA
+            - generic [ref=f8e108]:
+              - generic [ref=f8e109]: "Progres: 0%"
+              - generic [ref=f8e110]: "Pemakaian: 0%"
+              - generic [ref=f8e111]: "Gap: 0"
+          - 'generic "Budget Rp 100.000.000 | Biaya Rp 0 (Material Rp 0, Pengeluaran Rp 0, Subkon Rp 0) | Waktu terpakai 89.2% | Alasan status: Biaya kemungkinan belum tercatat (pemakaian jauh di bawah progres)" [ref=f8e115] [cursor=pointer]':
+            - generic [ref=f8e116]:
+              - generic [ref=f8e117]: 🏢 Pembangunan Gudang MERR
+              - generic [ref=f8e118]: 🟡 WASPADA
+            - generic [ref=f8e119]:
+              - generic [ref=f8e120]: "Progres: 36%"
+              - generic [ref=f8e121]: "Pemakaian: 0%"
+              - generic [ref=f8e122]: "Gap: -36"
+        - generic [ref=f8e127]: 🧠 AI sedang menganalisis Renovasi Jembatan & Akses Jalan Tambak (biaya, material, subkon, jadwal, penagihan)...
+      - generic [ref=f8e129]:
+        - generic [ref=f8e130]:
+          - heading "⚡ Action Center (Butuh Tindakan)" [level=2] [ref=f8e132]
+          - list [ref=f8e133]:
+            - listitem [ref=f8e134]: Memuat indikator...
+        - generic [ref=f8e135]:
+          - heading "🎯 Milestone Task Proyek (14 Hari & Terlambat)" [level=2] [ref=f8e137]
+          - generic [ref=f8e138]: Memuat milestone...
+      - generic [ref=f8e140]:
+        - heading "📊 Profitabilitas Proyek (Biaya Riil vs Tertagih)" [level=2] [ref=f8e142]
+        - table [ref=f8e144]:
+          - rowgroup [ref=f8e145]:
+            - row [ref=f8e146]:
+              - columnheader "Proyek" [ref=f8e147]
+              - columnheader "Progres" [ref=f8e148]
+              - columnheader "Kontrak (DPP)" [ref=f8e149]
+              - columnheader "Tertagih (DPP)" [ref=f8e150]
+              - columnheader "Biaya Riil" [ref=f8e151]
+              - columnheader "Biaya/Kontrak" [ref=f8e152]
+              - columnheader "Margin" [ref=f8e153]
+          - rowgroup [ref=f8e154]:
+            - row [ref=f8e155]:
+              - cell "Memuat..." [ref=f8e156]

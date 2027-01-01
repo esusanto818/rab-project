@@ -1,0 +1,972 @@
+<?php
+require_once __DIR__ . '/../php-func/user.valid.php';
+/**
+ * project.paymentCRD.php
+ * ============================================================
+ * Backend Controller Pembayaran Termin per Proyek (project.payment.js)
+ * dan data cetak Tanda Terima (project.payment.print.js).
+ * Pola sama dengan poCRD.php: PDO (class crud), dispatch lewat $_REQUEST['task'],
+ * respons JSON {success, message, data, totalCount}.
+ *
+ * Sumber data:[cite: 5]
+ *   project_invoices       = tagihan termin per proyek (inv_no, termin_name, amount, paid_amount)[cite: 5]
+ *   project_payments       = header pembayaran dari client (total, teralokasi, lebih bayar)[cite: 5]
+ *   project_payment_items  = alokasi pembayaran ke tiap termin[cite: 5]
+ *   projects, clients, chart_of_accounts (akun kas/bank)[cite: 5]
+ *
+ * Aturan:[cite: 5]
+ *  1. [MULTI-PROYEK] Satu pembayaran = satu CLIENT; alokasi boleh ke termin beberapa proyek milik client yang sama[cite: 5]
+ *     (validasi: projects.client_id dari setiap termin harus sama dengan client pembayaran)[cite: 5].
+ *  2. Alokasi per termin tidak boleh melebihi sisa tagihan (amount - paid_amount)[cite: 5].
+ *  3. total_amount >= allocated_amount; selisihnya disimpan di excess_amount (lebih bayar)[cite: 5].
+ *  4. Simpan / hapus pembayaran memperbarui project_invoices.paid_amount dalam satu transaksi[cite: 5].
+ *  5. Pembayaran tidak bisa diedit; koreksi = hapus (reverse) lalu input ulang[cite: 5].
+ *  6. Termin baru: total semua termin proyek tidak boleh melebihi contract_value (bila diisi)[cite: 5].
+ *  7. [MULTI-CURRENCY] Pembayaran punya mata uang + kurs (default IDR, kurs 1)[cite: 5]. Input klien (total_amount, amount_paid) = mata uang
+ *     pembayaran; tagihan termin tetap IDR[cite: 5]. Yang disimpan: total_amount / allocated_amount / excess_amount / amount_paid = IDR[cite: 5]
+ *     (supaya project_invoices.paid_amount & laporan lama tetap konsisten), nilai asli di total_amount_cur / amount_cur[cite: 5].
+ *     Nilai setara IDR = nilai x kurs, di-snap ke sisa tagihan bila selisih hanya akibat pembulatan 2 desimal[cite: 5].
+ *     Butuh migrasi: sql/2026-10-15.project_payment_currency.sql[cite: 5]
+ *  8. [NEW] delete_termin: hapus termin salah entry, hanya bila belum pernah dibayar (paid_amount = 0 & tidak ada project_payment_items)[cite: 5].
+ *  9. [JURNAL] save_payment memposting jurnal otomatis (AutoPostJournal, function.all.php) dalam transaksi yang sama; gagal posting = pembayaran
+ *     dibatalkan (rollback)[cite: 5]. Debit = akun Kas/Bank pilihan user (WAJIB diisi), kredit mengikuti fiscal_config[cite: 5]:
+ *       PRJ_PAY_AR  : bagian yang dialokasikan ke termin  -> kredit Piutang Usaha[cite: 5]
+ *       PRJ_PAY_DEP : bagian lebih bayar (excess)          -> kredit Deposit / Uang Muka Client[cite: 5]
+ *     reference_type = 'project_payment'[cite: 5]. delete_payment menghapus jurnalnya (ReverseJournalByReference)[cite: 5].
+ *     Butuh migrasi: sql/2026-10-16.project_payment_journal.sql[cite: 5]
+ * 10. [JURNAL-INVOICE][NEW] save_termin memposting jurnal penagihan termin (fiscal_config PROJECT_INVOICE[cite: 5]:
+ *     Dr Piutang Usaha / Cr Pendapatan) dengan reference_type = 'project_invoice', dalam transaksi yang sama[cite: 5]
+ *     (gagal posting = termin tidak tersimpan)[cite: 5]. delete_termin menghapus jurnal penagihannya[cite: 5].
+ *     Task backfill_termin_journal = sekali jalan, memposting jurnal untuk termin lama yang belum punya jurnal[cite: 5].
+ * 11. [PPN - TAHAP 2] PPN Keluaran di termin. Nilai termin yang diinput = DPP (tanpa PPN); tarif default 11%, 0 = tanpa PPN.
+ *     project_invoices.amount = TOTAL tagihan (DPP + PPN) agar alokasi pembayaran, sisa tagihan, dan laporan lama tidak berubah;
+ *     rinciannya di dpp_amount / ppn_rate / ppn_amount (+ faktur_pajak_no / faktur_pajak_date, opsional).
+ *     Kontrol nilai kontrak membandingkan total DPP termin dengan contract_value (kontrak dianggap di luar PPN).
+ *     Jurnal: PROJECT_INVOICE (Dr Piutang / Cr Pendapatan) senilai DPP + PROJECT_INVOICE_PPN (Dr Piutang / Cr PPN Keluaran)
+ *     senilai PPN; keduanya reference_type 'project_invoice' sehingga delete_termin ikut menghapus keduanya.
+ *     Butuh migrasi: sql/2026-10-26.ppn_invoice.sql
+ * 12. [PPN] Task update_faktur_pajak = isi / ubah No. & Tgl Faktur Pajak keluaran setelah termin dibuat (faktur biasanya terbit belakangan).
+ *     Hanya untuk termin yang memuat PPN; boleh walau sudah ada pembayaran; no. faktur unik antar termin; kosong = hapus.
+ *     Tgl faktur menentukan masa pajak di Laporan PPN (jurnal tidak berubah).
+ * 13. [DEPOSIT / LEFT OVER] Lebih bayar client (excess_amount) = DEPOSIT client (kredit akun Uang Muka Penjualan 2200 via PRJ_PAY_DEP).
+ *     Saldo deposit client = SUM(excess_amount) - SUM(deposit_applied) pada project_payments. Deposit dipakai membayar tagihan berikutnya:
+ *     save_payment menerima deposit_apply (IDR); dana = kas diterima + deposit; lebihnya tetap menjadi excess baru.
+ *     project_payments.total_amount = teralokasi + excess (termasuk bagian deposit); kas/bank yang benar-benar diterima = total_amount - deposit_applied.
+ *     Jurnal: PRJ_PAY_AR (kas) = teralokasi - deposit; PRJ_PAY_DEP = excess; PRJ_DEP_APPLY = deposit (Dr Uang Muka Penjualan / Cr Piutang Usaha, tanpa kas).
+ *     delete_payment ditolak bila deposit hasil pembayaran itu sudah dipakai pembayaran lain. Task get_client_deposit = saldo + riwayat.
+ *     Butuh migrasi: sql/2026-10-27.client_deposit.sql
+ * 14. [RELEASE-LAYER 2026-11-14] Termin punya siklus dokumen: draft (internal) -> released (dokumen tagihan TAG-... diterbitkan
+ *     dari menu Tagihan ke Klien). list_outstanding & save_payment HANYA memakai termin RELEASED; termin draft tidak dapat
+ *     dibayar. save_termin membuat termin sebagai DRAFT tanpa posting jurnal (jurnal penagihan diposting saat release).
+ *     Butuh migrasi: sql/2026-11-14.project_invoice_release.sql
+ * ============================================================
+ */
+
+ini_set('display_errors', '0');
+ob_start();
+
+require_once __DIR__ . '/../php-func/function.all.php';
+require_once __DIR__ . '/../php-class/crudClass.php';
+require_once __DIR__ . '/../php-func/project.analysis.php';     // [AI-VARIANCE 2026-11-01] mesin analisis bersama dengan dashboard (tabel ai_variance_logs)
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+header('Content-Type: application/json');
+
+$db = new crud();
+
+const PP_EPS = 0.01;                                         // toleransi nilai rupiah[cite: 5]
+const PP_JOURNAL_REF = 'project_payment';                    // [JURNAL] nilai enum journal_entries.reference_type[cite: 5]
+const PP_METHODS = ['BANK_TRANSFER', 'CASH', 'GIRO', 'CEK']; // metode bayar yang diizinkan (varchar(20))[cite: 5]
+const PP_INV_JOURNAL_REF = 'project_invoice';                // [JURNAL-INVOICE][NEW] nilai enum journal_entries.reference_type untuk penagihan termin[cite: 5]
+
+const PP_INV_PPN_RULE = 'PROJECT_INVOICE_PPN';               // [PPN] fiscal_config: Dr Piutang Usaha / Cr PPN Keluaran
+
+class PpBusinessError extends Exception {}
+
+/** [DEPOSIT] Saldo deposit client = lebih bayar - deposit terpakai (pembayaran $exclPaymentId tidak dihitung). */
+/**
+ * [AI-VARIANCE 2026-11-01] Bentuk respons analisis AI untuk layar Pembayaran Termin dari hasil mesin bersama (project.analysis.php).
+ * Field lama (total_budget, total_actual, variance_*, risk_level, ai_summary, recommendations, created_at) dipertahankan agar panel & cetak tanda terima tetap jalan;
+ * field baru (headline, questions, findings, metrics, ai_used, ai_note, source) ditambahkan.
+ * Makna baru: total_budget = budget proyek (kurs anggaran), total_actual = biaya riil (material out proyek + pengeluaran + prestasi subkon),
+ * variance_amount = biaya - budget. (Sebelumnya: nilai kontrak vs uang yang diterima dari klien -> menyesatkan, tidak selaras dengan dashboard.)
+ */
+function pp_variance_payload(array $a, int $logId, $createdAt): array {
+    $m = $a['metrics'] ?? [];
+    $budget = (float)($m['budget'] ?? 0); $cost = (float)($m['cost_total'] ?? 0);
+    return [
+        'id' => $logId, 'project_id' => (int)($a['project_id'] ?? 0),
+        'total_budget' => $budget, 'total_actual' => $cost, 'variance_amount' => round($cost - $budget, 2),
+        'variance_percentage' => $budget > 0 ? round(($cost - $budget) / $budget * 100, 2) : 0,
+        'risk_level' => (string)($a['risk'] ?? 'LOW'), 'ai_summary' => (string)($a['summary'] ?? ''), 'recommendations' => array_values($a['actions'] ?? []),
+        'created_at' => $createdAt,
+        'headline' => (string)($a['headline'] ?? ''), 'questions' => array_values($a['questions'] ?? []), 'findings' => array_values($a['findings'] ?? []),
+        'metrics' => $m, 'ai_used' => !empty($a['ai_used']), 'ai_note' => (string)($a['ai_note'] ?? ''), 'source' => (string)($a['source'] ?? ''),
+        'cached' => !empty($a['cached']), 'risk_rule' => (string)($a['risk_rule'] ?? ''),
+    ];
+}
+
+function pp_client_deposit($db, int $clientId, int $exclPaymentId = 0): float {
+    $st = $db->prepare("SELECT COALESCE(SUM(excess_amount), 0) - COALESCE(SUM(deposit_applied), 0)
+                          FROM public.project_payments WHERE client_id = :c AND id <> :x");
+    $st->execute([':c' => $clientId, ':x' => $exclPaymentId]);
+    return round((float)$st->fetchColumn(), 2);
+}
+
+function sendJsonResponse($success, $data = [], $message = '', $extra = []) {
+    $response = array_merge(['success' => $success, 'message' => $message], $extra);
+    if ($success) {
+        if (is_array($data) && isset($data['data'])) {
+            $response['data'] = $data['data'];
+            if (isset($data['totalCount'])) $response['totalCount'] = $data['totalCount'];
+        } else {
+            $response['data'] = $data;
+        }
+    }
+    if (ob_get_length()) { ob_clean(); }
+    echo json_encode($response, JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+
+/** Validasi tanggal format YYYY-MM-DD.[cite: 5] */
+function pp_valid_date(string $s): bool {
+    $d = DateTime::createFromFormat('Y-m-d', $s);
+    return $d && $d->format('Y-m-d') === $s;
+}
+
+/** [JURNAL-INVOICE][NEW] Cek apakah termin sudah punya jurnal penagihan.[cite: 5] */
+function pp_invoice_has_journal($db, int $invId): bool {
+    $st = $db->prepare("SELECT 1 FROM public.journal_entries WHERE reference_type::text = :t AND reference_id = :id LIMIT 1");
+    $st->execute([':t' => PP_INV_JOURNAL_REF, ':id' => $invId]);
+    return (bool)$st->fetchColumn();
+}
+
+/** [JURNAL-INVOICE][NEW] Posting jurnal penagihan termin (rule PROJECT_INVOICE). Gagal -> lempar PpBusinessError agar transaksi di-rollback.[cite: 5] */
+function pp_post_invoice_journal($db, int $invId, string $invNo, string $date, float $amount, string $projectName, float $ppn = 0.0): void {
+    // [PPN] $amount = DPP (pendapatan); $ppn = PPN Keluaran (0 = tanpa PPN)
+    $jr = AutoPostJournal($db, [
+        'rule_code'      => 'PROJECT_INVOICE',
+        'reference_type' => PP_INV_JOURNAL_REF,
+        'reference_id'   => $invId,
+        'journal_date'   => $date,
+        'amount'         => $amount,
+        'description'    => "Tagihan termin {$invNo} - {$projectName}",
+    ]);
+    if (!$jr['success']) throw new PpBusinessError('Gagal posting jurnal penagihan: ' . $jr['message']);
+
+    if ($ppn > PP_EPS) {                                   // [PPN] jurnal PPN Keluaran terpisah, reference sama
+        $jr = AutoPostJournal($db, [
+            'rule_code'      => PP_INV_PPN_RULE,
+            'reference_type' => PP_INV_JOURNAL_REF,
+            'reference_id'   => $invId,
+            'journal_date'   => $date,
+            'amount'         => $ppn,
+            'description'    => "PPN Keluaran termin {$invNo} - {$projectName}",
+        ]);
+        if (!$jr['success']) throw new PpBusinessError('Gagal posting jurnal PPN Keluaran: ' . $jr['message']);
+    }
+}
+
+if (empty($_SESSION['user_id'])) {
+    http_response_code(401);
+    sendJsonResponse(false, [], 'Sesi berakhir, silakan login ulang.');
+}
+
+$task = $_REQUEST['task'] ?? '';
+
+$paymentAccess = (int)($_SESSION['FormAccess'] ?? 0);
+$paymentRequired = 1;
+if (in_array($task, ['save_termin', 'save_payment'], true)) $paymentRequired = 2;
+if (in_array($task, ['analyze_project_variance', 'update_faktur_pajak'], true)) $paymentRequired = 3;
+if (in_array($task, ['delete_termin', 'delete_payment'], true)) $paymentRequired = 4;
+if ($paymentAccess < $paymentRequired) {
+    http_response_code(403);
+    sendJsonResponse(false, [], 'Hak akses tidak mencukupi untuk operasi pembayaran proyek ini.');
+}
+if (in_array($task, ['save_termin', 'save_payment', 'delete_termin', 'delete_payment', 'update_faktur_pajak'], true)
+    && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    sendJsonResponse(false, [], 'Metode harus POST untuk transaksi pembayaran proyek.');
+}
+
+try {
+    switch ($task) {
+
+        /* ------------------------------------------------------------------
+         * [AI-VARIANCE] Ambil hasil analisis terakhir yang sudah tersimpan (ai_variance_logs).
+         * Sumber SAMA dengan panel AI & kartu Kesehatan Proyek di dashboard. Digunakan juga oleh cetak tanda terima.
+         * ------------------------------------------------------------------ */
+        case 'latest_project_variance':
+            $prjId = (int)($_REQUEST['project_id'] ?? 0);
+            if ($prjId <= 0) sendJsonResponse(false, [], 'Proyek wajib dipilih.');
+            $cols = avl_has_cols($db) ? ', analysis, headline, source, ai_used, risk_rule' : '';
+            $st = $db->prepare("
+                SELECT id, project_id, total_budget, total_actual, variance_amount,
+                       variance_percentage, risk_level, ai_summary, recommendations, created_at{$cols}
+                  FROM public.ai_variance_logs
+                 WHERE project_id = :pid
+                 ORDER BY created_at DESC, id DESC
+                 LIMIT 1
+            ");
+            $st->execute([':pid' => $prjId]);
+            $log = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$log) {
+                sendJsonResponse(false, [], 'Belum ada hasil analisis AI tersimpan untuk proyek ini.');
+            }
+            $analysis = (isset($log['analysis']) && $log['analysis'] !== null) ? json_decode($log['analysis'], true) : null;
+            if (is_array($analysis)) {            // baris format baru (mesin bersama)
+                $analysis['risk'] = $log['risk_level'];
+                sendJsonResponse(true, pp_variance_payload($analysis, (int)$log['id'], $log['created_at']), 'Hasil analisis AI terakhir berhasil dimuat.');
+            }
+            $recommendations = $log['recommendations'] ?? [];      // baris lama (rumus lama) -> tetap ditampilkan, ditandai legacy
+            if (is_string($recommendations)) {
+                $decoded = json_decode($recommendations, true);
+                $recommendations = is_array($decoded) ? $decoded : [];
+            }
+            if (!is_array($recommendations)) $recommendations = [];
+            sendJsonResponse(true, [
+                'id' => (int)$log['id'], 'project_id' => (int)$log['project_id'],
+                'total_budget' => (float)$log['total_budget'], 'total_actual' => (float)$log['total_actual'],
+                'variance_amount' => (float)$log['variance_amount'], 'variance_percentage' => (float)$log['variance_percentage'],
+                'risk_level' => $log['risk_level'], 'ai_summary' => $log['ai_summary'], 'recommendations' => $recommendations,
+                'created_at' => $log['created_at'], 'legacy' => true,
+            ], 'Hasil analisis AI terakhir (format lama) berhasil dimuat. Jalankan Analisis Varian AI untuk memperbarui.');
+            break;
+
+        /* ------------------------------------------------------------------
+         * [AI-VARIANCE] Analisis proyek (tombol "Analisis Varian AI"): memakai mesin bersama dengan dashboard
+         * (biaya riil vs budget, progres, jadwal, penagihan, pembelian, subkon) lalu SIMPAN ke ai_variance_logs.
+         * ------------------------------------------------------------------ */
+        case 'analyze_project_variance':
+            $prjId = (int)($_REQUEST['project_id'] ?? 0);
+            if ($prjId <= 0) sendJsonResponse(false, [], 'Proyek wajib dipilih.');
+            try {
+                $res = dash_run_analysis($db, $prjId, true, 'payment', (int)($_SESSION['user_id'] ?? 0) ?: null);
+            } catch (Exception $e) {
+                sendJsonResponse(false, [], 'Gagal memproses analisis: ' . $e->getMessage());
+            }
+            sendJsonResponse(true, pp_variance_payload($res, (int)($res['log_id'] ?? 0), $res['generated_at']), 'Analisis proyek berhasil dijalankan.');
+            break;
+
+        /* ------------------------------------------------------------------
+         * Combo proyek (+ client & nilai kontrak)[cite: 5]
+         * ------------------------------------------------------------------ */
+        case 'list_project_options':
+            $rows = $db->query("
+                SELECT p.id, p.name, p.client_id, c.name AS client_name,
+                       COALESCE(p.contract_value, 0) AS contract_value
+                  FROM public.projects p
+                  LEFT JOIN public.clients c ON c.id = p.client_id
+                 ORDER BY p.name ASC")->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as &$r) {
+                $r['id'] = (int)$r['id'];
+                $r['client_id'] = $r['client_id'] !== null ? (int)$r['client_id'] : null;
+                $r['contract_value'] = (float)$r['contract_value'];
+            }
+            sendJsonResponse(true, $rows);
+            break;
+
+        /* ------------------------------------------------------------------
+         * [MULTI-PROYEK] Combo client (hanya client yang punya proyek)[cite: 5]
+         * ------------------------------------------------------------------ */
+        case 'list_client_options':
+            $rows = $db->query("
+                SELECT c.id, c.name
+                  FROM public.clients c
+                 WHERE EXISTS (SELECT 1 FROM public.projects p WHERE p.client_id = c.id)
+                 ORDER BY c.name ASC")->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as &$r) $r['id'] = (int)$r['id'];
+            sendJsonResponse(true, $rows);
+            break;
+
+        /* ------------------------------------------------------------------
+         * [MULTI-CURRENCY] Combo mata uang (is_base = IDR)[cite: 5]
+         * ------------------------------------------------------------------ */
+        case 'list_currencies':
+            $rows = $db->query("SELECT id, init, name FROM public.m_currency ORDER BY init ASC")->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as &$r) {
+                $r['id'] = (int)$r['id'];
+                $r['is_base'] = (strtoupper(trim((string)$r['init'])) === 'IDR');
+            }
+            unset($r);
+            sendJsonResponse(true, $rows);
+            break;
+
+        /* ------------------------------------------------------------------
+         * [MULTI-CURRENCY] Kurs default: kurs pajak KMK (tax_exchange_rate_*) pada tanggal bayar.[cite: 5]
+         * ------------------------------------------------------------------ */
+        case 'get_exchange_rate':
+            $cid  = (int)($_REQUEST['currency_id'] ?? 0);
+            $date = (string)($_REQUEST['date'] ?? '');
+            if (!pp_valid_date($date)) $date = date('Y-m-d');
+
+            $st = $db->prepare("SELECT init FROM public.m_currency WHERE id = :id");
+            $st->execute([':id' => $cid]);
+            $curRow = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$curRow) sendJsonResponse(false, [], 'Mata uang tidak ditemukan.');
+            $code = strtoupper(trim((string)$curRow['init']));
+            if ($code === 'IDR') sendJsonResponse(true, ['rate' => 1, 'source' => 'IDR']);
+
+            $base = "SELECT COALESCE(d.rate_per_unit, d.rate / NULLIF(d.unit_multiplier, 0)) AS rate,
+                            h.kmk_no, h.start_date, h.end_date
+                       FROM public.tax_exchange_rate_dtl d
+                       JOIN public.tax_exchange_rate_hdr h ON h.id = d.hdr_id
+                      WHERE (d.currency_id = :cid OR UPPER(d.currency_code) = :code)";
+            $st = $db->prepare($base . " AND CAST(:d AS date) BETWEEN h.start_date AND h.end_date
+                                          ORDER BY h.start_date DESC, h.id DESC LIMIT 1");
+            $st->execute([':cid' => $cid, ':code' => $code, ':d' => $date]);
+            $r = $st->fetch(PDO::FETCH_ASSOC);
+            $source = 'periode';
+            if (!$r || $r['rate'] === null) {
+                $st = $db->prepare($base . " ORDER BY h.end_date DESC, h.id DESC LIMIT 1");
+                $st->execute([':cid' => $cid, ':code' => $code]);
+                $r = $st->fetch(PDO::FETCH_ASSOC);
+                $source = 'terakhir';
+            }
+            if (!$r || $r['rate'] === null) sendJsonResponse(true, ['rate' => null, 'source' => 'none']);
+            sendJsonResponse(true, [
+                'rate'       => round((float)$r['rate'], 4),
+                'source'     => $source,
+                'kmk_no'     => $r['kmk_no'],
+                'start_date' => date('d/m/Y', strtotime($r['start_date'])),
+                'end_date'   => date('d/m/Y', strtotime($r['end_date'])),
+            ]);
+            break;
+
+        /* ------------------------------------------------------------------
+         * Combo akun kas / bank (chart_of_accounts aktif)[cite: 5]
+         * ------------------------------------------------------------------ */
+        case 'list_account_options':
+            $rows = $db->query("
+                SELECT id, account_code, account_name
+                  FROM public.chart_of_accounts
+                 WHERE is_active = TRUE
+                 ORDER BY account_code ASC")->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as &$r) {
+                $r['id'] = (int)$r['id'];
+                $r['label'] = $r['account_code'] . ' - ' . $r['account_name'];
+            }
+            sendJsonResponse(true, $rows);
+            break;
+
+        /* ------------------------------------------------------------------
+         * Termin proyek yang masih punya sisa tagihan + ringkasan kontrak[cite: 5]
+         * [RELEASE-LAYER] hanya termin yang sudah diterbitkan (release_status = 'released') yang ditampilkan.
+         * ------------------------------------------------------------------ */
+        case 'list_outstanding':
+            $cli = (int)($_REQUEST['client_id'] ?? 0);
+            if ($cli <= 0) sendJsonResponse(true, ['data' => [], 'totalCount' => 0], '', ['summary' => ['projects' => []]]);
+
+            $st = $db->prepare("
+                SELECT x.invoice_id, x.project_id, x.project_name, x.inv_no, x.termin_name, x.invoice_date,
+                       x.termin_no, x.percentage, x.amount, x.paid_amount, (x.amount - x.paid_amount) AS remaining,
+                       x.dpp_amount, x.ppn_amount, x.ppn_rate,
+                       x.faktur_pajak_no, x.faktur_pajak_date,      -- [PPN]
+                       x.release_no, x.release_date                 -- [RELEASE-LAYER] nomor & tgl dokumen tagihan
+                  FROM (
+                        SELECT v.id AS invoice_id, v.project_id, p.name AS project_name,
+                               v.inv_no, v.termin_name, v.invoice_date, v.percentage,
+                               v.amount, v.paid_amount, v.dpp_amount, v.ppn_amount, v.ppn_rate, v.faktur_pajak_no, v.faktur_pajak_date, p.client_id,   -- [PPN]
+                               v.release_no, v.release_date,                                                          -- [RELEASE-LAYER]
+                               ROW_NUMBER() OVER (PARTITION BY v.project_id ORDER BY v.invoice_date ASC, v.id ASC) AS termin_no
+                          FROM public.project_invoices v
+                          JOIN public.projects p ON p.id = v.project_id
+                         WHERE v.release_status = 'released'                                -- [RELEASE-LAYER] hanya tagihan resmi
+                       ) x
+                 WHERE x.client_id = :c AND (x.amount - x.paid_amount) > 0
+                 ORDER BY x.invoice_date ASC, x.invoice_id ASC");
+            $st->execute([':c' => $cli]);
+            $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as &$r) {
+                $r['invoice_id']  = (int)$r['invoice_id'];
+                $r['project_id']  = (int)$r['project_id'];
+                $r['termin_no']   = (int)$r['termin_no'];
+                $r['percentage']  = $r['percentage'] !== null ? (float)$r['percentage'] : null;
+                $r['amount']      = (float)$r['amount'];
+                $r['dpp_amount']  = (float)$r['dpp_amount'];     // [PPN]
+                $r['ppn_amount']  = (float)$r['ppn_amount'];     // [PPN]
+                $r['ppn_rate']    = (float)$r['ppn_rate'];       // [PPN]
+                $r['paid_amount'] = (float)$r['paid_amount'];
+                $r['remaining']   = (float)$r['remaining'];
+            }
+            unset($r);
+
+            // Ringkasan kontrak: total termin/dibayar hanya menghitung termin RELEASED; draft dilaporkan terpisah. [RELEASE-LAYER]
+            $st = $db->prepare("
+                SELECT p.id AS project_id, p.name AS project_name,
+                       COALESCE(p.contract_value, 0)  AS contract_value,
+                       COALESCE(SUM(CASE WHEN v.release_status = 'released' THEN v.amount ELSE 0 END), 0) AS total_termin,
+                       COALESCE(SUM(CASE WHEN v.release_status = 'released'
+                                            THEN (CASE WHEN v.dpp_amount > 0 THEN v.dpp_amount ELSE v.amount END) ELSE 0 END), 0) AS total_dpp,   -- [PPN] dasar banding kontrak
+                       COALESCE(SUM(CASE WHEN v.release_status = 'released' THEN v.paid_amount ELSE 0 END), 0) AS total_paid,
+                       COALESCE(SUM(CASE WHEN v.release_status = 'draft'
+                                            THEN (CASE WHEN v.dpp_amount > 0 THEN v.dpp_amount ELSE v.amount END) ELSE 0 END), 0) AS total_draft,   -- [RELEASE-LAYER]
+                       COUNT(CASE WHEN v.release_status = 'draft' THEN 1 END) AS draft_count                                       -- [RELEASE-LAYER]
+                  FROM public.projects p
+                  LEFT JOIN public.project_invoices v ON v.project_id = p.id
+                 WHERE p.client_id = :c
+                 GROUP BY p.id, p.name, p.contract_value
+                 ORDER BY p.name ASC");
+            $st->execute([':c' => $cli]);
+            $projects = $st->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($projects as &$pr) {
+                $pr['project_id']     = (int)$pr['project_id'];
+                $pr['contract_value'] = (float)$pr['contract_value'];
+                $pr['total_termin']   = (float)$pr['total_termin'];
+                $pr['total_dpp']      = (float)$pr['total_dpp'];          // [PPN]
+                $pr['total_paid']     = (float)$pr['total_paid'];
+                $pr['total_draft']    = (float)$pr['total_draft'];        // [RELEASE-LAYER]
+                $pr['draft_count']    = (int)$pr['draft_count'];          // [RELEASE-LAYER]
+            }
+            unset($pr);
+            sendJsonResponse(true, ['data' => $rows, 'totalCount' => count($rows)], '', ['summary' => ['projects' => $projects]]);
+            break;
+
+        /* ------------------------------------------------------------------
+         * Tambah termin (tagihan) baru untuk proyek[cite: 5]
+         * ------------------------------------------------------------------ */
+        case 'save_termin':
+            $prj  = (int)($_POST['project_id'] ?? 0);
+            $cliChk = (int)($_POST['client_id'] ?? 0);
+            $name = trim((string)($_POST['termin_name'] ?? ''));
+            $date = (string)($_POST['invoice_date'] ?? '');
+            $pct  = ($_POST['percentage'] ?? '') !== '' ? round((float)$_POST['percentage'], 2) : null;
+            $amt  = round((float)($_POST['amount'] ?? 0), 2);          // [PPN] nilai termin = DPP (tanpa PPN)
+            $ppnRate = round((float)($_POST['ppn_rate'] ?? 0), 2);     // [PPN] 0 = tanpa PPN
+            $fpNo    = trim((string)($_POST['faktur_pajak_no'] ?? '')) ?: null;
+            $fpDate  = (string)($_POST['faktur_pajak_date'] ?? '');
+
+            try {
+                if ($prj <= 0) throw new PpBusinessError('Proyek wajib dipilih.');
+                if ($name === '') throw new PpBusinessError('Nama termin wajib diisi.');
+                if (!pp_valid_date($date)) throw new PpBusinessError('Tanggal termin tidak valid.');
+                if ($pct !== null && ($pct < 0 || $pct > 100)) throw new PpBusinessError('Persentase harus antara 0 - 100.');
+                if ($ppnRate < 0 || $ppnRate > 100) throw new PpBusinessError('Tarif PPN harus antara 0 - 100%.');                    // [PPN]
+                if ($fpDate !== '' && !pp_valid_date($fpDate)) throw new PpBusinessError('Tanggal faktur pajak tidak valid.');       // [PPN]
+
+                $db->beginTransaction();
+                try {
+                    $st = $db->prepare("SELECT COALESCE(contract_value, 0) AS cv, client_id, name FROM public.projects WHERE id = :id FOR UPDATE");
+                    $st->execute([':id' => $prj]);
+                    $prjRow = $st->fetch(PDO::FETCH_ASSOC);
+                    if (!$prjRow) throw new PpBusinessError('Proyek tidak ditemukan.');
+                    if ($cliChk > 0 && (int)$prjRow['client_id'] !== $cliChk) throw new PpBusinessError('Proyek tidak termasuk client yang dipilih.');
+                    $contract = (float)$prjRow['cv'];
+
+                    if ($amt <= 0 && $pct !== null && $contract > 0) $amt = round($contract * $pct / 100, 2);
+                    if ($amt <= 0) throw new PpBusinessError('Nilai termin harus lebih dari 0.');
+
+                    // [PPN] banding kontrak memakai DPP (termin lama tanpa dpp_amount dibaca dari amount)
+                    $st = $db->prepare("SELECT COALESCE(SUM(CASE WHEN dpp_amount > 0 THEN dpp_amount ELSE amount END), 0) FROM public.project_invoices WHERE project_id = :p");
+                    $st->execute([':p' => $prj]);
+                    $existing = (float)$st->fetchColumn();
+                    if ($contract > 0 && $existing + $amt > $contract + PP_EPS) {
+                        throw new PpBusinessError('Total termin DPP (' . number_format($existing + $amt, 2) . ') melebihi nilai kontrak (' . number_format($contract, 2) . ').');   // [PPN]
+                    }
+
+                    if (!function_exists('CreateRefNo')) throw new Exception('CreateRefNo() tidak tersedia.');
+                    $invNo = CreateRefNo('project_invoices', 'inv_no', 'INV');
+                    $st = $db->prepare("
+                        INSERT INTO public.project_invoices
+                            (inv_no, project_id, termin_name, invoice_date, percentage, amount, paid_amount,
+                             dpp_amount, ppn_rate, ppn_amount, faktur_pajak_no, faktur_pajak_date)          -- [PPN]
+                        VALUES (:no, :p, :n, CAST(:d AS date), :pct, :a, 0,
+                                :dpp, :pr, :ppn, :fn, CAST(NULLIF(:fd, '') AS date))
+                        RETURNING id");
+                    // [PPN] amount = total tagihan (DPP + PPN); PPN dibulatkan di level dokumen
+                    $ppnAmt = ($ppnRate > 0) ? round($amt * $ppnRate / 100, 2) : 0.0;
+                    $total  = round($amt + $ppnAmt, 2);
+                    $st->execute([':no' => $invNo, ':p' => $prj, ':n' => $name, ':d' => $date, ':pct' => $pct, ':a' => $total,
+                                  ':dpp' => $amt, ':pr' => $ppnRate, ':ppn' => $ppnAmt, ':fn' => $fpNo, ':fd' => $fpDate]);
+                    $newId = (int)$st->fetchColumn();
+                    // [RELEASE-LAYER] jurnal penagihan TIDAK diposting di sini (termin masih DRAFT);
+                    // diposting saat release dari menu Tagihan ke Klien (project.invoiceCRD.php).
+                    $db->commit();
+                    sendJsonResponse(true, ['id' => $newId, 'inv_no' => $invNo],
+                        "Termin {$invNo} disimpan sebagai DRAFT." . ($ppnAmt > 0 ? ' DPP ' . number_format($amt, 2) . ' + PPN ' . number_format($ppnAmt, 2) . ' = ' . number_format($total, 2) . '.' : '') .
+                        " Terbitkan dari menu Tagihan ke Klien agar dapat dibayar.");
+                } catch (Throwable $e) {
+                    if ($db->inTransaction()) { $db->rollBack(); }
+                    throw $e;
+                }
+            } catch (PpBusinessError $e) {
+                sendJsonResponse(false, [], $e->getMessage());
+            }
+            break;
+
+        /* ------------------------------------------------------------------
+         * Daftar pembayaran (grid utama)[cite: 5]
+         * ------------------------------------------------------------------ */
+        case 'list_payments':
+            $start = (int)($_REQUEST['start'] ?? 0);
+            $limit = (int)($_REQUEST['limit'] ?? 250);
+            $query = trim($_REQUEST['query'] ?? '');
+
+            $where = ''; $params = [];
+            if ($query !== '') {
+                $where = "WHERE (pp.payment_no ILIKE :q1 OR c.name ILIKE :q2 OR COALESCE(pp.reference_no, '') ILIKE :q3
+                          OR EXISTS (SELECT 1 FROM public.project_payment_items xi
+                                       JOIN public.project_invoices xv ON xv.id = xi.invoice_id
+                                       JOIN public.projects xp ON xp.id = xv.project_id
+                                      WHERE xi.payment_id = pp.id AND xp.name ILIKE :q4))";
+                $like = '%' . $query . '%';
+                $params = [':q1' => $like, ':q2' => $like, ':q3' => $like, ':q4' => $like];
+            }
+
+            $st = $db->prepare("SELECT COUNT(*)
+                                  FROM public.project_payments pp
+                                  JOIN public.clients c ON c.id = pp.client_id {$where}");
+            $st->execute($params);
+            $totalCount = (int)$st->fetchColumn();
+
+            $st = $db->prepare("
+                SELECT pp.id, pp.payment_no, pp.payment_date, pp.client_id, c.name AS client_name,
+                       pp.account_id, a.account_name, pp.payment_method,
+                       pp.total_amount, pp.allocated_amount, pp.excess_amount, pp.deposit_applied,   -- [DEPOSIT]
+                       pp.reference_no, pp.notes,
+                       COALESCE(UPPER(TRIM(cur.init)), 'IDR') AS currency_code,
+                       COALESCE(NULLIF(pp.exch_rate, 0), 1) AS exch_rate,
+                       COALESCE(pp.total_amount_cur, pp.total_amount) AS total_amount_cur,
+                       (SELECT string_agg(DISTINCT p.name, ', ')
+                          FROM public.project_payment_items i
+                          JOIN public.project_invoices v ON v.id = i.invoice_id
+                          JOIN public.projects p ON p.id = v.project_id
+                         WHERE i.payment_id = pp.id) AS project_names
+                  FROM public.project_payments pp
+                  JOIN public.clients c ON c.id = pp.client_id
+                  LEFT JOIN public.chart_of_accounts a ON a.id = pp.account_id
+                  LEFT JOIN public.m_currency cur ON cur.id = pp.currency_id
+                  {$where}
+                 ORDER BY pp.payment_date DESC, pp.id DESC
+                 LIMIT :limit OFFSET :start");
+            foreach ($params as $k => $v) $st->bindValue($k, $v);
+            $st->bindValue(':limit', $limit, PDO::PARAM_INT);
+            $st->bindValue(':start', $start, PDO::PARAM_INT);
+            $st->execute();
+            $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as &$r) {
+                $r['id'] = (int)$r['id'];
+                $r['client_id'] = (int)$r['client_id'];
+                $r['account_id'] = $r['account_id'] !== null ? (int)$r['account_id'] : null;
+                $r['total_amount'] = (float)$r['total_amount'];
+                $r['allocated_amount'] = (float)$r['allocated_amount'];
+                $r['excess_amount'] = (float)$r['excess_amount'];
+                $r['deposit_applied'] = (float)$r['deposit_applied'];       // [DEPOSIT]
+                $r['exch_rate'] = (float)$r['exch_rate'];
+                $r['total_amount_cur'] = (float)$r['total_amount_cur'];
+            }
+            sendJsonResponse(true, ['data' => $rows, 'totalCount' => $totalCount]);
+            break;
+
+        /* ------------------------------------------------------------------
+         * Detail pembayaran (header + item)[cite: 5]
+         * ------------------------------------------------------------------ */
+        case 'load_payment':
+            $id = (int)($_REQUEST['id'] ?? 0);
+            $st = $db->prepare("
+                SELECT pp.id, pp.payment_no, pp.payment_date, pp.client_id, c.name AS client_name,
+                       c.address AS client_address, c.phone AS client_phone,
+                       pp.account_id, a.account_code, a.account_name, pp.payment_method,
+                       pp.total_amount, pp.allocated_amount, pp.excess_amount, pp.deposit_applied,   -- [DEPOSIT]
+                       pp.reference_no, pp.notes, pp.created_at,
+                       COALESCE(UPPER(TRIM(cur.init)), 'IDR') AS currency_code,
+                       COALESCE(NULLIF(pp.exch_rate, 0), 1) AS exch_rate,
+                       COALESCE(pp.total_amount_cur, pp.total_amount) AS total_amount_cur,
+                       e.employee_name AS created_by_name
+                  FROM public.project_payments pp
+                  JOIN public.clients c ON c.id = pp.client_id
+                  LEFT JOIN public.chart_of_accounts a ON a.id = pp.account_id
+                  LEFT JOIN public.m_currency cur ON cur.id = pp.currency_id
+                  LEFT JOIN public.m_user_system u ON u.id = pp.created_by
+                  LEFT JOIN public.m_employee e ON e.id = u.employee_id
+                 WHERE pp.id = :id");
+            $st->execute([':id' => $id]);
+            $hdr = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$hdr) sendJsonResponse(false, [], 'Pembayaran tidak ditemukan.');
+            $hdr['id'] = (int)$hdr['id'];
+            $hdr['total_amount'] = (float)$hdr['total_amount'];
+            $hdr['allocated_amount'] = (float)$hdr['allocated_amount'];
+            $hdr['excess_amount'] = (float)$hdr['excess_amount'];
+            $hdr['deposit_applied'] = (float)$hdr['deposit_applied'];       // [DEPOSIT]
+            $hdr['exch_rate'] = (float)$hdr['exch_rate'];
+            $hdr['total_amount_cur'] = (float)$hdr['total_amount_cur'];
+
+            $st = $db->prepare("
+                SELECT i.id, i.invoice_id, v.inv_no, v.termin_name, v.invoice_date, v.percentage, v.amount AS invoice_amount,
+                       p.id AS project_id, p.name AS project_name, i.amount_paid,
+                       COALESCE(i.amount_cur, i.amount_paid) AS amount_cur,
+                       (v.amount - COALESCE((SELECT SUM(x.amount_paid)
+                                               FROM public.project_payment_items x
+                                              WHERE x.invoice_id = v.id AND x.payment_id <= i.payment_id), 0)) AS sisa_after
+                  FROM public.project_payment_items i
+                  JOIN public.project_invoices v ON v.id = i.invoice_id
+                  JOIN public.projects p ON p.id = v.project_id
+                 WHERE i.payment_id = :id
+                 ORDER BY v.invoice_date ASC, i.id ASC");
+            $st->execute([':id' => $id]);
+            $items = $st->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($items as &$it) {
+                $it['id'] = (int)$it['id'];
+                $it['invoice_id'] = (int)$it['invoice_id'];
+                $it['project_id'] = (int)$it['project_id'];
+                $it['percentage'] = $it['percentage'] !== null ? (float)$it['percentage'] : null;
+                $it['invoice_amount'] = (float)$it['invoice_amount'];
+                $it['amount_paid'] = (float)$it['amount_paid'];
+                $it['amount_cur'] = (float)$it['amount_cur'];
+                $it['sisa_after'] = (float)$it['sisa_after'];
+            }
+            sendJsonResponse(true, ['header' => $hdr, 'items' => $items]);
+            break;
+
+        /* ------------------------------------------------------------------
+         * Simpan pembayaran baru[cite: 5]
+         * ------------------------------------------------------------------ */
+        case 'save_payment':
+            $cli    = (int)($_POST['client_id'] ?? 0);
+            $date   = (string)($_POST['payment_date'] ?? '');
+            $acc    = (int)($_POST['account_id'] ?? 0) ?: null;
+            $method = strtoupper(trim((string)($_POST['payment_method'] ?? 'BANK_TRANSFER')));
+            $total  = round((float)($_POST['total_amount'] ?? 0), 2);
+            $ref    = trim((string)($_POST['reference_no'] ?? '')) ?: null;
+            $notes  = trim((string)($_POST['notes'] ?? '')) ?: null;
+            $items  = json_decode((string)($_POST['items'] ?? '[]'), true);
+            // [MASS-001/002 PATCH] Validasi struktur ketat: items harus array of array dengan
+            // kunci invoice_id (int) & amount_paid (numerik); tipe lain ditolak sebelum dipakai.
+            if (!is_array($items)) {
+                sendJsonResponse(false, [], 'Format data alokasi (items) tidak valid.');
+            }
+            foreach ($items as $n => $it) {
+                if (!is_array($it)
+                    || !isset($it['invoice_id']) || !is_numeric($it['invoice_id'])
+                    || !isset($it['amount_paid']) || !is_numeric($it['amount_paid'])) {
+                    sendJsonResponse(false, [], 'Baris ' . ((int)$n + 1) . ': struktur alokasi tidak valid (invoice_id & amount_paid wajib numerik).');
+                }
+            }
+            $curIn  = (int)($_POST['currency_id'] ?? 0) ?: null;
+            $rateIn = (float)($_POST['exch_rate'] ?? 1);
+            $depIn  = round((float)($_POST['deposit_apply'] ?? 0), 2);      // [DEPOSIT] deposit client yang dipakai (IDR)
+
+            try {
+                if (!pp_valid_date($date)) throw new PpBusinessError('Tanggal pembayaran tidak valid.');
+                if ($cli <= 0) throw new PpBusinessError('Client wajib dipilih.');
+                if (!in_array($method, PP_METHODS, true)) throw new PpBusinessError('Metode pembayaran tidak valid.');
+                if (!is_array($items) || !count($items)) throw new PpBusinessError('Alokasikan pembayaran ke minimal satu termin.');
+
+                $db->beginTransaction();
+                try {
+                    $st = $db->prepare("SELECT 1 FROM public.clients WHERE id = :id FOR UPDATE");     // [DEPOSIT] kunci client: saldo deposit berubah serial
+                    $st->execute([':id' => $cli]);
+                    if (!$st->fetchColumn()) throw new PpBusinessError('Client tidak ditemukan.');
+                    $clientId = $cli;
+
+                    $st = $db->prepare("
+                        SELECT id, UPPER(TRIM(init)) AS code FROM public.m_currency
+                         WHERE id = COALESCE(CAST(:id AS bigint), (SELECT id FROM public.m_currency WHERE UPPER(TRIM(init)) = 'IDR' LIMIT 1))");
+                    $st->execute([':id' => $curIn]);
+                    $curRow = $st->fetch(PDO::FETCH_ASSOC);
+                    if (!$curRow) throw new PpBusinessError('Mata uang tidak ditemukan.');
+                    $curId  = (int)$curRow['id'];
+                    $isBase = ($curRow['code'] === 'IDR');
+                    $rate   = $isBase ? 1.0 : round($rateIn, 4);
+                    if (!$isBase && $rate <= 0) throw new PpBusinessError("Kurs {$curRow['code']} wajib diisi.");
+
+                    if ($acc) {
+                        $st = $db->prepare("SELECT 1 FROM public.chart_of_accounts WHERE id = :id");
+                        $st->execute([':id' => $acc]);
+                        if (!$st->fetchColumn()) throw new PpBusinessError('Akun kas/bank tidak ditemukan.');
+                    }
+
+                    $stInv = $db->prepare("
+                        SELECT v.id, v.inv_no, v.project_id, v.amount, v.paid_amount, v.release_status,
+                               p.client_id, p.name AS project_name
+                          FROM public.project_invoices v
+                          JOIN public.projects p ON p.id = v.project_id
+                         WHERE v.id = :id FOR UPDATE OF v");
+                    $clean = []; $seen = []; $allocated = 0.0; $allocatedIdr = 0.0;
+                    foreach ($items as $n => $it) {
+                        $invId = (int)($it['invoice_id'] ?? 0);
+                        $pay   = round((float)($it['amount_paid'] ?? 0), 2);
+                        $no    = 'Baris ' . ($n + 1);
+                        if ($invId <= 0 || $pay <= 0) throw new PpBusinessError("{$no}: termin dan nilai bayar (> 0) wajib diisi.");
+                        if (isset($seen[$invId])) throw new PpBusinessError("{$no}: termin dobel.");
+                        $seen[$invId] = true;
+
+                        $stInv->execute([':id' => $invId]);
+                        $inv = $stInv->fetch(PDO::FETCH_ASSOC);
+                        if (!$inv) throw new PpBusinessError("{$no}: termin tidak ditemukan.");
+                        // [MASS-002 PATCH] Kepemilikan invoice diverifikasi via JOIN projects (parameterized):
+                        // hanya termin milik client_id pada pembayaran ini yang boleh dialokasikan (anti-IDOR).
+                        if ((int)$inv['client_id'] !== $clientId) throw new PpBusinessError("{$no}: termin {$inv['inv_no']} ({$inv['project_name']}) bukan milik client ini.");
+                        if ((string)$inv['release_status'] !== 'released') {                                  // [RELEASE-LAYER] hanya tagihan resmi yang boleh dibayar
+                            throw new PpBusinessError("{$no}: termin {$inv['inv_no']} ({$inv['project_name']}) belum diterbitkan (status draft)." .
+                                " Release tagihan dulu di menu Tagihan ke Klien.");
+                        }
+                        $sisa = round((float)$inv['amount'] - (float)$inv['paid_amount'], 2);
+                        $payIdr = round($pay * $rate, 2);
+                        if (abs($payIdr - $sisa) <= 0.005 * $rate + PP_EPS) $payIdr = $sisa;
+                        if ($payIdr > $sisa + PP_EPS) {
+                            throw new PpBusinessError("Termin {$inv['inv_no']} ({$inv['project_name']}): nilai bayar " . number_format($pay, 2) . " {$curRow['code']}" .
+                                " (setara " . number_format($payIdr, 2) . " IDR) melebihi sisa tagihan (" . number_format($sisa, 2) . " IDR).");
+                        }
+                        $allocated    += $pay;
+                        $allocatedIdr += $payIdr;
+                        $clean[] = ['inv' => $invId, 'pay' => $payIdr, 'cur' => $pay];
+                    }
+                    $allocated = round($allocated, 2);
+                    $allocatedIdr = round($allocatedIdr, 2);
+                    // [DEPOSIT] pemakaian deposit client (IDR)
+                    $depApplied = 0.0;
+                    if ($depIn > PP_EPS) {
+                        $depBal = pp_client_deposit($db, $clientId, 0);
+                        if ($depIn > $depBal + PP_EPS) throw new PpBusinessError('Deposit client tidak cukup (tersedia ' . number_format($depBal, 2) . ' IDR).');
+                        if ($depIn > $allocatedIdr + PP_EPS) throw new PpBusinessError('Deposit yang dipakai melebihi total alokasi termin.');
+                        $depApplied = $depIn;
+                    }
+                    if ($depApplied > PP_EPS) {
+                        // dana = kas diterima (kurs) + deposit; selisih pembulatan kecil di-snap
+                        if ($total < 0) throw new PpBusinessError('Jumlah diterima tidak valid.');
+                        $fundsIdr = round($total * $rate + $depApplied, 2);
+
+                        // [GAP-08 PATCH] Perketat validasi konversi untuk mencegah manipulasi saldo
+                        if (abs($fundsIdr - $allocatedIdr) < PP_EPS) {
+                             $fundsIdr = $allocatedIdr;
+                        }
+
+                        $tol      = 0.005 * $rate + PP_EPS;
+                        if ($fundsIdr + $tol < $allocatedIdr) throw new PpBusinessError('Kas diterima + deposit lebih kecil dari total alokasi termin.');
+                        $excess   = ($fundsIdr > $allocatedIdr + $tol) ? round($fundsIdr - $allocatedIdr, 2) : 0.0;
+                        $totalIdr = round($allocatedIdr + $excess, 2);
+                    } else {
+                        if ($total <= 0) throw new PpBusinessError('Jumlah diterima harus lebih dari 0.');
+
+                        // [GAP-08 PATCH] Perketat validasi konversi
+                        $totalIdrRaw = round($total * $rate, 2);
+                        if (abs($totalIdrRaw - $allocatedIdr) < PP_EPS) {
+                             $totalIdrRaw = $allocatedIdr;
+                        }
+
+                        if ($totalIdrRaw + PP_EPS < $allocatedIdr) throw new PpBusinessError('Jumlah diterima lebih kecil dari total alokasi termin.');
+                        $excess    = ($totalIdrRaw > $allocatedIdr + PP_EPS) ? round($totalIdrRaw - $allocatedIdr, 2) : 0.0;
+                        $totalIdr  = round($allocatedIdr + $excess, 2);
+                    }
+
+                    // [VALIDATION-ORDER FIX] Kas/bank dicek AFTER semua aturan bisnis (termin, sisa tagihan, total, deposit, client, metode). Pencegahan 'Akun Kas/Bank wajib dipilih.' yang tergesa-gesa dimunculkan lebih akhir,
+                    // sehingga negative-path case (TC-040..TC-052) mendapat pesan bisnis yang spesifik.
+                    if (!$acc && !($depIn > PP_EPS && $total <= 0)) throw new PpBusinessError('Akun Kas/Bank wajib dipilih.');   // [DEPOSIT] lunas penuh dari deposit tanpa kas
+                    if (!function_exists('CreateRefNo')) throw new Exception('CreateRefNo() tidak tersedia.');
+                    $payNo = CreateRefNo('project_payments', 'payment_no', 'PPAY');
+
+                    $st = $db->prepare("
+                        INSERT INTO public.project_payments
+                            (payment_no, client_id, account_id, payment_date, payment_method,
+                             total_amount, allocated_amount, excess_amount, deposit_applied,
+                             reference_no, notes, created_by, currency_id, exch_rate, total_amount_cur)
+                        VALUES (:no, :c, :a, CAST(:d AS date), :m, :t, :al, :ex, :da, :r, :n, :u, :cur, :rate, :tc)
+                        RETURNING id");
+                    $st->execute([':no' => $payNo, ':c' => $clientId, ':a' => $acc, ':d' => $date, ':m' => $method,
+                                  ':t' => $totalIdr, ':al' => $allocatedIdr, ':ex' => $excess, ':da' => $depApplied, ':r' => $ref, ':n' => $notes,
+                                  ':u' => (int)$_SESSION['user_id'] ?: null,
+                                  ':cur' => $curId, ':rate' => $rate, ':tc' => $total]);
+                    $payId = (int)$st->fetchColumn();
+
+                    $stIns = $db->prepare("INSERT INTO public.project_payment_items (payment_id, invoice_id, amount_paid, amount_cur) VALUES (:p, :i, :a, :ac)");
+                    $stUpd = $db->prepare("UPDATE public.project_invoices SET paid_amount = paid_amount + :a WHERE id = :i");
+                    foreach ($clean as $c) {
+                        $stIns->execute([':p' => $payId, ':i' => $c['inv'], ':a' => $c['pay'], ':ac' => $c['cur']]);
+                        $stUpd->execute([':a' => $c['pay'], ':i' => $c['inv']]);
+                    }
+
+                    $stCli = $db->prepare("SELECT name FROM public.clients WHERE id = :id");
+                    $stCli->execute([':id' => $clientId]);
+                    $cliName = (string)$stCli->fetchColumn();
+                    $jrnParts = [];
+                    // [DEPOSIT] bagian kas = teralokasi - deposit; deposit dipakai = Dr Uang Muka Penjualan / Cr Piutang (tanpa kas)
+                    $arCash = round($allocatedIdr - $depApplied, 2);
+                    if ($arCash > PP_EPS)         $jrnParts[] = ['PRJ_PAY_AR',    $arCash,      "Pembayaran termin {$payNo} - {$cliName}"];
+                    if ($excess > PP_EPS)         $jrnParts[] = ['PRJ_PAY_DEP',   $excess,      "Lebih bayar (deposit) {$payNo} - {$cliName}"];
+                    if ($depApplied > PP_EPS)     $jrnParts[] = ['PRJ_DEP_APPLY', $depApplied,  "Pemakaian deposit {$payNo} - {$cliName}"];
+                    foreach ($jrnParts as $jp) {
+                        $jin = [
+                            'rule_code'        => $jp[0],
+                            'reference_type'   => PP_JOURNAL_REF,
+                            'reference_id'     => $payId,
+                            'journal_date'     => $date,
+                            'amount'           => $jp[1],
+                            'description'      => $jp[2],
+                        ];
+                        if ($jp[0] !== 'PRJ_DEP_APPLY') $jin['debit_account_id'] = $acc;      // pemakaian deposit tidak melibatkan kas/bank
+                        $jr = AutoPostJournal($db, $jin);
+                        if (!$jr['success']) throw new PpBusinessError('Gagal posting jurnal: ' . $jr['message']);
+                    }
+
+                    $db->commit();
+                    sendJsonResponse(true, ['id' => $payId, 'payment_no' => $payNo], "Pembayaran {$payNo} berhasil disimpan." .
+                        ($depApplied > PP_EPS ? ' Deposit dipakai ' . number_format($depApplied, 2) . '.' : '') .
+                        ($excess > PP_EPS ? ' Lebih bayar ' . number_format($excess, 2) . ' masuk deposit client.' : ''));
+                } catch (Throwable $e) {
+                    if ($db->inTransaction()) { $db->rollBack(); }
+                    throw $e;
+                }
+            } catch (PpBusinessError $e) {
+                sendJsonResponse(false, [], $e->getMessage());
+            }
+            break;
+
+        /* ------------------------------------------------------------------
+         * Hapus termin[cite: 5]
+         * ------------------------------------------------------------------ */
+        case 'delete_termin':
+            $id     = (int)($_POST['id'] ?? 0);
+            $cliChk = (int)($_POST['client_id'] ?? 0);
+            $db->beginTransaction();
+            try {
+                $st = $db->prepare("
+                    SELECT v.inv_no, v.paid_amount, p.client_id
+                      FROM public.project_invoices v
+                      JOIN public.projects p ON p.id = v.project_id
+                     WHERE v.id = :id FOR UPDATE OF v");
+                $st->execute([':id' => $id]);
+                $inv = $st->fetch(PDO::FETCH_ASSOC);
+                if (!$inv) throw new PpBusinessError('Termin tidak ditemukan.');
+                if ($cliChk > 0 && (int)$inv['client_id'] !== $cliChk) throw new PpBusinessError('Termin bukan milik client yang dipilih.');
+
+                $st = $db->prepare("SELECT COUNT(*) FROM public.project_payment_items WHERE invoice_id = :id");
+                $st->execute([':id' => $id]);
+                if ((float)$inv['paid_amount'] > PP_EPS || (int)$st->fetchColumn() > 0) {
+                    throw new PpBusinessError("Termin {$inv['inv_no']} sudah memiliki pembayaran, tidak dapat dihapus.");
+                }
+
+                if (pp_invoice_has_journal($db, $id)) ReverseJournalByReference($db, PP_INV_JOURNAL_REF, $id);
+                $db->prepare("DELETE FROM public.project_invoices WHERE id = :id")->execute([':id' => $id]);
+                $db->commit();
+                sendJsonResponse(true, [], "Termin {$inv['inv_no']} dihapus.");
+            } catch (PpBusinessError $e) {
+                if ($db->inTransaction()) { $db->rollBack(); }
+                sendJsonResponse(false, [], $e->getMessage());
+            } catch (Throwable $e) {
+                if ($db->inTransaction()) { $db->rollBack(); }
+                throw $e;
+            }
+            break;
+
+        /* ------------------------------------------------------------------
+         * [PPN] Isi / ubah faktur pajak keluaran sebuah termin
+         * ------------------------------------------------------------------ */
+        case 'update_faktur_pajak':
+            $id     = (int)($_POST['id'] ?? 0);
+            $cliChk = (int)($_POST['client_id'] ?? 0);
+            $fpNo   = trim((string)($_POST['faktur_pajak_no'] ?? ''));
+            $fpDate = trim((string)($_POST['faktur_pajak_date'] ?? ''));
+            $db->beginTransaction();
+            try {
+                if ($fpDate !== '' && !pp_valid_date($fpDate)) throw new PpBusinessError('Tanggal faktur pajak tidak valid.');
+                if (strlen($fpNo) > 30) throw new PpBusinessError('No. faktur pajak maksimal 30 karakter.');
+                if ($fpNo === '' && $fpDate !== '') throw new PpBusinessError('Isi no. faktur pajak, atau kosongkan tanggalnya.');
+
+                $st = $db->prepare("
+                    SELECT v.inv_no, v.ppn_amount, p.client_id
+                      FROM public.project_invoices v
+                      JOIN public.projects p ON p.id = v.project_id
+                     WHERE v.id = :id FOR UPDATE OF v");
+                $st->execute([':id' => $id]);
+                $inv = $st->fetch(PDO::FETCH_ASSOC);
+                if (!$inv) throw new PpBusinessError('Termin tidak ditemukan.');
+                if ($cliChk > 0 && (int)$inv['client_id'] !== $cliChk) throw new PpBusinessError('Termin bukan milik client yang dipilih.');
+                if ((float)$inv['ppn_amount'] <= PP_EPS) throw new PpBusinessError("Termin {$inv['inv_no']} tidak memuat PPN, tidak ada faktur pajak.");
+
+                if ($fpNo !== '') {                       // no. faktur pajak keluaran unik antar termin
+                    $st = $db->prepare("SELECT inv_no FROM public.project_invoices WHERE faktur_pajak_no = :n AND id <> :id LIMIT 1");
+                    $st->execute([':n' => $fpNo, ':id' => $id]);
+                    $dup = $st->fetchColumn();
+                    if ($dup) throw new PpBusinessError("No. faktur pajak {$fpNo} sudah dipakai termin {$dup}.");
+                }
+                $st = $db->prepare("UPDATE public.project_invoices
+                                       SET faktur_pajak_no = NULLIF(:n, ''), faktur_pajak_date = CAST(NULLIF(:d, '') AS date)
+                                     WHERE id = :id");
+                $st->execute([':n' => $fpNo, ':d' => $fpDate, ':id' => $id]);
+                $db->commit();
+                sendJsonResponse(true, [], $fpNo === '' ? "Faktur pajak termin {$inv['inv_no']} dikosongkan." : "Faktur pajak termin {$inv['inv_no']} tersimpan.");
+            } catch (PpBusinessError $e) {
+                if ($db->inTransaction()) { $db->rollBack(); }
+                sendJsonResponse(false, [], $e->getMessage());
+            } catch (Throwable $e) {
+                if ($db->inTransaction()) { $db->rollBack(); }
+                throw $e;
+            }
+            break;
+
+        /* ------------------------------------------------------------------
+         * Hapus pembayaran[cite: 5]
+         * ------------------------------------------------------------------ */
+        case 'delete_payment':
+            $id = (int)($_POST['id'] ?? 0);
+            $db->beginTransaction();
+            try {
+                $st = $db->prepare("SELECT payment_no, client_id FROM public.project_payments WHERE id = :id FOR UPDATE");
+                $st->execute([':id' => $id]);
+                $pay = $st->fetch(PDO::FETCH_ASSOC);
+                if (!$pay) throw new PpBusinessError('Pembayaran tidak ditemukan.');
+                $st = $db->prepare("SELECT 1 FROM public.clients WHERE id = :c FOR UPDATE");         // [DEPOSIT] kunci client
+                $st->execute([':c' => (int)$pay['client_id']]);
+
+                $st = $db->prepare("SELECT invoice_id, amount_paid FROM public.project_payment_items WHERE payment_id = :id");
+                $st->execute([':id' => $id]);
+                $stUpd = $db->prepare("UPDATE public.project_invoices SET paid_amount = GREATEST(paid_amount - :a, 0) WHERE id = :i");
+                foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $it) {
+                    $stUpd->execute([':a' => $it['amount_paid'], ':i' => $it['invoice_id']]);
+                }
+                ReverseJournalByReference($db, PP_JOURNAL_REF, $id);
+                $db->prepare("DELETE FROM public.project_payment_items WHERE payment_id = :id")->execute([':id' => $id]);
+                $db->prepare("DELETE FROM public.project_payments WHERE id = :id")->execute([':id' => $id]);
+                // [DEPOSIT] deposit hasil pembayaran ini mungkin sudah dipakai pembayaran lain -> saldo tidak boleh negatif
+                $depAfter = pp_client_deposit($db, (int)$pay['client_id'], 0);
+                if ($depAfter < -PP_EPS) {
+                    throw new PpBusinessError('Pembayaran ini tidak bisa dihapus: deposit yang dihasilkannya sudah dipakai pembayaran lain (kekurangan ' .
+                        number_format(-$depAfter, 2) . '). Hapus pembayaran yang memakai deposit tersebut terlebih dahulu.');
+                }
+                $db->commit();
+                sendJsonResponse(true, [], "Pembayaran {$pay['payment_no']} dihapus dan saldo termin dikembalikan.");
+            } catch (PpBusinessError $e) {
+                if ($db->inTransaction()) { $db->rollBack(); }
+                sendJsonResponse(false, [], $e->getMessage());
+            } catch (Throwable $e) {
+                if ($db->inTransaction()) { $db->rollBack(); }
+                throw $e;
+            }
+            break;
+
+        /* ------------------------------------------------------------------
+         * [DEPOSIT] Saldo + riwayat deposit (left over) client
+         * ------------------------------------------------------------------ */
+        case 'get_client_deposit':
+            $cid = (int)($_REQUEST['client_id'] ?? 0);
+            if ($cid <= 0) sendJsonResponse(true, [], '', ['balance' => 0]);
+            $st = $db->prepare("
+                SELECT pp.id, pp.payment_date, pp.payment_no, pp.excess_amount, pp.deposit_applied, pp.reference_no
+                  FROM public.project_payments pp
+                 WHERE pp.client_id = :c AND (pp.excess_amount > 0 OR pp.deposit_applied > 0)
+                 ORDER BY pp.payment_date ASC, pp.id ASC");
+            $st->execute([':c' => $cid]);
+            $bal = 0.0; $ledger = [];
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $in = (float)$r['excess_amount']; $out = (float)$r['deposit_applied'];
+                $bal = round($bal + $in - $out, 2);
+                $ledger[] = ['id' => (int)$r['id'], 'payment_date' => $r['payment_date'], 'payment_no' => $r['payment_no'],
+                             'reference_no' => $r['reference_no'], 'deposit_in' => $in, 'deposit_out' => $out, 'balance_after' => $bal];
+            }
+            sendJsonResponse(true, array_reverse($ledger), '', ['balance' => $bal]);     // terbaru di atas
+            break;
+
+        default:
+            sendJsonResponse(false, [], 'Aksi/Task tidak dikenal.');
+            break;
+    }
+} catch (PDOException $e) {
+    error_log('[project.paymentCRD] ' . $e->getMessage());
+    sendJsonResponse(false, [], 'Terjadi kesalahan pada database. Detail sudah dicatat di log server.');
+} catch (Throwable $e) {
+    error_log('[project.paymentCRD] ' . $e->getMessage());
+    sendJsonResponse(false, [], 'Terjadi kesalahan sistem. Detail sudah dicatat di log server.');
+}
