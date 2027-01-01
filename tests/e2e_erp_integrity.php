@@ -1,1 +1,0 @@
-/home/myadmin/proyekgmn-dev/docs/e2e_patch_wave1_test.php

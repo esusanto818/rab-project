@@ -1,8 +1,0 @@
-=== 5 QUERY REKONSILIASI WAJIB BERNILAI 0 (proyekGMN_test) ===
-1. Jurnal tidak seimbang: 0
-2. Dokumen posted tanpa jurnal -> WH_RCV=0, PI=0, TI=3, LEFTOVER=0
-3. Jurnal otomatis tanpa dokumen sumber (orphan): 0
-4. Jurnal ganda per (reference_type, reference_id): 21
-5a. Selisih AP Subledger vs GL: Sub=0.00 | GL=0.00 | Diff=0
-5b. Selisih AR Subledger vs GL: Sub=2,619,160,000.01 | GL=8,391,660,000.01 | Diff=-5772500000
-5c. Selisih Persediaan Subledger vs GL (1500): Sub=288,503,000.00 | GL=287,503,000.00 | Diff=1000000

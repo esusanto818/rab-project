@@ -1,7 +1,0 @@
-- [gap-6-pph-supplier](gap-6-pph-supplier.md) — Implementasi PPh Supplier (akun, rule, dan kolom)
-- [dashboard-sync](dashboard-sync.md) — Penyelarasan frontend views/dashboard.php dengan backend dashboardCRD.php
-- [gap-01-dashboard-sync](gap-01-dashboard-sync.md) — Penyelarasan API dashboard antar backend dan frontend
-- [env-verification](env-verification.md) — Verified environment mapping for the RAB-Project audit session
-- [refactor-ai-provider-settings-v1](refactor-ai-provider-settings-v1.md) — Refactoring status module 173 AI Provider Settings
-- [refactor-approval-matrix-v2](refactor-approval-matrix-v2.md) — Refactoring status module 174 Approval Matrix
-- [refactor-status](refactor-status.md) — Current status of refactoring modules 173 and 174
