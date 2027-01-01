@@ -56,3 +56,13 @@ uploads/
 data_upload/
 *.tar.gz
 *.merged_bak
+
+# Cleanup & Security Exclusions
+.claude_backup_*/
+_css_legacy_backup/
+.playwright-mcp/
+gabungan_kode*
+hasil_audit*
+cookies.txt
+*.bak*
+tmp_bak/
