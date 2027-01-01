@@ -45,7 +45,7 @@ Ext.onReady(function () {
 
     var binDtlDiv = document.createElement('div');
     binDtlDiv.id = 'binDtlContainer';
-    binDtlDiv.style.cssText = 'background:rgba(255,255,255,0.06); color:#fff; border-radius:4px; border:1px solid rgba(255,255,255,0.18); font-size:13px; max-height:260px; overflow-y:auto; display:none; position:relative; flex-shrink:0;';
+    binDtlDiv.className = 'bin-dtl-box';
     if (mainWrapper) { mainWrapper.appendChild(binDtlDiv); }
 
     // ------------------------------------------------------------
@@ -104,20 +104,14 @@ Ext.onReady(function () {
         // [GRID-WRAP 2026-11-17] forceFit:true -> false agar Nama Bin/Gudang wrap, bukan terpotong "...".
         viewConfig: { forceFit: true, scrollOffset: 0 },
         columns: [
-            { header: 'Kode Bin', dataIndex: 'code', width: 110, renderer: CellWrap },
-        { header: 'Nama Bin', dataIndex: 'name', width: 160, renderer: CellWrap },
-        { header: 'Location', dataIndex: 'location_name', width: 140, renderer: CellWrap }, // <-- Kolom baru di sini
-        { header: 'Gudang', dataIndex: 'warehouse_name', width: 150, renderer: CellWrap },
-        { header: 'Zona', dataIndex: 'zone', width: 80 },
-        { header: 'Rak', dataIndex: 'rack', width: 80 },
-        { header: 'Level', dataIndex: 'level', width: 80 },
-        {
-            header: 'Status', dataIndex: 'active', width: 80, align: 'center',
-            renderer: function (v) {
-                var isAct = (v === true || v === 'true' || v === 't' || v === 1 || v === '1');
-                return isAct ? '<span style="font-weight:bold">Aktif</span>' : '<span >Nonaktif</span>';
-            }
-        }
+            { header: 'Kode Bin', dataIndex: 'code', width: 115, renderer: function(v){ return '<span class="bin-code-pill">' + Ext.util.Format.htmlEncode(v || '-') + '</span>'; } },
+            { header: 'Nama Bin', dataIndex: 'name', width: 165, renderer: function(v){ return '<strong>' + Ext.util.Format.htmlEncode(v || '-') + '</strong>'; } },
+            { header: 'Location', dataIndex: 'location_name', width: 140, renderer: CellWrap },
+            { header: 'Gudang', dataIndex: 'warehouse_name', width: 150, renderer: CellWrap },
+            { header: 'Zona', dataIndex: 'zone', width: 75, align: 'center', renderer: function(v){ return v ? '<span class="bin-coord-chip">' + Ext.util.Format.htmlEncode(v) + '</span>' : '-'; } },
+            { header: 'Rak', dataIndex: 'rack', width: 75, align: 'center', renderer: function(v){ return v ? '<span class="bin-coord-chip">' + Ext.util.Format.htmlEncode(v) + '</span>' : '-'; } },
+            { header: 'Level', dataIndex: 'level', width: 75, align: 'center', renderer: function(v){ return v ? '<span class="bin-coord-chip">' + Ext.util.Format.htmlEncode(v) + '</span>' : '-'; } },
+            { header: 'Status', dataIndex: 'active', width: 95, align: 'center', renderer: function(v){ var on = (v===true||v==='true'||v==='t'||v===1||v==='1'); return on ? '<span class="bin-badge-on">&#9679; Aktif</span>' : '<span class="bin-badge-off">&#9679; Nonaktif</span>'; } }
         ],
         listeners: {
             rowclick: function (grid, rowIndex) {
@@ -163,35 +157,30 @@ Ext.onReady(function () {
 
     function renderBinDetailView(rows, binCode, warehouseName) {
         var fmtQty = function (v) { return Ext.util.Format.number(v || 0, '0,000.0000'); };
-        var html = '<div style="position:sticky; top:0; z-index:10; background:#141e30; padding:12px 15px 0 15px; border-bottom:1px solid rgba(255,255,255,0.2)">' +
-                   '  <h3 style="margin:0 0 10px 0; font-size:14px">' +
-                   '    Rincian Stok Barang pada Bin: ' + Ext.util.Format.htmlEncode(binCode || '') + ' (' + Ext.util.Format.htmlEncode(warehouseName || '') + ')' +
-                   '  </h3>' +
-                   '  <table width="100%" style="border-collapse:collapse; font-size:12.5px">' +
-                   '    <thead><tr>' +
-                   '      <th align="left" style="width:20%; padding:8px 6px">Kode Item</th>' +
-                   '      <th align="left" style="width:45%; padding:8px 6px">Nama Barang / Item</th>' +
-                   '      <th align="left" style="width:15%; padding:8px 6px">Satuan</th>' +
-                   '      <th align="right" style="width:20%; padding:8px 6px;text-align: right !important">Qty Stok</th>' +
-                   '    </tr></thead>' +
-                   '  </table></div>';
+        var skuCount = (rows && rows.length) ? rows.length : 0;
+        var html = '<div class="bin-dtl-head">' +
+                   '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">' +
+                   '<h3 style="margin:0;font-size:14px;font-weight:700;">Rincian Stok Bin: <span class="bin-code-pill">' + Ext.util.Format.htmlEncode(binCode || '') + '</span></h3>' +
+                   '<span class="bin-coord-chip">&#127981; ' + Ext.util.Format.htmlEncode(warehouseName || '-') + '</span>' +
+                   '</div><span class="bin-badge-on">' + skuCount + ' Item Tersimpan</span></div>' +
+                   '<div style="padding:8px 16px 14px 16px;"><table class="detail-table" width="100%" cellspacing="0" cellpadding="0">' +
+                   '<thead><tr class="header-row">' +
+                   '<th align="left" width="18%">Kode Item</th><th align="left" width="47%">Nama Barang / Item</th>' +
+                   '<th align="center" width="15%">Satuan</th><th align="right" width="20%">Qty Stok</th></tr></thead><tbody>';
 
-        html += '<div style="padding:0 15px 12px 15px"><table width="100%" style="border-collapse:collapse; font-size:12.5px"><tbody>';
         if (!rows || rows.length === 0) {
-            html += '<tr><td colspan="4" style="padding:20px; text-align:center">Tidak ada barang tersimpan di lokasi rak/bin ini.</td></tr>';
+            html += '<tr><td colspan="4" class="empty-msg" style="padding:20px;text-align:center;">Tidak ada barang tersimpan di lokasi rak/bin ini.</td></tr>';
         } else {
             Ext.each(rows, function (r) {
                 var qty = parseFloat(r.qty) || 0;
-                html += '<tr style="border-bottom:1px solid rgba(255,255,255,0.08)">' +
-                        '  <td style="width:20%; padding:7px 6px;">' + Ext.util.Format.htmlEncode(r.item_code || '-') + '</td>' +
-                        '  <td style="width:45%; padding:7px 6px">' + Ext.util.Format.htmlEncode(r.item_name || '-') + '</td>' +
-                        '  <td style="width:15%; padding:7px 6px">' + Ext.util.Format.htmlEncode(r.grade_name || '-') + '</td>' +
-                        '  <td style="width:20%; padding:7px 6px; font-weight:bold" align="right">' + fmtQty(qty) + '</td>' +
-                        '</tr>';
+                html += '<tr class="data-row">' +
+                        '<td><span class="bin-code-pill">' + Ext.util.Format.htmlEncode(r.item_code || '-') + '</span></td>' +
+                        '<td><strong>' + Ext.util.Format.htmlEncode(r.item_name || '-') + '</strong></td>' +
+                        '<td align="center"><span class="bin-coord-chip">' + Ext.util.Format.htmlEncode(r.grade_name || '-') + '</span></td>' +
+                        '<td align="right" class="bin-qty-val">' + fmtQty(qty) + '</td></tr>';
             });
         }
         html += '</tbody></table></div>';
-
         binDtlDiv.innerHTML = html;
         binDtlDiv.style.display = 'block';
         binDtlDiv.scrollTop = 0;

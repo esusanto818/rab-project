@@ -1,5 +1,5 @@
 /*
-  Document      : m.journal.js
+  Document      : journal.entry.js
   Description   : Journal Entry (manual) - Header Grid + Detail View + Editor Form
   Backend       : /rab-project/dev/php-crud/journal.entryCRD.php
 */
@@ -105,9 +105,9 @@ Ext.onReady(function () {
     mainDs.load();
 
     function statusRenderer(v) {
-        if (v === 'posted') return '<span style="font-weight:bold">Posted</span>';
-        if (v === 'reversed') return '<span style="font-weight:bold">Reversed</span>';
-        return '<span >Draft</span>';
+        if (v === 'posted') return '<span class="jv-badge jv-badge-posted">&#9679; Posted</span>';
+        if (v === 'reversed') return '<span class="jv-badge jv-badge-reversed">&#9679; Reversed</span>';
+        return '<span class="jv-badge jv-badge-draft">&#9679; Draft</span>';
     }
 
     // ------------------------------------------------------------
@@ -127,11 +127,11 @@ Ext.onReady(function () {
             { header: 'Keterangan', dataIndex: 'description', width: 220, renderer: CellWrap },
             {
                 header: 'Total Debit', dataIndex: 'total_debit', width: 110, align: 'right',
-                renderer: function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); }
+                renderer: function (v, m, r, ri, ci) { return '<span class="' + (ci === 4 ? 'jv-amt-dr' : 'jv-amt-cr') + '">' + Ext.util.Format.number(v || 0, '0,000.00') + '</span>'; }
             },
             {
                 header: 'Total Kredit', dataIndex: 'total_credit', width: 110, align: 'right',
-                renderer: function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); }
+                renderer: function (v, m, r, ri, ci) { return '<span class="' + (ci === 4 ? 'jv-amt-dr' : 'jv-amt-cr') + '">' + Ext.util.Format.number(v || 0, '0,000.00') + '</span>'; }
             },
             { header: 'Status', dataIndex: 'status', width: 90, align: 'center', renderer: statusRenderer }
         ],
@@ -185,66 +185,41 @@ Ext.onReady(function () {
         });
     }
 
-    function renderJournalDetailView(rows, refNo, journalId) {     // [PRINT-JV] + journalId
+    function renderJournalDetailView(rows, refNo, journalId) {
         var fmtAmt = function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); };
         var totalDebit = 0, totalCredit = 0;
+        Ext.each(rows || [], function (r) { totalDebit += parseFloat(r.debit) || 0; totalCredit += parseFloat(r.credit) || 0; });
+        var isBal = Math.abs(totalDebit - totalCredit) < 0.01;
+        var dtStr = (dataRecord && dataRecord.journal_date) ? Ext.util.Format.date(dataRecord.journal_date, 'd M Y') : '-';
+        var perStr = (dataRecord && dataRecord.period_name) ? Ext.util.Format.htmlEncode(dataRecord.period_name) : '-';
+        var stBadge = dataRecord ? statusRenderer(dataRecord.status) : '';
+        var balBadge = isBal ? '<span class="jv-badge jv-badge-posted">&#10003; Balanced</span>' : '<span class="jv-badge jv-badge-reversed">&#9888; Unbalanced</span>';
 
-        // [PRINT-JV][NEW] judul detail + tombol Print (cetak jurnal ini saja)
-        var html = '<div style="display:flex; justify-content:space-between; align-items:center">' +
-                   '<h3 class="detail-title" style="margin:0">Detail Baris Jurnal: ' + Ext.util.Format.htmlEncode(refNo || '') + '</h3>' +
-                   // [PRINT-JV] gaya disamakan dengan tombol toolbar utama: latar transparan, ikon & teks putih (bukan tombol abu-abu terang)
-                   '<button id="btnPrintJournalDtl" type="button" ' +
-                   'class="btn-toolbar-print" "display:inline-flex; align-items:center; gap:6px; ' +
-                   '" ' +
-                   'onmouseover="this.style.background=\'rgba(255,255,255,0.12)\';" onmouseout="this.style.background=\'transparent\';">' +
-                   '<i class="material-icons md-22 white">print</i> Print</button>' +
-                   '</div>' +
-                   '<hr class="detail-hr" />' +
-                   '<table class="detail-table" width="100%" cellSpacing="0" cellPadding="0">' +
-                   '<thead>' +
-                   '<tr class="header-row">' +
-                   '<th align="left">Kode Akun</th>' +
-                   '<th align="left">Nama Akun</th>' +
-                   '<th align="left">Journal </th>' +
-                   '<th align="right">Debit</th>' +
-                   '<th align="right">Kredit</th>' +
-                   '</tr>' +
-                   '</thead>' +
-                   '<tbody>';
+        var html = '<div class="jv-dtl-header"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">' +
+                   '<h3 class="detail-title" style="margin:0;">Detail Baris Jurnal: <span style="color:#38bdf8;">' + Ext.util.Format.htmlEncode(refNo || '') + '</span></h3>' +
+                   stBadge + balBadge + '<div class="jv-meta-chips"><span class="jv-meta-chip">&#128197; ' + dtStr + '</span><span class="jv-meta-chip">&#128193; ' + perStr + '</span></div></div>' +
+                   '<button id="btnPrintJournalDtl" type="button" class="btn-toolbar-print" style="display:inline-flex;align-items:center;gap:6px;"><i class="material-icons md-22 white">print</i> Print</button></div>' +
+                   '<table class="detail-table" width="100%" cellSpacing="0" cellPadding="0"><thead><tr class="header-row">' +
+                   '<th align="left" width="110">Kode Akun</th><th align="left">Nama Akun</th><th align="left">Keterangan Baris</th><th align="right" width="140">Debit</th><th align="right" width="140">Kredit</th></tr></thead><tbody>';
 
         if (!rows || rows.length === 0) {
             html += '<tr><td colspan="5" class="empty-msg">Tidak ada baris jurnal.</td></tr>';
         } else {
             Ext.each(rows, function (r) {
-                var debit = parseFloat(r.debit) || 0;
-                var credit = parseFloat(r.credit) || 0;
-                totalDebit += debit;
-                totalCredit += credit;
-
-                html += '<tr class="data-row">' +
-                        '<td align="left">' + Ext.util.Format.htmlEncode(r.account_code || '-') + '</td>' +
-                        '<td align="left">' + Ext.util.Format.htmlEncode(r.account_name || '-') + '</td>' +
-                        '<td align="left">' + Ext.util.Format.htmlEncode(r.description || '-') + '</td>' +
-                        '<td align="right" style="font-weight:bold">' + (debit ? fmtAmt(debit) : '-') + '</td>' +
-                        '<td align="right" style="font-weight:bold">' + (credit ? fmtAmt(credit) : '-') + '</td>' +
-                        '</tr>';
+                var debit = parseFloat(r.debit) || 0, credit = parseFloat(r.credit) || 0;
+                html += '<tr class="data-row"><td><span class="jv-code-pill">' + Ext.util.Format.htmlEncode(r.account_code || '-') + '</span></td>' +
+                        '<td' + ((credit > 0 && debit === 0) ? ' class="jv-credit-indent"' : '') + '><strong>' + Ext.util.Format.htmlEncode(r.account_name || '-') + '</strong></td>' +
+                        '<td style="opacity:.85;">' + Ext.util.Format.htmlEncode(r.description || '-') + '</td>' +
+                        '<td align="right" class="jv-amt-dr">' + (debit ? fmtAmt(debit) : '-') + '</td>' +
+                        '<td align="right" class="jv-amt-cr">' + (credit ? fmtAmt(credit) : '-') + '</td></tr>';
             });
         }
-
-        html += '</tbody>' +
-                '<tfoot>' +
-                '<tr class="total-row">' +
-                '<td colspan="3" align="right" class="total-label">TOTAL:</td>' +
-                '<td align="right" style="font-weight:bold">' + fmtAmt(totalDebit) + '</td>' +
-                '<td align="right" style="font-weight:bold">' + fmtAmt(totalCredit) + '</td>' +
-                '</tr>' +
-                '</tfoot>' +
-                '</table>';
-
+        html += '</tbody><tfoot><tr class="total-row"><td colspan="3" align="right" class="total-label">TOTAL MUTASI JURNAL:</td>' +
+                '<td align="right" class="jv-amt-dr" style="font-size:14px;">' + fmtAmt(totalDebit) + '</td>' +
+                '<td align="right" class="jv-amt-cr" style="font-size:14px;">' + fmtAmt(totalCredit) + '</td></tr></tfoot></table>';
         journalDtlDiv.innerHTML = html;
         journalDtlDiv.style.display = 'block';
-
-        var btnPrint = document.getElementById('btnPrintJournalDtl');     // [PRINT-JV] dibuat ulang tiap render -> pasang handler di sini
+        var btnPrint = document.getElementById('btnPrintJournalDtl');
         if (btnPrint) btnPrint.onclick = function () { printJournal(journalId); };
     }
 

@@ -57,6 +57,34 @@ Ext.onReady(function () {
         baseParams: { task: 'read' },
         reader: new Ext.data.JsonReader({ root: 'data', totalProperty: 'totalCount' }, coaField)
     });
+    var gridWrap = document.getElementById('divMainGrid'); var coaSumDiv = document.createElement('div'); coaSumDiv.className = 'coa-sum-bar'; if (gridWrap && gridWrap.parentNode) gridWrap.parentNode.insertBefore(coaSumDiv, gridWrap);
+    var coaCurFilter = 'ALL';
+    window.filterCoaByCat = function(cat) {
+        coaCurFilter = (coaCurFilter === cat) ? 'ALL' : cat;
+        if (coaCurFilter === 'ALL') { mainDs.clearFilter(); }
+        else if (coaCurFilter === 'ACTIVE') { mainDs.filterBy(function(r){ return !!r.get('is_active'); }); }
+        else { mainDs.filterBy(function(r){ var tp = String(r.get('account_type')||'').toLowerCase(); if (tp==='cash'||tp==='bank') tp='asset'; return tp === coaCurFilter; }); }
+        document.querySelectorAll('.coa-flt-btn').forEach(function(el){
+            var on = el.getAttribute('data-cat') === coaCurFilter;
+            el.style.outline = on ? '2px solid #f8fafc' : 'none';
+            el.style.opacity = (coaCurFilter === 'ALL' || on) ? '1' : '0.45';
+        });
+    };
+    mainDs.on('load', function(st){
+        if (mainDs.isFiltered()) return;
+        var cnt={asset:0,liability:0,equity:0,revenue:0,expense:0,active:0};
+        st.each(function(r){ var tp=String(r.get('account_type')||'').toLowerCase(); if(tp==='cash'||tp==='bank')tp='asset'; if(cnt[tp]!==undefined)cnt[tp]++; if(r.get('is_active'))cnt.active++; });
+        var mk = function(cat, cls, lbl){ return '<span data-cat="'+cat+'" onclick="filterCoaByCat(\''+cat+'\')" class="coa-flt-btn '+cls+'" style="cursor:pointer;user-select:none;transition:.15s;" title="Klik untuk filter '+lbl+'">'+lbl+'</span>'; };
+        coaSumDiv.innerHTML='<div class="coa-sum-chips">' +
+            mk('ALL', 'coa-code-pill', 'Semua: '+st.getCount()) +
+            mk('asset', 'coa-type-badge coa-t-asset', 'Asset: '+cnt.asset) +
+            mk('liability', 'coa-type-badge coa-t-liability', 'Liability: '+cnt.liability) +
+            mk('equity', 'coa-type-badge coa-t-equity', 'Equity: '+cnt.equity) +
+            mk('revenue', 'coa-type-badge coa-t-revenue', 'Revenue: '+cnt.revenue) +
+            mk('expense', 'coa-type-badge coa-t-expense', 'Expense: '+cnt.expense) +
+            '</div>' + mk('ACTIVE', 'coa-st-on', '&#9679; '+cnt.active+' / '+st.getCount()+' Akun Aktif');
+        document.querySelector('[data-cat="ALL"]').style.outline = '2px solid #f8fafc';
+    });
     mainDs.load();
     let mainHeight=(maxGridHeight(document.getElementById('divMainGrid')));
 
@@ -66,15 +94,14 @@ Ext.onReady(function () {
         height : mainHeight,
 
         columns: [
-            { header: 'Kode Akun', dataIndex: 'account_code', width: 100, renderer: CellWrap },
-            { header: 'Nama Akun', dataIndex: 'account_name', width: 250, renderer: CellWrap },
-            { header: 'Tipe Akun', dataIndex: 'account_type', width: 110, renderer: CellWrap },
-            { header: 'Akun Induk', dataIndex: 'parent_name', width: 200, renderer: CellWrap },
+            { header: 'Kode Akun', dataIndex: 'account_code', width: 110, renderer: function(v){ return '<span class="coa-code-pill">'+Ext.util.Format.htmlEncode(v||'-')+'</span>'; } },
+            { header: 'Nama Akun', dataIndex: 'account_name', width: 280, renderer: function(v,m,r){ var cd=String(r.get('account_code')||''),nm=Ext.util.Format.htmlEncode(v||'-'); if(cd.slice(-3)==='000')return '<strong style="font-size:13.5px;">'+nm+'</strong>'; if(cd.slice(-2)==='00')return '<span style="padding-left:14px;font-weight:700;">&#9500; '+nm+'</span>'; return '<span style="padding-left:28px;opacity:.92;">&#9492; '+nm+'</span>'; } },
+            { header: 'Tipe Akun', dataIndex: 'account_type', width: 120, align: 'center', renderer: function(v){ return '<span class="coa-type-badge coa-t-'+Ext.util.Format.htmlEncode(String(v||'').toLowerCase())+'">'+Ext.util.Format.htmlEncode(v||'-')+'</span>'; } },
+            { header: 'Akun Induk', dataIndex: 'parent_name', width: 200, renderer: function(v){ return v ? '<span style="opacity:.85;">'+Ext.util.Format.htmlEncode(v)+'</span>' : '<span style="opacity:.4;">&mdash; Root &mdash;</span>'; } },
             {
                 header: 'Status', dataIndex: 'is_active', width: 80, align: 'center',
                 renderer: function (v) {
-                    return v ? '<span style="font-weight:bold">Aktif</span>'
-                             : '<span >Nonaktif</span>';
+                    return v ? '<span class="coa-st-on">&#9679; Aktif</span>' : '<span class="coa-st-off">&#9679; Nonaktif</span>';
                 }
             }
         ],
@@ -247,7 +274,9 @@ Ext.onReady(function () {
                     document.getElementById('popWdw').style.display = 'none';
                     document.getElementById('popCancel').style.display = 'none';
                     task = '';
-                    mainDs.load();
+                    var gridWrap = document.getElementById('divMainGrid'); var coaSumDiv = document.createElement('div'); coaSumDiv.className = 'coa-sum-bar'; if (gridWrap && gridWrap.parentNode) gridWrap.parentNode.insertBefore(coaSumDiv, gridWrap);
+    mainDs.on('load', function(st){ var cnt={asset:0,liability:0,equity:0,revenue:0,expense:0,active:0}; st.each(function(r){ var tp=String(r.get('account_type')||'').toLowerCase(); if(tp==='cash'||tp==='bank')tp='asset'; if(cnt[tp]!==undefined)cnt[tp]++; if(r.get('is_active'))cnt.active++; }); coaSumDiv.innerHTML='<div class="coa-sum-chips"><span class="coa-type-badge coa-t-asset">Asset: '+cnt.asset+'</span><span class="coa-type-badge coa-t-liability">Liability: '+cnt.liability+'</span><span class="coa-type-badge coa-t-equity">Equity: '+cnt.equity+'</span><span class="coa-type-badge coa-t-revenue">Revenue: '+cnt.revenue+'</span><span class="coa-type-badge coa-t-expense">Expense: '+cnt.expense+'</span></div><span class="coa-st-on">&#9679; '+cnt.active+' / '+st.getCount()+' Akun Aktif</span>'; });
+    mainDs.load();
                     parentDs.reload();
                 }
             });

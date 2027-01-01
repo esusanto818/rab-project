@@ -369,6 +369,36 @@ Satu Layar untuk <span class="gradient-text">Semua Keputusan</span>
 <div class="bg-brand-dark/70 rounded-lg p-4 border border-slate-700"><div class="text-xs text-slate-400">Net Cashflow Proyek</div><div class="text-lg font-bold font-mono text-brand-orange mt-1">+Rp 312.450.000</div><div class="text-xs text-slate-500 mt-1">Termin In vs GI &amp; Subkon</div></div>
 <div class="bg-brand-dark/70 rounded-lg p-4 border border-slate-700"><div class="text-xs text-slate-400">Adendum/VO &amp; Retensi</div><div class="text-lg font-bold font-mono text-brand-purple mt-1">Rp 45.000.000</div><div class="text-xs text-slate-500 mt-1">2 VO Approved &bull; Retensi Held</div></div>
 </div>
+<!-- KURVA-S CONTOH INTERAKTIF -->
+<div class="mt-6 bg-brand-dark/80 rounded-xl p-5 border border-brand-cyan/25">
+<div class="flex flex-wrap justify-between items-center gap-3 mb-3">
+<div><div class="text-sm font-bold text-brand-cyan uppercase tracking-wider">📈 Simulasi Kurva-S Mingguan — Pembangunan Ruko Grand Blok C</div><div class="text-xs text-slate-400">Perbandingan Rencana Kumulatif, Realisasi Fisik Lapangan &amp; Serapan Biaya Aktual</div></div>
+<div class="flex flex-wrap gap-4 text-xs">
+<span><b class="text-brand-cyan">---</b> Rencana Kumulatif (%)</span>
+<span><b class="text-brand-green">&mdash;</b> Realisasi Fisik (%)</span>
+<span><b class="text-brand-orange">&mdash;</b> Serapan Biaya (%)</span>
+</div>
+</div>
+<svg viewBox="0 0 960 230" class="w-full h-56 overflow-visible">
+<line x1="48" y1="200" x2="930" y2="200" stroke="rgba(148,163,184,0.22)"/><text x="40" y="204" text-anchor="end" fill="#94a3b8" font-size="11" font-family="monospace">0%</text>
+<line x1="48" y1="155" x2="930" y2="155" stroke="rgba(148,163,184,0.15)" stroke-dasharray="3,3"/><text x="40" y="159" text-anchor="end" fill="#94a3b8" font-size="11" font-family="monospace">25%</text>
+<line x1="48" y1="110" x2="930" y2="110" stroke="rgba(148,163,184,0.15)" stroke-dasharray="3,3"/><text x="40" y="114" text-anchor="end" fill="#94a3b8" font-size="11" font-family="monospace">50%</text>
+<line x1="48" y1="65" x2="930" y2="65" stroke="rgba(148,163,184,0.15)" stroke-dasharray="3,3"/><text x="40" y="69" text-anchor="end" fill="#94a3b8" font-size="11" font-family="monospace">75%</text>
+<line x1="48" y1="20" x2="930" y2="20" stroke="rgba(148,163,184,0.15)" stroke-dasharray="3,3"/><text x="40" y="24" text-anchor="end" fill="#94a3b8" font-size="11" font-family="monospace">100%</text>
+<line x1="636" y1="20" x2="636" y2="200" stroke="#f87171" stroke-width="1.5" stroke-dasharray="4,3"/><text x="636" y="13" text-anchor="middle" fill="#f87171" font-size="11" font-weight="bold">Hari Ini (M9)</text>
+<polyline fill="none" stroke="#22d3ee" stroke-width="2.4" stroke-dasharray="6,4" points="48,200 121,193 195,180 268,162 342,140 415,115 489,92 562,76 636,68 709,48 783,32 856,24 930,20"/>
+<polyline fill="none" stroke="#10b981" stroke-width="2.8" points="48,200 121,191 195,176 268,156 342,133 415,108 489,85 562,70 636,63"/>
+<polyline fill="none" stroke="#f39c12" stroke-width="2.4" points="48,200 121,194 195,182 268,165 342,146 415,124 489,103 562,88 636,79"/>
+<g fill="#22d3ee"><circle cx="48" cy="200" r="3.5"/><circle cx="195" cy="180" r="3.5"/><circle cx="342" cy="140" r="3.5"/><circle cx="489" cy="92" r="3.5"/><circle cx="636" cy="68" r="4"/><circle cx="783" cy="32" r="3.5"/><circle cx="930" cy="20" r="3.5"/></g>
+<g fill="#10b981"><circle cx="48" cy="200" r="3.5"/><circle cx="195" cy="176" r="3.5"/><circle cx="342" cy="133" r="3.5"/><circle cx="489" cy="85" r="3.5"/><circle cx="636" cy="63" r="4.5"/></g>
+<g fill="#f39c12"><circle cx="48" cy="200" r="3.5"/><circle cx="195" cy="182" r="3.5"/><circle cx="342" cy="146" r="3.5"/><circle cx="489" cy="103" r="3.5"/><circle cx="636" cy="79" r="4"/></g>
+<g fill="#94a3b8" font-size="10" font-family="monospace" text-anchor="middle"><text x="48" y="218">M1</text><text x="195" y="218">M3</text><text x="342" y="218">M5</text><text x="489" y="218">M7</text><text x="636" y="218" fill="#f87171" font-weight="bold">M9 (Kini)</text><text x="783" y="218">M11</text><text x="930" y="218">M13</text></g>
+</svg>
+<div class="mt-2 pt-2 border-t border-slate-700/60 flex flex-wrap justify-between gap-2 text-xs text-slate-400">
+<span>Status Minggu ke-9: Rencana <b class="text-brand-cyan">73.1%</b> &bull; Realisasi Fisik <b class="text-brand-green">75.8% (+2.7% Ahead)</b> &bull; Serapan Biaya <b class="text-brand-orange">67.4% (Hemat 8.4%)</b></span>
+<span class="text-slate-500">Data contoh simulasi proyek</span>
+</div>
+</div>
 </div>
 </div>
 </section>

@@ -148,6 +148,20 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 </div>
 <!-- TAB 1: RINGKASAN -->
 <section id="tab_ringkasan" class="tab-panel active space-y-6">
+<div class="dash-card p-4">
+<div class="flex flex-wrap justify-between items-center pb-3 border-b mb-3 gap-2" style="border-color: var(--border-soft);">
+<h2 class="text-base font-bold uppercase tracking-wider font-rajdhani" style="color: var(--accent);">📊 Matriks Kinerja EVM, Adendum/VO &amp; Retensi Lintas Proyek</h2>
+<div class="flex flex-wrap gap-2 text-xs">
+<button type="button" onclick="openEvmSub('scurve')" id="subbtn_scurve" class="btn-accent px-2.5 py-1 rounded">📈 Kurva-S</button>
+<button type="button" onclick="openEvmSub('gantt')" id="subbtn_gantt" class="btn-accent px-2.5 py-1 rounded">📅 Gantt Chart</button>
+<button type="button" onclick="openEvmSub('evm')" id="subbtn_evm" class="btn-accent px-2.5 py-1 rounded">⚖️ EVM &amp; Cashflow</button>
+<button type="button" onclick="openEvmSub('vo')" id="subbtn_vo" class="btn-accent px-2.5 py-1 rounded">📑 Adendum/VO &amp; Retensi</button>
+</div></div>
+<div class="overflow-x-auto max-h-72 overflow-y-auto"><table class="w-full text-left text-sm dash-table">
+<thead class="border-b sticky top-0" style="background: var(--bg-card); border-color: var(--border-soft);"><tr><th class="pb-2">Proyek</th><th class="pb-2 text-right">Kontrak/BAC</th><th class="pb-2 text-center">Progres</th><th class="pb-2 text-right">Earned Value</th><th class="pb-2 text-right">Actual Cost</th><th class="pb-2 text-center">SPI</th><th class="pb-2 text-center">CPI</th><th class="pb-2 text-right">VO Approved</th><th class="pb-2 text-right">Retensi Held</th></tr></thead>
+<tbody id="evm_tbody" class="divide-y font-mono" style="color: var(--text-main);"><tr><td colspan="9" class="py-4 text-center">Memuat data EVM...</td></tr></tbody>
+</table></div></div>
+<div id="evm_inline_box" class="dash-card p-4"><div class="text-xs" style="color:var(--text-sub);">Pilih tombol <b>Kurva-S</b>, <b>Gantt Chart</b>, <b>EVM &amp; Cashflow</b>, atau <b>Adendum/VO &amp; Retensi</b> di atas untuk menampilkan detail langsung di sini.</div></div>
 <div class="dash-card p-4" id="health_panel">
 <div class="pb-3 border-b mb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1" style="border-color: var(--border-soft);">
 <h2 class="text-base font-bold uppercase tracking-wider font-rajdhani" style="color: var(--accent);">🩺 Kesehatan Proyek (Progres vs Pemakaian Biaya)</h2>
@@ -200,20 +214,7 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 <div class="kpi-card" style="border-left: 4px solid var(--text-main);"><div class="text-base uppercase font-bold tracking-wider" style="color: var(--text-sub);">⚡ Rata-rata SPI / CPI</div><div class="text-xl font-bold font-mono mt-2" id="evm_kpi_idx" style="color: var(--text-main);">0.00 / 0.00</div><div class="text-[10px] mt-1" style="color: var(--text-sub);">Proyek berstatus Berjalan (&ge; 1.00 sehat)</div></div>
 <div class="kpi-card" style="border-left: 4px solid #a78bfa;"><div class="text-base uppercase font-bold tracking-wider" style="color: var(--text-sub);">🔒 Retensi Tertahan &amp; VO</div><div class="text-xl font-bold font-mono mt-2" id="evm_kpi_ret" style="color: #a78bfa;">Rp 0</div><div class="text-[10px] mt-1" id="evm_kpi_vo" style="color: var(--text-sub);">VO Disetujui: Rp 0</div></div>
 </div>
-<div class="dash-card p-4">
-<div class="flex flex-wrap justify-between items-center pb-3 border-b mb-3 gap-2" style="border-color: var(--border-soft);">
-<h2 class="text-base font-bold uppercase tracking-wider font-rajdhani" style="color: var(--accent);">📊 Matriks Kinerja EVM, Adendum/VO &amp; Retensi Lintas Proyek</h2>
-<div class="flex flex-wrap gap-2 text-xs">
-<button type="button" onclick="openEvmSub('scurve')" id="subbtn_scurve" class="btn-accent px-2.5 py-1 rounded">📈 Kurva-S</button>
-<button type="button" onclick="openEvmSub('gantt')" id="subbtn_gantt" class="btn-accent px-2.5 py-1 rounded">📅 Gantt Chart</button>
-<button type="button" onclick="openEvmSub('evm')" id="subbtn_evm" class="btn-accent px-2.5 py-1 rounded">⚖️ EVM &amp; Cashflow</button>
-<button type="button" onclick="openEvmSub('vo')" id="subbtn_vo" class="btn-accent px-2.5 py-1 rounded">📑 Adendum/VO &amp; Retensi</button>
-</div></div>
-<div class="overflow-x-auto"><table class="w-full text-left text-sm dash-table">
-<thead class="border-b" style="border-color: var(--border-soft);"><tr><th class="pb-2">Proyek</th><th class="pb-2 text-right">Kontrak/BAC</th><th class="pb-2 text-center">Progres</th><th class="pb-2 text-right">Earned Value</th><th class="pb-2 text-right">Actual Cost</th><th class="pb-2 text-center">SPI</th><th class="pb-2 text-center">CPI</th><th class="pb-2 text-right">VO Approved</th><th class="pb-2 text-right">Retensi Held</th></tr></thead>
-<tbody id="evm_tbody" class="divide-y font-mono" style="color: var(--text-main);"><tr><td colspan="9" class="py-4 text-center">Memuat data EVM...</td></tr></tbody>
-</table></div></div>
-<div id="evm_inline_box" class="dash-card p-4"><div class="text-xs" style="color:var(--text-sub);">Pilih tombol <b>Kurva-S</b>, <b>Gantt Chart</b>, <b>EVM &amp; Cashflow</b>, atau <b>Adendum/VO &amp; Retensi</b> di atas untuk menampilkan detail langsung di sini.</div></div>
+
 </div>
 </section>
 <!-- TAB 2: KEUANGAN -->
@@ -695,11 +696,11 @@ if (cPct > 100) cColor = '#f87171';
 else if (cPct > 85) cColor = '#fbbf24';
 const detail = `Material ${fmtRp(p.cost_material)} | Pengeluaran ${fmtRp(p.cost_expense)} | Subkon ${fmtRp(p.cost_subcon)}`;
 return `<tr class="hover:bg-[#4a4960]/50"><td class="py-2 font-sans text-xs" style="color: var(--text-main);">${esc(p.name)}</td>
-<td class="py-2 text-right" style="color: var(--accent);">${p.progress}%</td>
-<td class="py-2 text-right" style="color: var(--text-main);">${fmtRp(p.contract_dpp)}</td>
-<td class="py-2 text-right" style="color: var(--text-main);">${fmtRp(p.billed_dpp)}</td>
-<td class="py-2 text-right" style="color: var(--text-main);" title="${esc(detail)}">${fmtRp(p.cost_total)}</td>
-<td class="py-2 text-right" style="color:${cColor};">${cPct.toFixed(1)}%</td>
+<td class="py-1.5 text-right" style="color: var(--accent);">${p.progress}%</td>
+<td class="py-1.5 text-right" style="color: var(--text-main);">${fmtRp(p.contract_dpp)}</td>
+<td class="py-1.5 text-right" style="color: var(--text-main);">${fmtRp(p.billed_dpp)}</td>
+<td class="py-1.5 text-right" style="color: var(--text-main);" title="${esc(detail)}">${fmtRp(p.cost_total)}</td>
+<td class="py-1.5 text-right" style="color:${cColor};">${cPct.toFixed(1)}%</td>
 <td class="py-2 text-right font-bold" style="color:${mColor};">${hasMargin ? margin.toFixed(1) + '%' : '-'}</td></tr>`;
 }).join('');
 } else { tbody.innerHTML = '<tr><td colspan="7" class="py-4 text-center text-xs" style="color: var(--text-sub);">Tidak ada data profitabilitas.</td></tr>'; }
@@ -1000,39 +1001,22 @@ document.getElementById('evm_kpi_ac').innerText = fmtRp(k.ac);
 document.getElementById('evm_kpi_idx').innerText = `${Number(k.avg_spi||0).toFixed(2)} / ${Number(k.avg_cpi||0).toFixed(2)}`;
 document.getElementById('evm_kpi_ret').innerText = fmtRp(k.ret_held);
 document.getElementById('evm_kpi_vo').innerText = 'VO Disetujui: ' + fmtRp(k.vo_amount);
-tbody.innerHTML = (json.items || []).map(r => `<tr class="hover:bg-[#4a4960]/50">
-<td class="py-2 font-sans"><b>${esc(r.name)}</b><span class="block text-[10px]" style="color:var(--text-sub);">${esc(r.status)} (${esc(r.start_date||'-')} s/d ${esc(r.end_date||'-')})</span></td>
-<td class="py-2 text-right">${fmtRp(r.bac)}</td><td class="py-2 text-center" style="color:var(--accent);">${Number(r.progress||0).toFixed(1)}%</td>
-<td class="py-2 text-right" style="color:#34d399;">${fmtRp(r.ev)}</td><td class="py-2 text-right" style="color:#fbbf24;">${fmtRp(r.ac)}</td>
+const items = (json.items || []).filter(r => (+r.bac > 0 || +r.progress > 0 || +r.ev > 0 || +r.ac > 0 || +r.vo_amount > 0 || +r.ret_held > 0)).slice(0, 10); if (currentProjectId > 0) evmActivePid = currentProjectId; else if (!items.some(x => +x.id === evmActivePid)) { const r0 = items.find(x => x.status === "Berjalan" && (+x.progress > 0 || +x.ac > 0)) || items.find(x => x.status === "Berjalan") || items[0]; evmActivePid = r0 ? +r0.id : 0; } tbody.innerHTML = items.map(r => `<tr data-evmpid="${r.id}" onclick="selectEvmRow(${r.id})" style="${+r.id===evmActivePid?'background:rgba(56,189,248,0.14);outline:1px solid rgba(56,189,248,0.45);':''}" class="hover:bg-[#4a4960]/50 cursor-pointer">
+<td class="py-1.5 font-sans"><b>${esc(r.name)}</b><span class="block text-[10px]" style="color:var(--text-sub);">${esc(r.status)} (${esc(r.start_date||'-')} s/d ${esc(r.end_date||'-')})</span></td>
+<td class="py-1.5 text-right">${fmtRp(r.bac)}</td><td class="py-1.5 text-center" style="color:var(--accent);">${Number(r.progress||0).toFixed(1)}%</td>
+<td class="py-1.5 text-right" style="color:#34d399;">${fmtRp(r.ev)}</td><td class="py-1.5 text-right" style="color:#fbbf24;">${fmtRp(r.ac)}</td>
 <td class="py-2 text-center font-bold" style="color:${r.spi>=1?'#34d399':'#f87171'};">${Number(r.spi||0).toFixed(2)}</td>
 <td class="py-2 text-center font-bold" style="color:${r.cpi>=1?'#34d399':'#f87171'};">${Number(r.cpi||0).toFixed(2)}</td>
-<td class="py-2 text-right" style="color:#38bdf8;">${fmtRp(r.vo_amount)} (${r.vo_count})</td>
-<td class="py-2 text-right" style="color:#a78bfa;">${fmtRp(r.ret_held)}</td></tr>`).join('') || '<tr><td colspan="9" class="py-4 text-center">Tidak ada data proyek.</td></tr>';
+<td class="py-1.5 text-right" style="color:#38bdf8;">${fmtRp(r.vo_amount)} (${r.vo_count})</td>
+<td class="py-1.5 text-right" style="color:#a78bfa;">${fmtRp(r.ret_held)}</td></tr>`).join('') || '<tr><td colspan="9" class="py-4 text-center">Tidak ada data proyek.</td></tr>';
 } catch (e) { tbody.innerHTML = '<tr><td colspan="9" class="py-4 text-center">Gagal memuat data EVM.</td></tr>'; }
 openEvmSub(curEvmSub);
 }
 let curEvmSub = 'scurve';
 function getActiveEvmPid() {
-    if (currentProjectId > 0) return currentProjectId;
+    if (currentProjectId > 0) return currentProjectId; if (evmActivePid > 0) return evmActivePid;
     const sel = document.getElementById('project_select');
     return (sel && sel.options.length > 1) ? (parseInt(sel.options[1].value, 10) || 0) : 0;
-}
-function renderDashScurveSvg(series) {
-    if (!series || !series.length) return '';
-    const w = 760, h = 190, p = 32, n = series.length;
-    const step = n > 1 ? (w - p * 2) / (n - 1) : 0;
-    const pts = (k, skipNull) => series.map((s, i) => {
-        if (skipNull && s[k] == null) return null;
-        const x = (p + i * step).toFixed(1);
-        const y = (h - p - (Math.min(100, Math.max(0, Number(s[k] || 0))) / 100) * (h - p * 2)).toFixed(1);
-        return `${x},${y}`;
-    }).filter(Boolean).join(' ');
-    return `<div class="p-3 rounded-lg mb-3 border" style="background:var(--bg-inner);border-color:var(--border-soft);">
-        <div class="flex gap-4 text-[11px] mb-2"><span><b style="color:#38bdf8;">---</b> Rencana Kumulatif</span><span><b style="color:#34d399;">&mdash;</b> Realisasi Fisik</span><span><b style="color:#fbbf24;">&mdash;</b> Serapan Biaya</span></div>
-        <svg viewBox="0 0 ${w} ${h}" class="w-full h-44"><line x1="${p}" y1="${h-p}" x2="${w-p}" y2="${h-p}" stroke="#475569"/><line x1="${p}" y1="${p}" x2="${p}" y2="${h-p}" stroke="#475569"/>
-        <polyline fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5,4" points="${pts('plan_cum',false)}"/>
-        <polyline fill="none" stroke="#34d399" stroke-width="2.5" points="${pts('actual_cum',true)}"/>
-        <polyline fill="none" stroke="#fbbf24" stroke-width="2" points="${pts('cost_cum_pct',false)}"/></svg></div>`;
 }
 async function openEvmSub(mode) {
     curEvmSub = mode;
@@ -1049,10 +1033,8 @@ async function openEvmSub(mode) {
     box.innerHTML = '<div class="text-xs animate-pulse">Memuat visual kontrol proyek...</div>';
     try {
         if (mode === 'scurve') {
-            const r = await apiFetch(`../php-crud/project_scurveCRD.php?task=get_scurve&project_id=${pid}&mode=weekly`);
-            const s = (r.data && r.data.series) || [];
-            const rows = s.map(x => `<tr><td>${esc(x.period)}</td><td class="text-right" style="color:#38bdf8;">${Number(x.plan_cum||0).toFixed(2)}%</td><td class="text-right" style="color:#34d399;">${x.actual_cum!=null?Number(x.actual_cum).toFixed(2)+'%':'-'}</td><td class="text-right" style="color:#fbbf24;">${Number(x.cost_cum_pct||0).toFixed(2)}%</td></tr>`).join('');
-            box.innerHTML = `<h3 class="text-base font-bold font-rajdhani uppercase mb-2" style="color:var(--accent);">📈 Kurva-S Mingguan: ${esc(r.data?.project?.name||'')}</h3>${renderDashScurveSvg(s)}<div class="overflow-x-auto max-h-80"><table class="w-full text-sm dash-table"><thead><tr><th>Periode</th><th class="text-right">Rencana Kumulatif</th><th class="text-right">Realisasi Fisik</th><th class="text-right">Serapan Biaya</th></tr></thead><tbody class="divide-y font-mono">${rows}</tbody></table></div>`;
+            const r = await apiFetch(`../php-crud/project_scurveCRD.php?task=get_scurve&project_id=${pid}&mode=${curScurveFreq}`);
+            box.innerHTML = renderDashScurveCard(r);
         } else if (mode === 'gantt') {
             const r = await apiFetch(`../php-crud/project_ganttCRD.php?task=get_gantt&project_id=${pid}`);
             const ts = (r.data && r.data.tasks) || [];
@@ -1089,5 +1071,6 @@ async function openEvmSub(mode) {
     } catch (err) { box.innerHTML = `<div class="text-xs text-red-400">Gagal memuat panel: ${esc(err.message)}</div>`; }
 }
 </script>
-</body>>
+<script src="../js-func/dashboard.scurve.js?v=1798777518"></script>
+</body>
 </html>

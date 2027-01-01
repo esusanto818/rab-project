@@ -23,7 +23,7 @@
     </script>
     
     <!-- 2. BARU PANGGIL SKRIP EXTERNAL JS -->
-    <script type="text/javascript" src="/univ/js/m.coa.js"></script>
+    <script type="text/javascript" src="/rab-project/dev/js/m.coa.js"></script>
     
     <script type="text/javascript">
         document.getElementById('menu').innerHTML = <?php echo json_encode($_SESSION["linkMenu"] ?? ''); ?>;

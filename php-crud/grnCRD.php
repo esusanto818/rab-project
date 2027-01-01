@@ -301,14 +301,30 @@ try {
 
         case 'read_client_supplied_items':
             $project_id = (int)($_REQUEST['project_id'] ?? 0);
-            $sql = "SELECT id AS po_dtl_id, material_id AS item_id, item_name, unit,
-                           qty_plan AS qty_ordered, 0 AS unit_price,
-                           0 AS qty_received, qty_plan AS sisa_qty_po, 0 AS qty_max_allowed,
-                           qty_plan AS qty_receivable_max, qty_plan AS qty_received_this_grn,
-                           0 AS unit_cost_this_grn, 0 AS unit_price_dpp, 'NONE' AS ppn_mode, 0 AS ppn_rate
-                    FROM budget_items
-                    WHERE project_id = $1 AND material_source = 'CLIENT_SUPPLIED' AND qty_plan > COALESCE((SELECT SUM(gd.qty_received) FROM grn_dtl gd JOIN grn_hdr gh ON gh.id = gd.grn_hdr_id WHERE gd.budget_item_id = budget_items.id AND COALESCE(LOWER(gh.status),'') NOT IN ('cancelled','canceled','dibatalkan','void','reversed')), 0)";
-            $result = pg_query_params($sql, [$project_id]);
+            $grn_id = (int)($_REQUEST['grn_id'] ?? 0);
+            $sql = "SELECT bi.id AS po_dtl_id, bi.material_id AS item_id, bi.item_name, bi.unit,
+                           bi.qty_plan AS qty_ordered, 0 AS unit_price,
+                           COALESCE(oth.qty_other, 0) AS qty_received,
+                           GREATEST(0, bi.qty_plan - COALESCE(oth.qty_other, 0)) AS sisa_qty_po,
+                           GREATEST(0, bi.qty_plan - COALESCE(oth.qty_other, 0)) * 1.1 AS qty_max_allowed,
+                           GREATEST(0, bi.qty_plan - COALESCE(oth.qty_other, 0)) AS qty_receivable_max,
+                           COALESCE(cur.qty_this, 0) AS qty_received_this_grn,
+                           0 AS unit_cost_this_grn, 0 AS unit_price_dpp, 'NONE' AS ppn_mode, 0 AS ppn_rate,
+                           cur.lot_no, cur.expiry_date
+                    FROM budget_items bi
+                    LEFT JOIN (
+                        SELECT gd.budget_item_id, SUM(gd.qty_received) AS qty_other
+                        FROM grn_dtl gd JOIN grn_hdr gh ON gh.id = gd.grn_hdr_id
+                        WHERE gh.id <> $2 AND COALESCE(LOWER(gh.status),'') NOT IN ('cancelled','canceled','dibatalkan','void','reversed')
+                        GROUP BY gd.budget_item_id
+                    ) oth ON oth.budget_item_id = bi.id
+                    LEFT JOIN (
+                        SELECT budget_item_id, SUM(qty_received) AS qty_this, MAX(lot_no) AS lot_no, MAX(expiry_date) AS expiry_date
+                        FROM grn_dtl WHERE grn_hdr_id = $2 GROUP BY budget_item_id
+                    ) cur ON cur.budget_item_id = bi.id
+                    WHERE bi.project_id = $1 AND bi.material_source = 'CLIENT_SUPPLIED'
+                      AND (bi.qty_plan > COALESCE(oth.qty_other, 0) OR COALESCE(cur.qty_this, 0) > 0)";
+            $result = pg_query_params($sql, [$project_id, $grn_id]);
             PgOrFail($result, 'Gagal load material client-supplied');
             echo json_encode(['success' => true, 'totalCount' => pg_num_rows($result), 'data' => pg_fetch_all($result) ?: []]);
             break;

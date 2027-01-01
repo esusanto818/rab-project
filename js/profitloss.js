@@ -118,64 +118,69 @@ Ext.onReady(function () {
     function renderPLView(res) {
         var fmt = function (val) { return Ext.util.Format.number(val || 0, '0,000.00'); };
         var enc = Ext.util.Format.htmlEncode;
-        var cellPad = 'padding:3px 6px;';
-        // [HEADER] gaya sel header kolom ditetapkan di SETIAP sel (CSS template menimpa font-size yang hanya di <tr>): 16px, tebal, putih
-        var hdrCell = 'padding:6px 6px; font-size:16px; font-weight:bold; color:#ffffff;';
-        var zebra = function (i) { return (i % 2 === 0) ? 'background:rgba(255,255,255,0.00);' : 'background:rgba(15, 113, 194, 0.2);'; };
+        var rev = parseFloat(res.total_revenue) || 0, exp = parseFloat(res.total_expense) || 0, net = parseFloat(res.net_profit_loss) || 0;
+        var marginPct = rev > 0 ? ((net / rev) * 100).toFixed(1) + '%' : '-';
 
-        // satu blok seksi (pendapatan / beban) dengan dua kolom nilai
-        function section(title, color, items, totalLabel, total, totalCum) {
-            // [HEADER] judul seksi 18px; baris header kolom 14px, tebal, putih, berlatar agar terbaca jelas
-            var h = '<h3 style="margin:18px 0 8px 0; font-size:18px">' + title + '</h3>' +
-                    '<table width="100%" style="border-collapse:collapse">' +
-                    '<tr style="font-size:14px; font-weight:bold; border-bottom:1px solid rgba(255,255,255,0.35)">' +
-                    '<td style="' + hdrCell + '" width="90">Kode</td><td style="' + hdrCell + '">Nama Akun</td>' +
-                    '<td align="right" style="' + hdrCell + '" width="170">Periode Ini</td>' +
-                    '<td align="right" style="' + hdrCell + '" width="190">Kumulatif s/d Periode</td></tr>';
-            Ext.each(items, function (a, i) {
+        function fmtCell(v, isExp) {
+            var n = parseFloat(v) || 0;
+            if (Math.abs(n) < 0.005) return '<span class="pl-zero">0.00</span>';
+            var cls = isExp ? 'pl-num-neg' : 'pl-num-pos';
+            return '<span class="' + cls + '">' + fmt(n) + '</span>';
+        }
+
+        function section(title, accent, items, totalLabel, total, totalCum, isExp) {
+            var h = '<div class="pl-sec-card"><h3 class="pl-sec-title" style="color:' + accent + ';">' + title + '</h3>' +
+                    '<table class="pl-tbl"><thead><tr>' +
+                    '<th align="left" width="100">Kode</th><th align="left">Nama Akun</th>' +
+                    '<th align="right" width="180">Periode Ini</th><th align="right" width="200">Kumulatif s/d Periode</th>' +
+                    '</tr></thead><tbody>';
+            Ext.each(items, function (a) {
                 var perParam = fldPeriod.getValue() ? '&period_id=' + encodeURIComponent(fldPeriod.getValue()) : '';
                 var glHref = 'router?id=125&account_code=' + encodeURIComponent(a.account_code) + perParam;
-                h += '<tr class="rpt-drill-row" style="' + zebra(i) + '">' +
-                     '<td style="' + cellPad + '"><a class="gl-drill-link" href="' + glHref + '" target="_blank" title="Lihat mutasi di General Ledger">' + enc(a.account_code) + '</a></td>' +
-                     '<td style="' + cellPad + '"><a class="gl-drill-link" href="' + glHref + '" target="_blank" title="Klik untuk melihat mutasi akun di General Ledger">' + enc(a.account_name) + ' <span class="gl-drill-icon">↗</span></a></td>' +
-                     '<td align="right" style="' + cellPad + '">' + fmt(a.amount) + '</td>' +
-                     '<td align="right" style="' + cellPad + '">' + fmt(a.amount_cum) + '</td></tr>';
+                var isHdr = String(a.account_code || '').slice(-3) === '000';
+                var nameHtml = isHdr ? '<strong>' + enc(a.account_name) + '</strong>' : enc(a.account_name);
+                h += '<tr class="rpt-drill-row"' + (isHdr ? ' style="background:rgba(148,163,184,0.06);"' : '') + '>' +
+                     '<td><a class="gl-drill-link" href="' + glHref + '" target="_blank"><span class="pl-code-chip">' + enc(a.account_code) + '</span></a></td>' +
+                     '<td><a class="gl-drill-link" href="' + glHref + '" target="_blank">' + nameHtml + ' <span class="gl-drill-icon">&#8599;</span></a></td>' +
+                     '<td align="right">' + fmtCell(a.amount, isExp) + '</td>' +
+                     '<td align="right">' + fmtCell(a.amount_cum, isExp) + '</td></tr>';
             });
-            h += '<tr style="font-weight:bold; font-size:15px; border-top:1px solid rgba(255,255,255,0.25)">' +
-                 '<td colspan="2" style="padding:8px 6px">' + totalLabel + '</td>' +
-                 '<td align="right" style="padding:8px 6px">' + fmt(total) + '</td>' +
-                 '<td align="right" style="padding:8px 6px">' + fmt(totalCum) + '</td></tr></table>';
+            h += '</tbody><tfoot><tr style="font-weight:700;font-size:14.5px;border-top:2px solid rgba(148,163,184,.25);">' +
+                 '<td colspan="2" style="padding:10px;">' + totalLabel + '</td>' +
+                 '<td align="right" style="padding:10px;">' + fmtCell(total, isExp) + '</td>' +
+                 '<td align="right" style="padding:10px;">' + fmtCell(totalCum, isExp) + '</td></tr></tfoot></table></div>';
             return h;
         }
 
-        var netColor = function (v) { return v >= 0 ? '#4ade80' : '#f87171'; };
+        var isProfit = net >= 0;
+        var netBg = isProfit ? 'background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.38);' : 'background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.38);';
+        var netCol = isProfit ? '#34d399' : '#f87171';
 
-        var html = '<h2 style="text-align:center; margin-bottom:4px; font-weight:normal">LAPORAN RUGI LABA</h2>' +
-                   '<h4 style="text-align:center; margin-top:0; font-weight:normal">Periode: ' + enc(res.period_name) +
-                   ' (' + enc(res.start_date) + ' s/d ' + enc(res.end_date) + ')</h4>' +
-                   '<hr style="border-top:1px solid rgba(255,255,255,0.15); margin:15px 0" />';
+        var html = '<div style="text-align:center;margin-bottom:6px;"><h2 style="margin:0;font-size:20px;font-weight:700;letter-spacing:.05em;">LAPORAN RUGI LABA</h2>' +
+                   '<div style="font-size:12.5px;color:var(--text-sub,#94a3b8);margin-top:3px;">Periode: <b>' + enc(res.period_name) + '</b> (' + enc(res.start_date) + ' s/d ' + enc(res.end_date) + ')</div></div>' +
+                   '<div class="pl-kpi-grid">' +
+                   '<div class="pl-kpi-card" style="border-left:4px solid #38bdf8;"><div class="pl-kpi-lbl">Total Pendapatan (Periode Ini)</div><div class="pl-kpi-val" style="color:#38bdf8;">Rp ' + fmt(rev) + '</div></div>' +
+                   '<div class="pl-kpi-card" style="border-left:4px solid #fbbf24;"><div class="pl-kpi-lbl">Total Beban / Biaya (Periode Ini)</div><div class="pl-kpi-val" style="color:#fbbf24;">Rp ' + fmt(exp) + '</div></div>' +
+                   '<div class="pl-kpi-card" style="border-left:4px solid ' + netCol + ';"><div class="pl-kpi-lbl">' + (isProfit ? 'Laba Bersih' : 'Rugi Bersih') + ' (Margin: ' + marginPct + ')</div><div class="pl-kpi-val" style="color:' + netCol + ';">Rp ' + fmt(net) + '</div></div>' +
+                   '</div>';
 
-        // [CUM-CHECK] Bila server masih memakai profitlossCRD.php lama (tanpa amount_cum), beri tahu -- jangan tampil 0.00 yang menyesatkan
         if (res.total_revenue_cum === undefined) {
-            html += '<div style="padding:8px 10px; margin-bottom:8px;">' +
-                    'Kolom kumulatif belum tersedia: file php-crud/profitlossCRD.php di server belum versi terbaru (tanpa field amount_cum).</div>';
+            html += '<div style="padding:8px 10px;margin-bottom:8px;">Kolom kumulatif belum tersedia pada profitlossCRD.php.</div>';
         }
-
-        html += section('PENDAPATAN', '#7cdc2f', res.revenues, 'TOTAL PENDAPATAN', res.total_revenue, res.total_revenue_cum);
-        html += section('BEBAN / BIAYA', '#e8554a', res.expenses, 'TOTAL BEBAN', res.total_expense, res.total_expense_cum);
-
-        html += '<table width="100%" style="border-collapse:collapse; margin-top:20px">' +
-                '<tr style="font-weight:bold; font-size:18px; border-top:2px solid rgba(255,255,255,0.3)">' +
-                '<td style="padding:10px 6px">' + (res.net_profit_loss >= 0 ? 'LABA BERSIH' : 'RUGI BERSIH') + '</td>' +
-                '<td align="right" style="padding:10px 6px" width="170">' + fmt(res.net_profit_loss) + '</td>' +
-                '<td align="right" style="padding:10px 6px" width="190">' + fmt(res.net_profit_loss_cum) + '</td>' +
-                '</tr></table>';
+        html += section('&#128200; Pendapatan', '#38bdf8', res.revenues, 'TOTAL PENDAPATAN', res.total_revenue, res.total_revenue_cum, false);
+        html += section('&#128184; Beban / Biaya', '#fbbf24', res.expenses, 'TOTAL BEBAN', res.total_expense, res.total_expense_cum, true);
+        html += '<div class="pl-net-box" style="' + netBg + '">' +
+                '<div style="font-size:16px;color:' + netCol + ';">' + (isProfit ? 'LABA BERSIH' : 'RUGI BERSIH') + '</div>' +
+                '<div style="display:flex;gap:28px;font-family:monospace;font-size:16px;">' +
+                '<div><span style="font-size:11px;display:block;color:var(--text-sub,#94a3b8);font-family:sans-serif;">PERIODE INI</span><span style="color:' + netCol + ';">Rp ' + fmt(net) + '</span></div>' +
+                '<div><span style="font-size:11px;display:block;color:var(--text-sub,#94a3b8);font-family:sans-serif;">KUMULATIF S/D PERIODE</span><span style="color:' + netCol + ';">Rp ' + fmt(res.net_profit_loss_cum) + '</span></div>' +
+                '</div></div>';
 
         reportDiv.innerHTML = html;
         fitReport();
     }
 
-    btnShow.on('click', loadProfitLoss);
+        btnShow.on('click', loadProfitLoss);
 
     document.getElementById('printData').onclick = function () {
         var perId = fldPeriod.getValue();

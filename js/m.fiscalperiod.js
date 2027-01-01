@@ -68,6 +68,36 @@ Ext.onReady(function () {
             }
         }
     });
+    var fpWrap = document.getElementById('divMainGrid'), fpSumDiv = document.createElement('div');
+    fpSumDiv.className = 'fp-sum-bar';
+    if (fpWrap && fpWrap.parentNode) fpWrap.parentNode.insertBefore(fpSumDiv, fpWrap);
+    var fpCurFlt = 'ALL';
+    window.filterFpByStatus = function (st) {
+        fpCurFlt = (fpCurFlt === st) ? 'ALL' : st;
+        if (fpCurFlt === 'ALL') mainDs.clearFilter();
+        else mainDs.filterBy(function (r) { return fpCurFlt === 'CLOSED' ? !!r.get('is_closed') : !r.get('is_closed'); });
+        document.querySelectorAll('.fp-flt-btn').forEach(function (el) {
+            var on = el.getAttribute('data-st') === fpCurFlt;
+            el.style.outline = on ? '2px solid #f8fafc' : 'none';
+            el.style.opacity = (fpCurFlt === 'ALL' || on) ? '1' : '0.45';
+        });
+    };
+    mainDs.on('load', function (st) {
+        if (mainDs.isFiltered()) return;
+        var openCnt = 0, closedCnt = 0, curName = '-', now = new Date();
+        st.each(function (r) {
+            if (r.get('is_closed')) closedCnt++; else openCnt++;
+            var s = r.get('start_date'), e = r.get('end_date');
+            if (s instanceof Date && e instanceof Date && now >= s && now <= new Date(e.getTime() + 86399999)) curName = r.get('period_name');
+        });
+        var mk = function (k, cls, lbl) { return '<span data-st="'+k+'" onclick="filterFpByStatus(\''+k+'\')" class="fp-flt-btn '+cls+'" style="cursor:pointer;user-select:none;">'+lbl+'</span>'; };
+        fpSumDiv.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+            mk('ALL', 'coa-code-pill', 'Semua Periode: ' + st.getCount()) +
+            mk('OPEN', 'coa-st-on', '&#9679; Open: ' + openCnt) +
+            mk('CLOSED', 'coa-st-off', '&#128274; Closed: ' + closedCnt) +
+            '</div><span class="fp-dur-chip">&#128197; Periode Berjalan: <b>' + Ext.util.Format.htmlEncode(curName) + '</b></span>';
+        var bAll = document.querySelector('.fp-flt-btn[data-st="ALL"]'); if (bAll) bAll.style.outline = '2px solid #f8fafc';
+    });
     mainDs.load();
     let mainHeight = (maxGridHeight(document.getElementById('divMainGrid')));
 
@@ -77,12 +107,28 @@ Ext.onReady(function () {
         height: mainHeight,
 
         columns: [
-            { header: 'Periode', dataIndex: 'period_name', width: 150, renderer: CellWrap },
-            { header: 'Mulai', dataIndex: 'start_date', width: 100, renderer: Ext.util.Format.dateRenderer('d M Y') },
-            { header: 'Selesai', dataIndex: 'end_date', width: 100, renderer: Ext.util.Format.dateRenderer('d M Y') },
             {
-                header: 'Status', dataIndex: 'is_closed', width: 100, align: 'center',
-                renderer: function (v) { return v ? '<span style="font-weight:bold">Closed</span>' : '<span >Open</span>'; }
+                header: 'Periode', dataIndex: 'period_name', width: 185,
+                renderer: function (v, m, r) {
+                    var s = r.get('start_date'), e = r.get('end_date'), now = new Date();
+                    var isCur = (s instanceof Date && e instanceof Date && now >= s && now <= new Date(e.getTime() + 86399999));
+                    return '<span class="fp-per-pill">' + Ext.util.Format.htmlEncode(v || '-') + '</span>' + (isCur ? '<span class="fp-cur-tag">BERJALAN</span>' : '');
+                }
+            },
+            { header: 'Mulai', dataIndex: 'start_date', width: 110, renderer: function(v){ return v ? '&#128197; ' + Ext.util.Format.date(v, 'd M Y') : '-'; } },
+            { header: 'Selesai', dataIndex: 'end_date', width: 110, renderer: function(v){ return v ? '&#128197; ' + Ext.util.Format.date(v, 'd M Y') : '-'; } },
+            {
+                header: 'Durasi', dataIndex: 'start_date', width: 95, align: 'center',
+                renderer: function (v, m, r) {
+                    var s = r.get('start_date'), e = r.get('end_date');
+                    if (!(s instanceof Date) || !(e instanceof Date)) return '-';
+                    var days = Math.round((e - s) / 86400000) + 1;
+                    return '<span class="fp-dur-chip">' + days + ' Hari</span>';
+                }
+            },
+            {
+                header: 'Status', dataIndex: 'is_closed', width: 110, align: 'center',
+                renderer: function (v) { return v ? '<span class="coa-st-off">&#128274; Closed</span>' : '<span class="coa-st-on">&#9679; Open</span>'; }
             }
         ],
         listeners: {
@@ -245,7 +291,37 @@ Ext.onReady(function () {
                         var btn = document.getElementById('closePeriod');
                         if (btn) btn.style.display = 'none';
                     }
-                    mainDs.load();
+                    var fpWrap = document.getElementById('divMainGrid'), fpSumDiv = document.createElement('div');
+    fpSumDiv.className = 'fp-sum-bar';
+    if (fpWrap && fpWrap.parentNode) fpWrap.parentNode.insertBefore(fpSumDiv, fpWrap);
+    var fpCurFlt = 'ALL';
+    window.filterFpByStatus = function (st) {
+        fpCurFlt = (fpCurFlt === st) ? 'ALL' : st;
+        if (fpCurFlt === 'ALL') mainDs.clearFilter();
+        else mainDs.filterBy(function (r) { return fpCurFlt === 'CLOSED' ? !!r.get('is_closed') : !r.get('is_closed'); });
+        document.querySelectorAll('.fp-flt-btn').forEach(function (el) {
+            var on = el.getAttribute('data-st') === fpCurFlt;
+            el.style.outline = on ? '2px solid #f8fafc' : 'none';
+            el.style.opacity = (fpCurFlt === 'ALL' || on) ? '1' : '0.45';
+        });
+    };
+    mainDs.on('load', function (st) {
+        if (mainDs.isFiltered()) return;
+        var openCnt = 0, closedCnt = 0, curName = '-', now = new Date();
+        st.each(function (r) {
+            if (r.get('is_closed')) closedCnt++; else openCnt++;
+            var s = r.get('start_date'), e = r.get('end_date');
+            if (s instanceof Date && e instanceof Date && now >= s && now <= new Date(e.getTime() + 86399999)) curName = r.get('period_name');
+        });
+        var mk = function (k, cls, lbl) { return '<span data-st="'+k+'" onclick="filterFpByStatus(\''+k+'\')" class="fp-flt-btn '+cls+'" style="cursor:pointer;user-select:none;">'+lbl+'</span>'; };
+        fpSumDiv.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+            mk('ALL', 'coa-code-pill', 'Semua Periode: ' + st.getCount()) +
+            mk('OPEN', 'coa-st-on', '&#9679; Open: ' + openCnt) +
+            mk('CLOSED', 'coa-st-off', '&#128274; Closed: ' + closedCnt) +
+            '</div><span class="fp-dur-chip">&#128197; Periode Berjalan: <b>' + Ext.util.Format.htmlEncode(curName) + '</b></span>';
+        var bAll = document.querySelector('.fp-flt-btn[data-st="ALL"]'); if (bAll) bAll.style.outline = '2px solid #f8fafc';
+    });
+    mainDs.load();
                 },
                 failure: function () {
                     showPop('Gagal menghubungi server.');

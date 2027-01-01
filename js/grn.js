@@ -1,5 +1,5 @@
 /*
-  Document      : grn00_5.js
+  Document      : grn.js
   Description   : Purchase GRN (Goods Receipt Note) - ExtJS 3.x Frontend Controller
   Backend       : /inv/dev/php-crud/grnCRD.php
   Multi currency: GRN membekukan mata uang & kurs PO. Harga satuan GRN dalam mata uang PO (bisa diedit);
@@ -60,131 +60,36 @@ Ext.onReady(function () {
     }
 
     function openSjAuditModal(rec) {
-        if (!rec || !rec.id) return;
-        var hasPhoto = !!rec.sj_photo_path;
-        var imgUrl = hasPhoto ? ('../' + rec.sj_photo_path + '?t=' + Date.now()) : '';
-        var winId = 'grnSjAuditModal';
-        var oldM = document.getElementById(winId);
-        if (oldM) oldM.remove();
-
-        var ov = document.createElement('div');
-        ov.id = winId;
-        ov.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.82);z-index:20000;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;';
-        ov.innerHTML =
-            '<div style="background:#0b2236;border:1px solid #1d4c6d;border-radius:10px;max-width:820px;width:100%;max-height:92vh;display:flex;flex-direction:column;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.6);box-sizing:border-box;overflow:hidden;">' +
-              '<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #1d4c6d;background:#081828;">' +
-                '<div style="font-size:15px;font-weight:700;">&#128247; Bukti Audit Foto Surat Jalan &mdash; ' + Ext.util.Format.htmlEncode(rec.ref_no || '') + '</div>' +
-                '<button type="button" id="btnCloseSjModal" style="background:#334155;color:#fff;border:none;border-radius:5px;padding:5px 11px;cursor:pointer;font-weight:700;">&#10005;</button>' +
-              '</div>' +
-              '<div style="padding:16px 18px;overflow-y:auto;width:100%;box-sizing:border-box;">' +
-                '<div style="background:#061320;border:1px solid #1e3a5f;border-radius:6px;padding:10px 14px;margin-bottom:12px;font-size:12px;line-height:1.6;">' +
-                  'No. GRN: <b>' + Ext.util.Format.htmlEncode(rec.ref_no || '-') + '</b> &nbsp;|&nbsp; ' +
-                  'No. PO: <b>' + Ext.util.Format.htmlEncode(rec.po_ref_no || '-') + '</b> &nbsp;|&nbsp; ' +
-                  'No. DO Supplier: <b>' + Ext.util.Format.htmlEncode(rec.supplier_do_no || '-') + '</b><br/>' +
-                  'Waktu Unggah Audit: <b>' + Ext.util.Format.htmlEncode(rec.sj_photo_uploaded_at || 'Belum diunggah') + '</b> &nbsp;|&nbsp; ' +
-                  'SHA-256 Checksum: <code style="color:#38bdf8;">' + Ext.util.Format.htmlEncode(rec.sj_photo_hash || '-') + '</code>' +
-                '</div>' +
-                (hasPhoto
-                  ? '<div style="text-align:center;background:#040d17;border:1px solid #1d4c6d;border-radius:8px;padding:10px;"><img src="' + imgUrl + '" style="max-width:100%;max-height:54vh;border-radius:6px;object-fit:contain;" /></div>'
-                  : '<div style="text-align:center;padding:36px 16px;border:1px dashed #334155;border-radius:8px;color:#94a3b8;">Belum ada foto Surat Jalan yang diunggah untuk GRN ini.</div>') +
-                '<div style="margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">' +
-                  '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">' +
-                    '<input type="file" id="inpQuickSjFile" accept="image/*" capture="environment" style="color:#e2e8f0;font-size:12px;" />' +
-                    '<button type="button" id="btnUploadQuickSj" style="padding:7px 14px;background:#047857;color:#fff;border:1px solid #10b981;border-radius:5px;cursor:pointer;font-weight:700;font-size:12px;">&#11014; Simpan Foto SJ (Bukti Audit)</button>' +
-                  '</div>' +
-                  (hasPhoto ? '<button type="button" id="btnPrintSjAudit" style="padding:7px 14px;background:#0284c7;color:#fff;border:1px solid #38bdf8;border-radius:5px;cursor:pointer;font-weight:700;font-size:12px;">&#128424; Cetak Bukti Audit</button>' : '') +
-                '</div>' +
-              '</div>' +
-            '</div>';
-        document.body.appendChild(ov);
-
-        document.getElementById('btnCloseSjModal').onclick = function () { ov.remove(); };
-        document.getElementById('btnUploadQuickSj').onclick = function () {
-            var fi = document.getElementById('inpQuickSjFile');
-            if (!fi || !fi.files || !fi.files[0]) {
-                Ext.Msg.alert('Peringatan', 'Pilih atau ambil foto Surat Jalan terlebih dahulu.');
-                return;
-            }
-            var btn = this;
-            btn.disabled = true;
-            btn.innerHTML = 'Mengunggah...';
-            uploadGrnSjPhoto(rec.id, fi.files[0], function (ok, res) {
-                btn.disabled = false;
-                btn.innerHTML = '&#11014; Simpan Foto SJ (Bukti Audit)';
-                if (ok) {
-                    rec.sj_photo_path = res.sj_photo_path;
-                    rec.sj_photo_hash = res.sj_photo_hash;
-                    rec.sj_photo_uploaded_at = res.sj_photo_uploaded_at;
-                    mainDs.reload();
-                    Ext.Msg.alert('Sukses', res.message || 'Foto SJ tersimpan sebagai bukti audit.');
-                    openSjAuditModal(rec);
-                } else {
-                    Ext.Msg.alert('Gagal', (res && res.message) || 'Gagal mengunggah foto SJ.');
-                }
-            });
-        };
-
-        var btnPrintAudit = document.getElementById('btnPrintSjAudit');
-        if (btnPrintAudit) {
-            btnPrintAudit.onclick = function () {
-                var iframe = document.createElement('iframe');
-                iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
-                document.body.appendChild(iframe);
-                var doc = iframe.contentWindow.document;
-                doc.open();
-                doc.write('<html><head><title>Bukti Audit SJ ' + Ext.util.Format.htmlEncode(rec.ref_no || '') + '</title>' +
-                    '<style>body{font-family:Arial,sans-serif;font-size:12px;margin:24px;color:#111}table{width:100%;border-collapse:collapse;margin-bottom:14px}td{border:1px solid #333;padding:6px 8px}</style></head><body>' +
-                    '<h2 style="margin:0 0 10px 0;border-bottom:2px solid #111;padding-bottom:6px;">BUKTI AUDIT PENERIMAAN BARANG (FOTO SURAT JALAN)</h2>' +
-                    '<table><tr><td><b>No. GRN:</b> ' + Ext.util.Format.htmlEncode(rec.ref_no || '-') + '</td><td><b>Tanggal GRN:</b> ' + Ext.util.Format.htmlEncode(rec.grn_date ? (rec.grn_date.format ? rec.grn_date.format('Y-m-d') : String(rec.grn_date)) : '-') + '</td></tr>' +
-                    '<tr><td><b>No. PO:</b> ' + Ext.util.Format.htmlEncode(rec.po_ref_no || '-') + '</td><td><b>No. DO Supplier:</b> ' + Ext.util.Format.htmlEncode(rec.supplier_do_no || '-') + '</td></tr>' +
-                    '<tr><td><b>Supplier:</b> ' + Ext.util.Format.htmlEncode(rec.supplier_name || '-') + '</td><td><b>Waktu Unggah:</b> ' + Ext.util.Format.htmlEncode(rec.sj_photo_uploaded_at || '-') + '</td></tr>' +
-                    '<tr><td colspan="2"><b>SHA-256 Integrity Hash:</b> <code>' + Ext.util.Format.htmlEncode(rec.sj_photo_hash || '-') + '</code></td></tr></table>' +
-                    '<div style="text-align:center;"><img src="' + imgUrl + '" style="max-width:100%;max-height:680px;border:1px solid #333;" /></div>' +
-                    '</body></html>');
-                doc.close();
-                setTimeout(function () { iframe.contentWindow.focus(); iframe.contentWindow.print(); }, 250);
-            };
-        }
-    }
+ if (!rec || !rec.id || !rec.sj_photo_path) return;
+ var imgUrl = '../' + rec.sj_photo_path + '?t=' + Date.now();
+ var oldM = document.getElementById('grnSjAuditModal'); if (oldM) oldM.remove();
+ var ov = document.createElement('div'); ov.id = 'grnSjAuditModal';
+ ov.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.82);z-index:20000;display:flex;align-items:center;justify-content:center;padding:18px;';
+ ov.innerHTML = '<div style="background:#0b2236;border:1px solid #1d4c6d;border-radius:10px;max-width:820px;width:100%;padding:16px;color:#f8fafc;"><div style="display:flex;justify-content:space-between;margin-bottom:10px;"><b>&#128247; Bukti Audit SJ - ' + Ext.util.Format.htmlEncode(rec.ref_no||'') + '</b><button type="button" onclick="document.getElementById(\'grnSjAuditModal\').remove()" style="background:#334155;color:#fff;border:none;border-radius:5px;padding:4px 10px;cursor:pointer;">&#10005;</button></div><div style="text-align:center;"><img src="' + imgUrl + '" style="max-width:100%;max-height:65vh;border-radius:6px;"/></div></div>';
+ document.body.appendChild(ov);
+ }
 
     (function injectExtraUI() {
         var gridEditorContainer = document.getElementById('editorFormGrid');
         if (gridEditorContainer && !document.getElementById('grnSjPhotoBox')) {
-            var sjBox = document.createElement('div');
-            sjBox.id = 'grnSjPhotoBox';
-            sjBox.style.cssText = 'background:linear-gradient(180deg,#0b2236 0%,#061320 100%);border:1px solid #1d4c6d;border-radius:8px;padding:12px 16px;margin:10px 0;box-shadow:0 4px 12px rgba(0,0,0,0.25);';
-            sjBox.innerHTML =
-                '<div style=\"display:block;;;gap:12px;margin-bottom:8px;\">' +
-                  '<div>' +
-                    '<div style=\"font-weight:700;color:#38bdf8;font-size:13px;\">&#129302; Smart GRN &amp; AI 3-Way Matching &mdash; Bukti Foto Surat Jalan (SJ)</div>' +
-                    '<div style=\"color:#94a3b8;font-size:11.5px;margin-top:2px;\">Unggah foto SJ dan/atau isi teks SJ. AI otomatis mencocokkan qty terhadap PO &amp; menyimpan foto sebagai bukti audit SHA-256.</div>' +
-                  '</div>' +
-                  '<div style=\"display:block;gap:10px;\">' +
-                    '<input type=\"file\" id=\"inpGrnSjPhoto\" accept=\"image/*\" capture=\"environment\" style=\"color:#e2e8f0;font-size:12px;\" />' +
-                    '<img id=\"imgGrnSjPreview\" style=\"display:none;height:46px;width:46px;object-fit:cover;border-radius:5px;border:1px solid #38bdf8;\" />' +
-                  '</div>' +
-                '</div>' +
-                '<div style=\"margin-top:8px;\"><label style=\"color:#f8fafc;font-size:12px;font-weight:700;cursor:pointer;\"><input type=\"checkbox\" id=\"chkClientSupplied\" style=\"margin-right:8px;\"/> Centang jika material ini adalah <b>Material Titipan Klien (Client-Supplied)</b></label></div>' +
-                '<div style=\"display:block;gap:10px;\">' +
-                  '<div style="width:100%;min-width:260px;">' +
-                    '<div style="font-size:11.5px;font-weight:600;color:#cbd5e1;margin-bottom:4px;">Teks Surat Jalan / Laporan Gudang (Opsional jika sudah unggah foto SJ):</div>' +
-                    '<textarea id="txtGrnSjInput" rows="2" placeholder="Contoh: SJ-2026-088, Sopir Budi B 9123 CD, diterima Atap Spandek 200 m2..." style="width:100%;box-sizing:border-box;background:#04101c;color:#fff;border:1px solid #1d4c6d;border-radius:5px;padding:6px 10px;font-size:12px;"></textarea>' +
-                  '</div>' +
-                  '<div style="display:block;gap:8px;">' +
-                    '<button type="button" id="btnAi3WayMatch" style="padding:8px 14px;background:#0284c7;color:#fff;border:1px solid #38bdf8;border-radius:5px;cursor:pointer;font-weight:700;font-size:12px;">&#128269; Audit Surat Jalan (AI 3-Way Match)</button>' +
-                    '<button type="button" id="btnClearAi3Way" style="padding:8px 12px;background:#334155;color:#e2e8f0;border:1px solid #475569;border-radius:5px;cursor:pointer;font-weight:600;font-size:12px;">Bersihkan</button>' +
-                  '</div>' +
-                '</div>' +
+            var sjBox = document.createElement('div'); sjBox.id = 'grnSjPhotoBox'; sjBox.className = 'grn-ai-card';
+            sjBox.innerHTML = '<div class="grn-ai-head" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid rgba(148,163,184,.2);margin-bottom:12px;"><div><div style="font-weight:700;color:#38bdf8;font-size:13.5px;">&#129302; Smart GRN &amp; AI 3-Way Matching &mdash; Unggah Bukti Foto Surat Jalan (SJ)</div>' +
+                '<div style="color:#94a3b8;font-size:11.5px;margin-top:2px;">Unggah foto SJ di form ini dan/atau isi teks SJ untuk pencocokan otomatis terhadap PO.</div></div>' +
+                '<label class="grn-client-pill"><input type="checkbox" id="chkClientSupplied" style="margin:0;"/> Material Titipan Klien</label></div>' +
+                '<div class="grn-ai-grid" style="display:grid;grid-template-columns:1fr 1.3fr;gap:14px;align-items:start;"><div class="grn-upload-zone" style="border:1.5px dashed rgba(56,189,248,.45);background:rgba(4,16,28,.65);border-radius:8px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;"><div><div style="font-size:11.5px;font-weight:700;color:#e2e8f0;margin-bottom:4px;">&#128247; File Foto Surat Jalan</div>' +
+                '<input type="file" id="inpGrnSjPhoto" accept="image/*" capture="environment" style="color:#cbd5e1;font-size:12px;" /></div>' +
+                '<img id="imgGrnSjPreview" style="display:none;height:54px;width:54px;object-fit:cover;border-radius:6px;border:1px solid #38bdf8;cursor:pointer;" title="Klik untuk perbesar" /></div>' +
+                '<div><textarea id="txtGrnSjInput" rows="3" class="grn-ai-textarea" style="width:100% !important;min-width:100%;max-width:100%;min-height:68px;display:block;box-sizing:border-box;" placeholder="Opsional: tempel teks Surat Jalan / catatan gudang..."></textarea>' +
+                '<div style="display:flex;gap:8px;margin-top:8px;"><button type="button" id="btnAi3WayMatch" class="grn-btn-print">&#128269; Audit Surat Jalan (AI 3-Way Match)</button>' +
+                '<button type="button" id="btnClearAi3Way" style="padding:6px 12px;background:#334155;color:#e2e8f0;border:1px solid #475569;border-radius:6px;cursor:pointer;font-size:12px;">Bersihkan</button></div></div></div>' +
                 '<div id="ai3WayResultPanel" style="display:none;margin-top:12px;background:#040f1a;border:1px solid #1e3a5f;border-radius:6px;padding:10px 12px;">' +
-                  '<div style="display:block;;margin-bottom:6px;">' +
-                    '<span style="font-weight:700;color:#34d399;font-size:12px;">&#9989; Hasil Audit 3-Way Matching (PO vs Surat Jalan)</span>' +
-                    '<button type="button" id="btnToggleRawJson" style="background:transparent;color:#38bdf8;border:1px solid #1d4c6d;border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer;">Lihat Raw JSON</button>' +
-                  '</div>' +
-                  '<div id="ai3WayHeaderCards" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 12px 0;">' +'<div style="background:#081626;border:1px solid #1e3a5f;border-radius:6px;padding:10px 14px;"><div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">No. Purchase Order</div><div id="aiCardPoNo" style="font-size:13.5px;font-weight:700;color:#f8fafc;">-</div></div>' +'<div style="background:#081626;border:1px solid #1e3a5f;border-radius:6px;padding:10px 14px;"><div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">No. Surat Jalan</div><div id="aiCardSjNo" style="font-size:13.5px;font-weight:700;color:#38bdf8;">-</div></div>' +'<div style="background:#081626;border:1px solid #1e3a5f;border-radius:6px;padding:10px 14px;"><div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">Proyek &amp; Vendor</div><div id="aiCardProjVendor" style="font-size:13.5px;font-weight:700;color:#f8fafc;">-</div></div>' +'<div style="background:#081626;border:1px solid #1e3a5f;border-radius:6px;padding:10px 14px;"><div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">Tanggal Terima</div><div id="aiCardRecvDate" style="font-size:13.5px;font-weight:700;color:#f8fafc;">-</div></div>' +'</div>' +
-                  '<div id="ai3WayTableWrap" style="overflow-x:auto;"></div>' +
-                  '<div id="ai3WaySummaryBox" style="margin-top:8px;padding:8px 10px;background:rgba(16,185,129,0.1);border-left:3px solid #10b981;color:#d1fae5;font-size:13.5px;line-height:1.5;border-radius:4px;"></div>' +
-                  '<pre id="ai3WayRawJson" style="display:none;margin-top:8px;background:#020813;color:#7dd3fc;padding:8px;border-radius:4px;font-size:11px;max-height:140px;overflow:auto;"></pre>' +
-                '</div>';
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-weight:700;color:#34d399;font-size:12px;">&#9989; Hasil Audit 3-Way Matching</span><button type="button" id="btnToggleRawJson" style="background:transparent;color:#38bdf8;border:1px solid #1d4c6d;border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer;">Raw JSON</button></div>' +
+                '<div id="ai3WayHeaderCards" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 12px 0;">' +
+                '<div style="background:#081626;border:1px solid #1e3a5f;border-radius:6px;padding:8px 12px;"><div style="font-size:11px;color:#94a3b8;">No. PO</div><div id="aiCardPoNo" style="font-size:13px;font-weight:700;color:#f8fafc;">-</div></div>' +
+                '<div style="background:#081626;border:1px solid #1e3a5f;border-radius:6px;padding:8px 12px;"><div style="font-size:11px;color:#94a3b8;">No. Surat Jalan</div><div id="aiCardSjNo" style="font-size:13px;font-weight:700;color:#38bdf8;">-</div></div>' +
+                '<div style="background:#081626;border:1px solid #1e3a5f;border-radius:6px;padding:8px 12px;"><div style="font-size:11px;color:#94a3b8;">Proyek &amp; Vendor</div><div id="aiCardProjVendor" style="font-size:13px;font-weight:700;color:#f8fafc;">-</div></div>' +
+                '<div style="background:#081626;border:1px solid #1e3a5f;border-radius:6px;padding:8px 12px;"><div style="font-size:11px;color:#94a3b8;">Tanggal Terima</div><div id="aiCardRecvDate" style="font-size:13px;font-weight:700;color:#f8fafc;">-</div></div></div>' +
+                '<div id="ai3WayTableWrap" style="overflow-x:auto;"></div><div id="ai3WaySummaryBox" style="margin-top:8px;padding:8px 10px;background:rgba(16,185,129,0.1);border-left:3px solid #10b981;color:#d1fae5;font-size:13px;border-radius:4px;"></div><pre id="ai3WayRawJson" style="display:none;margin-top:8px;background:#020813;color:#7dd3fc;padding:8px;border-radius:4px;font-size:11px;max-height:140px;overflow:auto;"></pre></div>';
             gridEditorContainer.parentNode.insertBefore(sjBox, gridEditorContainer);
             var inpFile = document.getElementById('inpGrnSjPhoto');
             var imgPrev = document.getElementById('imgGrnSjPreview');
@@ -311,7 +216,7 @@ Ext.onReady(function () {
         if (gridEditorContainer && !document.getElementById('lblGrnTotal')) {
             var totalsDiv = document.createElement('div');
             totalsDiv.className = 'invoice-totals';
-            totalsDiv.style.cssText = 'padding:8px 0; font-weight:bold; font-size:14px; color:#fff; text-align:right;';
+            totalsDiv.style.cssText = "margin-top:10px;padding:10px 16px;border-radius:8px;background:rgba(16,185,129,.12);border:1px solid rgba(52,211,153,.35);color:#34d399;font-weight:700;font-size:14px;text-align:right;font-family:monospace;";
             totalsDiv.innerHTML = 'Total Nilai GRN: <span id="lblGrnTotal">0.00</span>';
             gridEditorContainer.parentNode.insertBefore(totalsDiv, gridEditorContainer.nextSibling);
         }
@@ -404,7 +309,7 @@ Ext.onReady(function () {
         renderTo: 'divMainGrid',
         height: mainHeight,
         columns: [
-            { header: 'No. GRN', dataIndex: 'ref_no', width: 110, renderer: CellWrap },
+            { header: 'No. GRN', dataIndex: 'ref_no', width: 155, renderer: function(v){ return '<span class="grn-doc-pill" style="white-space:nowrap;display:inline-block;">' + Ext.util.Format.htmlEncode(v || '-') + '</span>'; } },
             { header: 'Tanggal', dataIndex: 'grn_date', width: 90, renderer: Ext.util.Format.dateRenderer('d M Y') },
             { header: 'No. PO', dataIndex: 'po_ref_no', width: 120, renderer: function(v, m, r) { if (v === 'Titipan Klien') { return '<span class="badge-titipan-klien">Titipan Klien</span>'; } return CellWrap(v); } },
             { header: 'Supplier', dataIndex: 'supplier_name', width: 170, renderer: CellWrap },
@@ -422,7 +327,7 @@ Ext.onReady(function () {
             },
             {
                 header: 'Total Nilai (Dasar)', dataIndex: 'total_base', width: 140, align: 'right',
-                renderer: function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); }
+                renderer: function (v) { return '<span class="grn-amt-main">' + Ext.util.Format.number(v || 0, '0,000.00') + '</span>'; }
             },
             {
                 header: 'Status', dataIndex: 'status', width: 110, align: 'center', hidden: true,
@@ -487,14 +392,7 @@ Ext.onReady(function () {
 
         var code = (cur && cur.code) || 'IDR', baseCode = (cur && cur.base_code) || 'IDR';
         var diff = code !== baseCode;
-        var html = '<h3 class="detail-title">Detail Item GRN: ' + Ext.util.Format.htmlEncode(grnNo || '') + '</h3>' +
-                   '<hr class="detail-hr" />' +
-                   '<div style="padding:4px 2px 10px 2px">No. DO Supplier: <b>' + Ext.util.Format.htmlEncode((dataRecord && dataRecord.supplier_do_no) || '-') + '</b>' +
-                   ' &nbsp;|&nbsp; Plat No.: <b>' + Ext.util.Format.htmlEncode((dataRecord && dataRecord.vehicle_plate_no) || '-') + '</b>' +
-                   ' &nbsp;|&nbsp; Driver: <b>' + Ext.util.Format.htmlEncode((dataRecord && dataRecord.driver_name) || '-') + '</b>' +
-                   '<button type="button" id="btnPrintGrn" style="margin-left:10px;padding:5px 12px;cursor:pointer;font-weight:600;">Cetak Tanda Terima</button>' +
-                   '<button type="button" id="btnSjAuditPhoto" style="margin-left:8px;padding:5px 12px;background:' + ((dataRecord && dataRecord.sj_photo_path) ? '#047857;border:1px solid #10b981;' : '#1e293b;border:1px solid #475569;') + 'color:#fff;border-radius:4px;cursor:pointer;font-weight:700;">' + ((dataRecord && dataRecord.sj_photo_path) ? '&#128247; Lihat Foto SJ (Audit &#10003;)' : '&#128247; Upload Foto SJ (Audit)') + '</button>' +
-                   '</div>' +      // [NEW] info DO / kendaraan / driver + tombol cetak
+        var html = '<div class="grn-dtl-head"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;"><h3 class="detail-title" style="margin:0;display:inline-flex;align-items:center;gap:8px;">Detail Item GRN: <span class="grn-doc-pill">' + Ext.util.Format.htmlEncode(grnNo || '') + '</span></h3>' + ((dataRecord && dataRecord.supplier_do_no) ? '<span class="grn-ref-chip">DO: ' + Ext.util.Format.htmlEncode(dataRecord.supplier_do_no) + '</span>' : '') + ((dataRecord && dataRecord.vehicle_plate_no) ? '<span class="grn-ref-chip">Plat: ' + Ext.util.Format.htmlEncode(dataRecord.vehicle_plate_no) + '</span>' : '') + ((dataRecord && dataRecord.driver_name) ? '<span class="grn-ref-chip">Driver: ' + Ext.util.Format.htmlEncode(dataRecord.driver_name) + '</span>' : '') + '</div><div class="grn-dtl-actions"><button type="button" id="btnPrintGrn" class="grn-btn-print">&#128424; Cetak Tanda Terima</button>' + ((dataRecord && dataRecord.sj_photo_path) ? '<button type="button" id="btnSjAuditPhoto" class="grn-btn-audit">&#128247; Lihat Foto SJ (Audit &#10003;)</button>' : '') + '</div></div>' +      // [NEW] info DO / kendaraan / driver + tombol cetak
                    '<table class="detail-table" width="100%" cellSpacing="0" cellPadding="0">' +
                    '<thead>' +
                    '<tr class="header-row">' +
@@ -701,7 +599,7 @@ Ext.onReady(function () {
             {
                 header: 'Harga Satuan', dataIndex: 'unit_cost', width: 110, align: 'right',
                 editor: new myNumberField({ decimalPrecision: 2 }),
-                renderer: function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); }
+                renderer: function (v) { return '<span class="grn-amt-main">' + Ext.util.Format.number(v || 0, '0,000.00') + '</span>'; }
             },
             {
                 header: 'Subtotal', dataIndex: 'qty_input', width: 130, align: 'right',
@@ -898,21 +796,23 @@ Ext.onReady(function () {
                 url: '../php-crud/grnCRD.php',
                 params: { id: dataRecord.id, task: 'read_edit' },
                 success: function (form, action) {
-                    fldPoHdr.setDisabled(true);
-                    itemGridDs.load({
-                        params: {
-                            po_id: dataRecord.po_id,
-                            grn_id: dataRecord.id
-                        },
-                        callback: function () {
-                            updateGrnTotalLabel();
-                        }
-                    });
+                    var d = (action.result && action.result.data) || dataRecord;
+                    var isCs = (d.is_client_supplied === true || d.is_client_supplied === 't' || d.is_client_supplied == 1 || dataRecord.po_ref_no === 'Titipan Klien');
+                    var chk = document.getElementById('chkClientSupplied'); if (chk) chk.checked = isCs;
+                    if (isCs) {
+                        fldPoHdr.hide(); fldPoHdr.disable(); fldProject.show(); fldProject.setDisabled(true);
+                        fldProject.getStore().load({ callback: function(){ if (d.project_id) fldProject.setValue(d.project_id); } });
+                        itemGridDs.load({ params: { task: 'read_client_supplied_items', project_id: d.project_id || 0, grn_id: dataRecord.id }, callback: updateGrnTotalLabel });
+                    } else {
+                        fldProject.hide(); fldProject.disable(); fldPoHdr.show(); fldPoHdr.setDisabled(true);
+                        itemGridDs.load({ params: { task: 'read_po_items', po_id: dataRecord.po_id, grn_id: dataRecord.id }, callback: updateGrnTotalLabel });
+                    }
+                    frmEditor.doLayout();
                 }
             });
 
             document.getElementById('editorWdw').style.display = 'block';
-            document.getElementById('editorFormHeaderText').innerHTML = 'Edit GRN';
+            document.getElementById('editorFormHeaderText').innerHTML = 'Edit GRN'; var pv = document.getElementById('imgGrnSjPreview'); if (pv) { if (dataRecord && dataRecord.sj_photo_path) { pv.src = '../' + dataRecord.sj_photo_path + '?t=' + Date.now(); pv.style.display = 'inline-block'; pv.onclick = function(){ openSjAuditModal(dataRecord); }; } else { pv.style.display = 'none'; } }
         } else {
             Ext.Msg.alert('Akses Ditolak', 'Anda tidak memiliki hak akses untuk mengedit.');
         }

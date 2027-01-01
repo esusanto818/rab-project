@@ -150,26 +150,26 @@ Ext.onReady(function () {
         // [GRID-WRAP 2026-11-17] forceFit:true -> false agar Supplier/Gudang/Item wrap, bukan terpotong "...".
         viewConfig: { forceFit: true, scrollOffset: 0 },
         columns: [
-            { header: 'No. WH Rcv', dataIndex: 'ref_no', width: 120, renderer: CellWrap },
-            { header: 'No. GRN', dataIndex: 'grn_ref_no', width: 120, renderer: CellWrap },
-            { header: 'No. DO Supplier', dataIndex: 'supplier_do_no', width: 130, renderer: function (v) { return CellWrap(v || '-'); } },      // [NEW] diturunkan dari GRN
+            { header: 'No. WH Rcv', dataIndex: 'ref_no', width: 130, renderer: function(v){ return '<span class="wh-doc-pill">' + Ext.util.Format.htmlEncode(v || '-') + '</span>'; } },
+            { header: 'No. GRN', dataIndex: 'grn_ref_no', width: 125, renderer: function(v){ return v ? '<span class="wh-ref-chip">' + Ext.util.Format.htmlEncode(v) + '</span>' : '-'; } },
+            { header: 'No. DO Supplier', dataIndex: 'supplier_do_no', width: 135, renderer: function(v){ return v ? '<span class="wh-ref-chip">' + Ext.util.Format.htmlEncode(v) + '</span>' : '-'; } },      // [NEW] diturunkan dari GRN
             { header: 'Supplier', dataIndex: 'supplier_name', width: 200, renderer: function(v) { if (v && v.indexOf('Klien: ') === 0) { return '<span class="badge-titipan-klien">Titipan Klien</span> ' + Ext.util.Format.htmlEncode(v.substring(7)); } return CellWrap(v); } },
             { header: 'Gudang', dataIndex: 'warehouse_name', width: 120, renderer: CellWrap },
             { header: 'Tgl Terima', dataIndex: 'received_date', width: 90, renderer: Ext.util.Format.dateRenderer('d M Y') },
-            { header: 'Mata Uang', dataIndex: 'currency_code', width: 80, align: 'center', renderer: function (v) { return v || '-'; } },
+            { header: 'Mata Uang', dataIndex: 'currency_code', width: 85, align: 'center', renderer: function(v){ return '<span class="wh-ref-chip">' + Ext.util.Format.htmlEncode(v || '-') + '</span>'; } },
             {
                 header: 'Nilai Mata Uang Asal', dataIndex: 'total_txn', width: 140, align: 'right',
                 renderer: function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); }
             },
             {
                 header: 'Total Nilai (Dasar)', dataIndex: 'total_amount', width: 140, align: 'right',
-                renderer: function (v) { return '<b>' + Ext.util.Format.number(v || 0, '0,000.00') + '</b>'; }
+                renderer: function (v) { return '<span class="wh-amt-main">' + Ext.util.Format.number(v || 0, '0,000.00') + '</span>'; }
             },
             {
                 header: 'Status', dataIndex: 'status', width: 90, align: 'center',
                 renderer: function (v) {
-                    if (v === 'reversed') return '<span style="font-weight:bold">Reversed</span>';
-                    return '<span style="font-weight:bold">Posted</span>';
+                    if (v === 'reversed') return '<span class="wh-badge-rev">&#9679; Reversed</span>';
+                    return '<span class="wh-badge-posted">&#9679; Posted</span>';
                 }
             }
         ],
@@ -223,57 +223,39 @@ Ext.onReady(function () {
     function renderWhrcvDetailView(rows, refNo, curCode) {
         var fmtQty = function (v) { return Ext.util.Format.number(v || 0, '0,000.0000'); };
         var fmtAmt = function (v) { return Ext.util.Format.number(v || 0, '0,000.00'); };
+        var code = curCode || '', grandTotal = 0;
+        var stBadge = (dataRecord && dataRecord.status === 'reversed')
+            ? '<span class="wh-badge-rev">&#9679; Reversed</span>' : '<span class="wh-badge-posted">&#9679; Posted</span>';
+        var grnChip = (dataRecord && dataRecord.grn_ref_no) ? '<span class="wh-ref-chip">GRN: ' + Ext.util.Format.htmlEncode(dataRecord.grn_ref_no) + '</span>' : '';
+        var whChip  = (dataRecord && dataRecord.warehouse_name) ? '<span class="wh-ref-chip">&#127981; ' + Ext.util.Format.htmlEncode(dataRecord.warehouse_name) + '</span>' : '';
+        var dtChip  = (dataRecord && dataRecord.received_date) ? '<span class="wh-ref-chip">&#128197; ' + Ext.util.Format.date(dataRecord.received_date, 'd M Y') + '</span>' : '';
 
-        var code = curCode || '';
-        var html = '<h3 class="detail-title">Detail Item WH Rcv: ' + Ext.util.Format.htmlEncode(refNo || '') + '</h3>' +
-                   '<hr class="detail-hr" />' +
-                   '<table class="detail-table" width="100%" cellSpacing="0" cellPadding="0">' +
-                   '<thead>' +
-                   '<tr class="header-row">' +
-                   '<th align="left">Nama Item</th>' +
-                   '<th style="text-align:right">Qty Diterima</th>' +
-                   '<th align="left">Lot No</th>' +
-                   '<th align="left">Bin</th>' +
-                   '<th align="right">Harga Asal' + (code ? ' (' + Ext.util.Format.htmlEncode(code) + ')' : '') + '</th>' +
-                   '<th align="right">Harga Dasar</th>' +
-                   '<th align="right">Subtotal Dasar</th>' +
-                   '</tr>' +
-                   '</thead>' +
-                   '<tbody>';
-
-        var grandTotal = 0;
+        var html = '<div class="wh-dtl-head"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">' +
+                   '<h3 class="detail-title" style="margin:0;">Detail Item WH Rcv: <span class="wh-doc-pill">' + Ext.util.Format.htmlEncode(refNo || '') + '</span></h3>' +
+                   stBadge + grnChip + whChip + dtChip + '</div><span class="wh-ref-chip">' + ((rows && rows.length) || 0) + ' Item</span></div>' +
+                   '<table class="detail-table" width="100%" cellSpacing="0" cellPadding="0"><thead><tr class="header-row">' +
+                   '<th align="left">Nama Item</th><th style="text-align:right">Qty Diterima</th><th align="left">Lot No</th>' +
+                   '<th align="left">Bin</th><th align="right">Harga Asal' + (code ? ' (' + Ext.util.Format.htmlEncode(code) + ')' : '') + '</th>' +
+                   '<th align="right">Harga Dasar</th><th align="right">Subtotal Dasar</th></tr></thead><tbody>';
 
         if (!rows || rows.length === 0) {
             html += '<tr><td colspan="7" class="empty-msg">Tidak ada item detail.</td></tr>';
         } else {
             Ext.each(rows, function (r) {
-                var qty = parseFloat(r.qty_received) || 0;
-                var cost = parseFloat(r.unit_cost) || 0;                       // mata uang dasar
+                var qty = parseFloat(r.qty_received) || 0, cost = parseFloat(r.unit_cost) || 0;
                 var costTxn = (r.unit_cost_txn !== null && r.unit_cost_txn !== undefined) ? parseFloat(r.unit_cost_txn) : cost;
-                var subtotal = qty * cost;
-                grandTotal += subtotal;
-
-                html += '<tr class="data-row">' +
-                        '<td align="left">' + Ext.util.Format.htmlEncode(r.item_name || '-') + '</td>' +
-                        '<td align="right" style="font-weight:bold">' + fmtQty(qty) + '</td>' +
-                        '<td align="left">' + Ext.util.Format.htmlEncode(r.lot_no || '-') + '</td>' +
-                        '<td align="left">' + Ext.util.Format.htmlEncode(r.bin_code || '-') + '</td>' +
-                        '<td align="right" >' + fmtAmt(costTxn) + '</td>' +
-                        '<td align="right">' + fmtAmt(cost) + '</td>' +
-                        '<td align="right" class="subtotal-val">' + fmtAmt(subtotal) + '</td>' +
-                        '</tr>';
+                var subtotal = qty * cost; grandTotal += subtotal;
+                html += '<tr class="data-row"><td align="left"><strong>' + Ext.util.Format.htmlEncode(r.item_name || '-') + '</strong></td>' +
+                        '<td align="right" style="font-family:monospace;font-weight:700;">' + fmtQty(qty) + '</td>' +
+                        '<td align="left">' + (r.lot_no ? '<span class="wh-doc-pill">' + Ext.util.Format.htmlEncode(r.lot_no) + '</span>' : '-') + '</td>' +
+                        '<td align="left">' + (r.bin_code ? '<span class="wh-ref-chip">' + Ext.util.Format.htmlEncode(r.bin_code) + '</span>' : '-') + '</td>' +
+                        '<td align="right" style="font-family:monospace;">' + fmtAmt(costTxn) + '</td>' +
+                        '<td align="right" style="font-family:monospace;">' + fmtAmt(cost) + '</td>' +
+                        '<td align="right" class="wh-amt-main">' + fmtAmt(subtotal) + '</td></tr>';
             });
         }
-
-        html += '</tbody>' +
-                '<tfoot>' +
-                '<tr class="total-row">' +
-                '<td colspan="6" align="right" class="total-label">Total Nilai Diterima (dasar):</td>' +
-                '<td align="right" class="total-val">' + fmtAmt(grandTotal) + '</td>' +
-                '</tr>' +
-                '</tfoot>' +
-                '</table>';
-
+        html += '</tbody><tfoot><tr class="total-row"><td colspan="6" align="right" class="total-label">Total Nilai Diterima (dasar):</td>' +
+                '<td align="right" class="wh-amt-main" style="font-size:14px;">' + fmtAmt(grandTotal) + '</td></tr></tfoot></table>';
         whrcvDtlDiv.innerHTML = html;
         whrcvDtlDiv.style.display = 'block';
     }

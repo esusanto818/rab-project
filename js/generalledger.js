@@ -25,7 +25,7 @@ Ext.onReady(function () {
     filterBarDiv.style.padding = '0 10px';
     var summaryDiv = document.createElement('div');
     summaryDiv.id = 'glSummary';
-    summaryDiv.style.cssText = 'padding:5px 12px; font-size:13px; color:#ddd; background:rgba(255,255,255,0.05); margin:0 10px 10px 10px; border-radius:4px;';
+    summaryDiv.className = 'gl-sum-bar';
     if (gridContainer && gridContainer.parentNode) {
         gridContainer.parentNode.insertBefore(filterBarDiv, gridContainer);
         gridContainer.parentNode.insertBefore(summaryDiv, gridContainer);
@@ -115,10 +115,16 @@ Ext.onReady(function () {
                 if (res.period_fallback && typeof fldPeriod !== 'undefined') {
                     fldPeriod.clearValue();
                 }
+                var totDr = 0, totCr = 0, fmtN = function(v){ return Ext.util.Format.number(v || 0, '0,000.00'); };
+                Ext.each(res.data || [], function(r){ totDr += parseFloat(r.debit) || 0; totCr += parseFloat(r.credit) || 0; });
                 summaryDiv.innerHTML =
-                    '<b>Akun:</b> ' + res.account_label +
-                    ' &nbsp;|&nbsp; <b>Periode:</b> ' + res.period_name +
-                    ' &nbsp;|&nbsp; <b>Jumlah baris:</b> ' + res.totalCount;
+                    '<div class="gl-meta-group">' +
+                    '<span class="gl-chip">&#128210; Akun: <b>' + Ext.util.Format.htmlEncode(res.account_label || 'Semua Akun') + '</b></span>' +
+                    '<span class="gl-chip">&#128197; Periode: <b>' + Ext.util.Format.htmlEncode(res.period_name || 'Semua Periode') + '</b></span>' +
+                    '<span class="gl-chip">&#128203; <b>' + (res.totalCount || 0) + '</b> Baris</span></div>' +
+                    '<div class="gl-meta-group">' +
+                    '<span class="gl-tot-chip" style="background:rgba(56,189,248,.12);color:#38bdf8;border:1px solid rgba(56,189,248,.3);">Total Debit: ' + fmtN(totDr) + '</span>' +
+                    '<span class="gl-tot-chip" style="background:rgba(52,211,153,.12);color:#34d399;border:1px solid rgba(52,211,153,.3);">Total Kredit: ' + fmtN(totCr) + '</span></div>';
             }
         });
     }
@@ -144,7 +150,7 @@ Ext.onReady(function () {
         loadMask: { msg: 'Loading Data ...' },
         view: new Ext.grid.GroupingView({
             forceFit: true,
-            groupTextTpl: '{text}',
+            groupTextTpl: '<span class="gl-grp-title">&#128194; {text} <span class="gl-grp-cnt">{[values.rs.length]} mutasi</span></span>',
             hideGroupedColumn: true,
             startCollapsed: false
         }),
@@ -154,19 +160,19 @@ Ext.onReady(function () {
             columns: [
                 { header: 'Akun', dataIndex: 'account_label', hidden: true },
                 { header: 'Tanggal', dataIndex: 'journal_date', width: 90, renderer: Ext.util.Format.dateRenderer('d M Y') },
-                { header: 'No. Jurnal', dataIndex: 'journal_no', width: 110, renderer: CellWrap },
+                { header: 'No. Jurnal', dataIndex: 'journal_no', width: 130, renderer: function(v){ return (v && v !== '-') ? '<span class="gl-jrnl-pill">' + Ext.util.Format.htmlEncode(v) + '</span>' : '<span style="opacity:.45;">-</span>'; } },
                 { header: 'Keterangan', dataIndex: 'description', width: 250, renderer: CellWrap },
                 {
                     header: 'Debit', dataIndex: 'debit', width: 110, align: 'right',
-                    renderer: function (v) { return v ? Ext.util.Format.number(v, '0,000.00') : ''; }
+                    renderer: function (v, m, r, ri, ci) { if (!v) return '<span style="opacity:.35;">-</span>'; var cls = ci === 4 ? 'gl-num-dr' : 'gl-num-cr'; return '<span class="' + cls + '">' + Ext.util.Format.number(v, '0,000.00') + '</span>'; }
                 },
                 {
                     header: 'Kredit', dataIndex: 'credit', width: 110, align: 'right',
-                    renderer: function (v) { return v ? Ext.util.Format.number(v, '0,000.00') : ''; }
+                    renderer: function (v, m, r, ri, ci) { if (!v) return '<span style="opacity:.35;">-</span>'; var cls = ci === 4 ? 'gl-num-dr' : 'gl-num-cr'; return '<span class="' + cls + '">' + Ext.util.Format.number(v, '0,000.00') + '</span>'; }
                 },
                 {
                     header: 'Saldo', dataIndex: 'balance', width: 120, align: 'right',
-                    renderer: function (v) { return '<b>' + Ext.util.Format.number(v || 0, '0,000.00') + '</b>'; }
+                    renderer: function (v) { var n = parseFloat(v) || 0; var cls = n < 0 ? 'gl-bal-neg' : 'gl-bal-pos'; return '<span class="' + cls + '">' + Ext.util.Format.number(n, '0,000.00') + '</span>'; }
                 }
             ]
         })
