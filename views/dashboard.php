@@ -162,6 +162,35 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 <tbody id="evm_tbody" class="divide-y font-mono" style="color: var(--text-main);"><tr><td colspan="9" class="py-4 text-center">Memuat data EVM...</td></tr></tbody>
 </table></div></div>
 <div id="evm_inline_box" class="dash-card p-4"><div class="text-xs" style="color:var(--text-sub);">Pilih tombol <b>Kurva-S</b>, <b>Gantt Chart</b>, <b>EVM &amp; Cashflow</b>, atau <b>Adendum/VO &amp; Retensi</b> di atas untuk menampilkan detail langsung di sini.</div></div>
+<div class="dash-card p-4 mt-4" id="gl_recon_panel">
+  <div class="flex flex-wrap justify-between items-center pb-3 border-b mb-3 gap-2" style="border-color: var(--border-soft);">
+    <div>
+      <h2 class="text-base font-bold uppercase tracking-wider font-rajdhani" style="color: var(--accent);">⚖️ Rekonsiliasi Biaya Proyek (Dashboard vs General Ledger)</h2>
+      <p class="text-xs" style="color: var(--text-sub);">Memastikan seluruh biaya Material, Subkon, dan Kas Kecil Proyek cocok 100% dengan mutasi Beban/WIP di Buku Besar (GL).</p>
+    </div>
+    <button type="button" onclick="loadGlReconciliation()" class="btn-accent px-3 py-1 rounded text-xs font-bold">🔄 Refresh Rekonsiliasi</button>
+  </div>
+  <div class="p-3 rounded-xl mb-3 border" style="background:var(--bg-inner);border-color:var(--border-soft);height:240px;"><canvas id="gl_recon_line_chart"></canvas></div>
+  <div class="overflow-x-auto max-h-64 overflow-y-auto">
+    <table class="w-full text-sm dash-table">
+      <thead class="border-b sticky top-0" style="background: var(--bg-card); border-color: var(--border-soft);">
+        <tr>
+          <th class="py-2 text-left">Proyek</th>
+          <th class="py-2 text-right">Material</th>
+          <th class="py-2 text-right">Subkon</th>
+          <th class="py-2 text-right">Kas Kecil / Lain</th>
+          <th class="py-2 text-right">Total Dashboard</th>
+          <th class="py-2 text-right">Total Biaya di GL</th>
+          <th class="py-2 text-right">Selisih</th>
+          <th class="py-2 text-center">Status Audit</th>
+        </tr>
+      </thead>
+      <tbody id="gl_recon_tbody" class="divide-y font-mono">
+        <tr><td colspan="8" class="py-4 text-center font-sans">Memuat rekonsiliasi GL...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
 <div class="dash-card p-4" id="health_panel">
 <div class="pb-3 border-b mb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1" style="border-color: var(--border-soft);">
 <h2 class="text-base font-bold uppercase tracking-wider font-rajdhani" style="color: var(--accent);">🩺 Kesehatan Proyek (Progres vs Pemakaian Biaya)</h2>
@@ -312,7 +341,17 @@ $formItems = $fStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         </div>
     </div>
     </div>
-    <div class="max-h-56 overflow-y-auto no-scrollbar">
+    <div class="p-2.5 rounded-lg mb-3 border" style="background:var(--bg-inner);border-color:var(--border-soft);">
+  <div class="flex justify-between items-center mb-1.5 text-[11px]">
+    <span class="font-bold" style="color:var(--accent);">📈 Tren Kurs Pajak (<span id="tax_chart_cur_lbl">USD</span>) per Tgl SKEP</span>
+    <select id="tax_chart_cur_sel" onchange="loadTaxRateHistory(this.value)" class="dash-select text-[10px] rounded px-2 py-0.5">
+      <option value="USD" selected>USD</option><option value="EUR">EUR</option><option value="SGD">SGD</option>
+      <option value="JPY">JPY</option><option value="CNY">CNY</option><option value="AUD">AUD</option><option value="GBP">GBP</option>
+    </select>
+  </div>
+  <div class="relative w-full h-36"><canvas id="taxRateLineCanvas"></canvas></div>
+</div>
+<div class="max-h-40 overflow-y-auto no-scrollbar">
     <table class="w-full text-left text-[13px] dash-table">
     <thead class="sticky top-0">
     <tr><th class="p-1.5">Mata Uang</th><th class="p-1.5 text-right">Kurs (IDR)</th><th class="p-1.5 text-center">Ubah</th></tr>
@@ -537,7 +576,7 @@ document.addEventListener('DOMContentLoaded', () => { initDashboard(); });
 /* TAB ENGINE */
 const TAB_LOADERS = {
 ringkasan: () => { loadProjectHealth(); loadActionCenter(); loadMilestones(); loadProfitability(); loadEvmOverview(); },
-keuangan:  () => { if (!globalTaxRates.length) loadTaxRates(); loadFinancialAging(); loadInvoicePipeline(); loadExtra(); loadFinancialPerformance(); },
+keuangan:  () => { if (!globalTaxRates.length) loadTaxRates(); loadTaxRateHistory(); loadFinancialAging(); loadInvoicePipeline(); loadExtra(); loadFinancialPerformance(); },
 material:  () => { loadMaterialMonitoring(); },
 };
 const TAB_CHARTS = { keuangan: () => [finChart], material: () => [doughnutChart, barMaterialChart] };
@@ -839,7 +878,7 @@ document.getElementById('extra_subcon_sub').innerText = `${d.subcon.spk_aktif} S
 } else { card.style.display = 'none'; }
 } catch (err) { console.error('Error load extra:', err); }
 }
-async function loadTaxRates() {
+async function loadTaxRates() { setTimeout(() => { if (typeof loadTaxRateHistory === 'function') loadTaxRateHistory(document.getElementById('tax_chart_cur_sel')?.value || 'USD'); }, 150);
 const badge = document.getElementById('kmk_badge');
 const validDateEl = document.getElementById('kmk_valid_date');
 try {
@@ -865,7 +904,7 @@ if (!rates || rates.length === 0) { tbody.innerHTML = '<tr><td colspan="3" class
 tbody.innerHTML = rates.map(r => {
 const dirColor = r.change_direction === 'UP' ? 'var(--accent)' : (r.change_direction === 'DOWN' ? 'var(--text-sub)' : 'var(--accent-2)');
 const prefix = r.change_direction === 'UP' ? '+' : (r.change_direction === 'DOWN' ? '-' : '');
-return `<tr class="hover:bg-[#4a4960]/50"><td class="p-1.5 font-bold" style="color: var(--text-main);">${r.currency_code}</td>
+return `<tr onclick="loadTaxRateHistory('${r.currency_code}')" class="hover:bg-[#4a4960]/50 cursor-pointer" title="Klik untuk melihat grafik tren kurs ${r.currency_code}"><td class="p-1.5 font-bold" style="color: var(--text-main);">${r.currency_code}</td>
 <td class="p-1.5 text-right" style="color: var(--text-main);">${formatIDR(r.rate)}</td>
 <td class="p-1.5 text-center" style="color:${dirColor};">${prefix}${formatNum(r.change_amount)}</td></tr>`;
 }).join('');
@@ -879,6 +918,45 @@ alert(json.message || (json.success ? 'Berhasil update kurs pajak.' : 'Gagal upd
 await loadTaxRates();
 } catch (err) { alert('Gagal menghubungi server sync kurs'); }
 finally { btn.disabled = false; btn.innerText = 'Update Kurs'; }
+}
+let taxRateLineInst = null;
+async function loadTaxRateHistory(cur) {
+    const code = (cur || (document.getElementById('tax_chart_cur_sel')?.value) || 'USD').toUpperCase();
+    const sel = document.getElementById('tax_chart_cur_sel'); if (sel) sel.value = code;
+    const lbl = document.getElementById('tax_chart_cur_lbl'); if (lbl) lbl.innerText = code;
+    const cvs = document.getElementById('taxRateLineCanvas');
+    if (!cvs || typeof Chart === 'undefined') return;
+    try {
+        const res = await apiFetch(`${API_ENDPOINT}?action=read_tax_rate_history&currency=${encodeURIComponent(code)}`);
+        const items = res.items || [];
+        if (taxRateLineInst) { taxRateLineInst.destroy(); taxRateLineInst = null; }
+        taxRateLineInst = new Chart(cvs.getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: items.map(x => x.start_date),
+                datasets: [{
+                    label: `Kurs ${code} (IDR)`,
+                    data: items.map(x => parseFloat(x.idr_rate) || 0),
+                    borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.16)',
+                    borderWidth: 2.5, tension: 0.25, pointRadius: 4, fill: true
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { callbacks: {
+                        title: ctx => { const it = items[ctx[0].dataIndex]; return it ? `SKEP: ${it.start_date} (${it.kmk_no})` : ''; },
+                        label: ctx => `Kurs ${code}: Rp ${Number(ctx.parsed.y||0).toLocaleString('id-ID', {minimumFractionDigits:2, maximumFractionDigits:2})}`
+                    } }
+                },
+                scales: {
+                    x: { title: { display: true, text: 'Tgl SKEP', color: '#94a3b8', font: { size: 10 } }, ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.12)' } },
+                    y: { title: { display: true, text: 'IDR', color: '#94a3b8', font: { size: 10 } }, ticks: { color: '#94a3b8', font: { size: 10 }, callback: v => 'Rp ' + Number(v).toLocaleString('id-ID') }, grid: { color: 'rgba(148,163,184,0.15)' } }
+                }
+            }
+        });
+    } catch (e) { console.error('Tax rate history chart error:', e); }
 }
 async function loadFinancialPerformance() {
 const year = document.getElementById('fin_year_select').value;
@@ -909,8 +987,8 @@ if (finChart) finChart.destroy();
 const compact = (v) => Number(v).toLocaleString('id-ID', { notation: 'compact', maximumFractionDigits: 1 });
 const tick = cssVar('--text-sub'), grid = cssVar('--border-soft');
 finChart = new Chart(ctx, {
-type: 'bar',
-data: { labels: labels, datasets: [{ label: 'Pendapatan', data: incData, backgroundColor: cssVar('--accent') }, { label: 'Pengeluaran', data: expData, backgroundColor: cssVar('--text-sub') }] },
+type: 'line',
+data: { labels: labels, datasets: [{ label: 'Pendapatan', data: incData, borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.16)', borderWidth: 2.6, tension: 0.3, pointRadius: 4.5, fill: true }, { label: 'Pengeluaran', data: expData, borderColor: '#fbbf24', backgroundColor: 'rgba(251,191,36,0.16)', borderWidth: 2.6, tension: 0.3, pointRadius: 4.5, fill: true }] },
 options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: tick, font: { size: 9 } } }, tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${formatIDR(c.parsed.y)}` } } }, scales: { x: { ticks: { color: tick, font: { size: 8 } }, grid: { color: grid } }, y: { beginAtZero: true, ticks: { color: tick, font: { size: 8 }, callback: compact }, grid: { color: grid } } } }
 });
 }
@@ -989,6 +1067,87 @@ data: { labels: topItems.map(i => i.item_name.substring(0, 15) + '...'), dataset
 options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: tick, font: { size: 10 } } } }, scales: { x: { ticks: { color: tick, font: { size: 9 } }, grid: { color: grid } }, y: { ticks: { color: tick, font: { size: 9 } }, grid: { color: grid } } } }
 });
 }
+let glReconChartInst = null;
+function renderGlReconLineChart(rows) {
+    const cvs = document.getElementById('gl_recon_line_chart');
+    if (!cvs || typeof Chart === 'undefined') return;
+    if (glReconChartInst) { glReconChartInst.destroy(); glReconChartInst = null; }
+    const isSingle = rows.length === 1;
+    const labels = isSingle
+        ? ['Material', 'Subkon', 'Kas Kecil / Lain', 'Total Dashboard', 'Total Biaya GL']
+        : rows.map(r => r.project_name);
+    const datasets = isSingle ? [
+        {
+            label: `${rows[0].project_name} — Komponen Operasional`,
+            data: [+rows[0].cost_material||0, +rows[0].cost_subcon||0, +rows[0].cost_expense||0, +rows[0].dash_cost_total||0, null],
+            borderColor: '#fbbf24', backgroundColor: 'rgba(251,191,36,0.14)', borderWidth: 2.8, tension: 0.25, pointRadius: 5, fill: true
+        },
+        {
+            label: `${rows[0].project_name} — Total Tercatat di GL`,
+            data: [null, null, null, +rows[0].dash_cost_total||0, +rows[0].gl_cost_total||0],
+            borderColor: '#34d399', borderDash: [6,4], borderWidth: 2.8, tension: 0.25, pointRadius: 5.5
+        }
+    ] : [
+        { label: 'Total Biaya Dashboard', data: rows.map(r => +r.dash_cost_total || 0), borderColor: '#fbbf24', backgroundColor: 'rgba(251,191,36,0.12)', borderWidth: 2.6, tension: 0.3, pointRadius: 4.5 },
+        { label: 'Total Biaya di GL', data: rows.map(r => +r.gl_cost_total || 0), borderColor: '#34d399', borderDash: [6,4], borderWidth: 2.6, tension: 0.3, pointRadius: 4.5 },
+        { label: 'Material', data: rows.map(r => +r.cost_material || 0), borderColor: '#a78bfa', borderWidth: 1.8, tension: 0.3, pointRadius: 3.5 },
+        { label: 'Subkon', data: rows.map(r => +r.cost_subcon || 0), borderColor: '#f472b6', borderWidth: 1.8, tension: 0.3, pointRadius: 3.5 },
+        { label: 'Kas Kecil / Lain', data: rows.map(r => +r.cost_expense || 0), borderColor: '#38bdf8', borderWidth: 2, tension: 0.3, pointRadius: 4 }
+    ];
+    glReconChartInst = new Chart(cvs.getContext('2d'), {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { labels: { color: '#cbd5e1', font: { size: 11 } } },
+                tooltip: { callbacks: { label: ctx => ctx.parsed.y !== null ? `${ctx.dataset.label}: ${fmtRp(ctx.parsed.y)}` : null } }
+            },
+            scales: {
+                x: { ticks: { color: '#cbd5e1', font: { size: 11.5, weight: 'bold' } }, grid: { color: 'rgba(148,163,184,0.15)' } },
+                y: { ticks: { color: '#94a3b8', font: { size: 11 }, callback: v => 'Rp ' + (v / 1e6).toFixed(0) + ' Jt' }, grid: { color: 'rgba(148,163,184,0.15)' } }
+            }
+        }
+    });
+}
+let glReconRowsCache = [];
+function selectReconRow(pid) {
+    const id = parseInt(pid, 10) || 0;
+    document.querySelectorAll('#gl_recon_tbody tr[data-reconpid]').forEach(tr => {
+        const on = parseInt(tr.getAttribute('data-reconpid'), 10) === id;
+        tr.style.backgroundColor = on ? 'rgba(56,189,248,0.14)' : '';
+        tr.style.outline = on ? '1px solid rgba(56,189,248,0.45)' : '';
+    });
+    const sub = glReconRowsCache.filter(x => parseInt(x.project_id, 10) === id);
+    if (sub.length) renderGlReconLineChart(sub);
+    if (typeof selectEvmRow === 'function') selectEvmRow(id);
+}
+async function loadGlReconciliation() {
+    const tb = document.getElementById('gl_recon_tbody');
+    if (!tb) return;
+    try {
+        const res = await apiFetch(`${API_ENDPOINT}?action=read_gl_reconciliation&project_id=${currentProjectId}`);
+        const rows = res.items || []; glReconRowsCache = rows; renderGlReconLineChart(rows);
+        tb.innerHTML = rows.map(r => {
+            const v = parseFloat(r.variance) || 0;
+            const ok = Math.abs(v) < 1;
+            return `<tr data-reconpid="${r.project_id}" onclick="selectReconRow(${r.project_id})" class="hover:bg-[#4a4960]/50 cursor-pointer transition" title="Klik untuk sorot proyek ini di grafik & Kurva-S">
+                <td class="py-2 font-sans"><b>${esc(r.project_name)}</b> <span class="text-[10px]" style="color:var(--text-sub);">(#${r.project_id})</span></td>
+                <td class="py-2 text-right">${fmtRp(r.cost_material)}</td>
+                <td class="py-2 text-right">${fmtRp(r.cost_subcon)}</td>
+                <td class="py-2 text-right" style="color:#38bdf8;">${fmtRp(r.cost_expense)}</td>
+                <td class="py-2 text-right font-bold" style="color:#fbbf24;">${fmtRp(r.dash_cost_total)}</td>
+                <td class="py-2 text-right font-bold" style="color:#34d399;">${fmtRp(r.gl_cost_total)}</td>
+                <td class="py-2 text-right font-bold" style="color:${ok ? '#34d399' : '#f87171'};">${fmtRp(v)}</td>
+                <td class="py-2 text-center font-sans"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold" style="background:${ok ? 'rgba(52,211,153,.15);color:#34d399' : 'rgba(248,113,113,.15);color:#f87171'};">${ok ? '✓ COCOK' : '⚠ SELISIH'}</span></td>
+            </tr>`;
+        }).join('') || '<tr><td colspan="8" class="py-4 text-center font-sans">Belum ada transaksi biaya proyek.</td></tr>';
+    } catch (e) {
+        tb.innerHTML = '<tr><td colspan="8" class="py-4 text-center font-sans">Gagal memuat data rekonsiliasi.</td></tr>';
+    }
+}
+
 async function loadEvmOverview() {
 const tbody = document.getElementById('evm_tbody');
 try {
@@ -1010,7 +1169,7 @@ const items = (json.items || []).filter(r => (+r.bac > 0 || +r.progress > 0 || +
 <td class="py-1.5 text-right" style="color:#38bdf8;">${fmtRp(r.vo_amount)} (${r.vo_count})</td>
 <td class="py-1.5 text-right" style="color:#a78bfa;">${fmtRp(r.ret_held)}</td></tr>`).join('') || '<tr><td colspan="9" class="py-4 text-center">Tidak ada data proyek.</td></tr>';
 } catch (e) { tbody.innerHTML = '<tr><td colspan="9" class="py-4 text-center">Gagal memuat data EVM.</td></tr>'; }
-openEvmSub(curEvmSub);
+openEvmSub(curEvmSub); if (typeof loadGlReconciliation === "function") loadGlReconciliation();
 }
 let curEvmSub = 'scurve';
 function getActiveEvmPid() {

@@ -113,12 +113,10 @@ function ti_post_journal($db, int $invId, string $invNo, string $date, float $dp
         $ppnAccountId = (int)$rPpn['credit_account_id'];
     }
 
-    $netDpp = $dpp;
     $hasRetention = ($retentionAmount > TI_EPS && $retAccountId > 0);
-    if ($hasRetention) {
-        $netDpp = round($dpp - $retentionAmount, 2);
-        if ($netDpp < 0) $netDpp = 0.0;
-    }
+    $appliedRetention = $hasRetention ? round($retentionAmount, 2) : 0.0;
+    $arDebit = round(($dpp - $appliedRetention) + $ppn, 2);
+    if ($arDebit < 0) throw new TiError("Nilai piutang neto ({$arDebit}) tidak boleh negatif.");
 
     $stmtPeriod = $db->prepare("SELECT id, is_closed FROM accounting_periods WHERE :jdate BETWEEN start_date AND end_date LIMIT 1");
     $stmtPeriod->execute(['jdate' => $date]);
@@ -146,43 +144,23 @@ function ti_post_journal($db, int $invId, string $invNo, string $date, float $dp
     $journalId = (int)$stmtNewId->fetchColumn();
     if (!$journalId) throw new TiError('Gagal membuat header jurnal penagihan.');
 
-    DbOrFail($db, $db->insert('journal_lines', [
-        'journal_id'  => $journalId,
-        'account_id'  => $arAccountId,
-        'debit'       => round($dpp + $ppn, 2),
-        'credit'      => 0,
-        'description' => "Piutang termin {$invNo}"
-    ]), 'insert AR debit');
-
-    if ($netDpp > 0) {
-        DbOrFail($db, $db->insert('journal_lines', [
-            'journal_id'  => $journalId,
-            'account_id'  => $revenueAccountId,
-            'debit'       => 0,
-            'credit'      => $netDpp,
-            'description' => "Pendapatan termin {$invNo}"
-        ]), 'insert Revenue credit');
+    if ($arDebit > 0) {
+        DbOrFail($db, $db->insert('journal_lines', ['journal_id'=>$journalId,'account_id'=>$arAccountId,'debit'=>$arDebit,'credit'=>0,'description'=>"Piutang termin {$invNo}"]), 'insert AR debit');
     }
-
-    if ($hasRetention && $retentionAmount > 0) {
-        DbOrFail($db, $db->insert('journal_lines', [
-            'journal_id'  => $journalId,
-            'account_id'  => $retAccountId,
-            'debit'       => $retentionAmount,
-            'credit'      => 0,
-            'description' => "Retensi ditahan termin {$invNo}"
-        ]), 'insert Retention debit');
+    if ($appliedRetention > 0) {
+        DbOrFail($db, $db->insert('journal_lines', ['journal_id'=>$journalId,'account_id'=>$retAccountId,'debit'=>$appliedRetention,'credit'=>0,'description'=>"Retensi ditahan termin {$invNo}"]), 'insert Retention debit');
     }
-
-    if ($ppn > 0 && $ppnAccountId > 0) {
-        DbOrFail($db, $db->insert('journal_lines', [
-            'journal_id'  => $journalId,
-            'account_id'  => $ppnAccountId,
-            'debit'       => 0,
-            'credit'      => $ppn,
-            'description' => "PPN Keluaran termin {$invNo}"
-        ]), 'insert PPN credit');
+    if ($dpp > 0) {
+        DbOrFail($db, $db->insert('journal_lines', ['journal_id'=>$journalId,'account_id'=>$revenueAccountId,'debit'=>0,'credit'=>round($dpp,2),'description'=>"Pendapatan termin {$invNo}"]), 'insert Revenue credit');
     }
+    if ($ppn > 0) {
+        if ($ppnAccountId <= 0) throw new TiError("Rule posting 'PROJECT_INVOICE_PPN' tidak aktif padahal invoice memiliki PPN.");
+        DbOrFail($db, $db->insert('journal_lines', ['journal_id'=>$journalId,'account_id'=>$ppnAccountId,'debit'=>0,'credit'=>round($ppn,2),'description'=>"PPN Keluaran termin {$invNo}"]), 'insert PPN credit');
+    }
+    $stBal = $db->prepare("SELECT COALESCE(SUM(debit),0) AS dr, COALESCE(SUM(credit),0) AS cr FROM public.journal_lines WHERE journal_id=:jid");
+    $stBal->execute([':jid'=>$journalId]);
+    $bal = $stBal->fetch(PDO::FETCH_ASSOC);
+    if (abs((float)$bal['dr'] - (float)$bal['cr']) > 0.01) throw new TiError("Jurnal penagihan {$invNo} tidak seimbang (Dr={$bal['dr']}, Cr={$bal['cr']}).");
 }
 
 /** Invoice sudah punya pembayaran? */

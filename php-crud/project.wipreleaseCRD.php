@@ -95,7 +95,10 @@ function wr_calc($db, int $projectId, string $mode, $pctIn, int $excludeReleaseI
          WHERE je.reference_type::text = 'material_out' AND je.status::text = 'posted'
            AND h.project_id = :p AND h.issue_type = 'PROJECT' AND jl.debit > 0");
     $st->execute([':p' => $projectId]);
-    $journaled = (float)$st->fetchColumn();
+    $jIss = (float)$st->fetchColumn();
+    $stR = $db->prepare("SELECT COALESCE(SUM(jl.credit),0) FROM public.journal_entries je JOIN public.journal_lines jl ON jl.journal_id=je.id JOIN public.material_leftover_header h ON h.id=je.reference_id WHERE je.reference_type::text='material_leftover' AND je.status::text='posted' AND h.project_id=:p AND h.status='posted' AND h.reversed_at IS NULL AND jl.credit>0");
+    $stR->execute([':p' => $projectId]);
+    $journaled = max(round($jIss - (float)$stR->fetchColumn(), 2), 0.0);
 
     // nilai issue menurut dokumen (pembanding: bila > journaled berarti ada issue yang belum berjurnal).
     // [F-1.2 2026-11-16] dasar terpadu: angka realisasi biaya (material+expense+subkon) dibaca dari
@@ -107,7 +110,7 @@ function wr_calc($db, int $projectId, string $mode, $pctIn, int $excludeReleaseI
         SELECT COALESCE(SUM(i.qty_out * i.unit_cost), 0)
           FROM public.material_out_items i
           JOIN public.material_out_header h ON h.id = i.material_out_id
-         WHERE h.project_id = :p AND h.status = 'posted' AND h.issue_type = 'PROJECT'");
+         WHERE h.project_id = :p AND h.status = 'posted' AND h.reversed_at IS NULL AND h.issue_type = 'PROJECT'");
     $st->execute([':p' => $projectId]);
     $issued = (float)$st->fetchColumn();
 

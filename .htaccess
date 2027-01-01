@@ -1,5 +1,10 @@
 
 RewriteEngine On
+
+# [2027-01-01] Skrip pengembangan dan file tersembunyi tidak boleh diakses lewat web
+RewriteRule ^(?:scripts|tools|cron)(?:/|$) - [F,END,NC]
+RewriteRule ^(?:check_[^/]*|setup_migration|patch_[^/]*)\.php$ - [F,END,NC]
+RewriteRule (?:^|/)\.(?!well-known) - [F,END]
 RewriteBase /rab-project/dev/
 
 # Matikan directory listing dan blokir artefak pengembangan/backup/database yang bukan konten aplikasi.

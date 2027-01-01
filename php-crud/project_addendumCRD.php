@@ -74,11 +74,22 @@ if ($task === 'list_projects') {
         $stNew = $db->prepare("INSERT INTO public.project_invoices (inv_no, project_id, termin_name, invoice_date, percentage, amount, dpp_amount, ppn_rate, ppn_amount, release_status, release_no, release_date, remark) VALUES (:no, :p, :tn, CURRENT_DATE, :pct, :amt, :amt, 0, 0, 'released', :rn, CURRENT_DATE, :rm) RETURNING id");
         $stNew->execute([':no' => $newInvNo, ':p' => $inv['project_id'], ':tn' => 'Pelepasan Retensi (' . $inv['inv_no'] . ')', ':pct' => $inv['retention_pct'], ':amt' => $retAmt, ':rn' => $relNo, ':rm' => $note]);
         $newInvId = (int)$stNew->fetchColumn();
-        $jrnMsg = '';
-        if (function_exists('AutoPostJournal')) {
-            $j = AutoPostJournal($db, ['rule_code' => 'PROJECT_INVOICE', 'reference_type' => 'project_invoice_retention', 'reference_id' => $newInvId, 'journal_date' => date('Y-m-d'), 'amount' => $retAmt, 'description' => "Pelepasan Retensi {$inv['inv_no']} ({$newInvNo})"]);
-            $jrnMsg = $j['success'] ? " & Jurnal {$j['message']}" : " (Catatan Jurnal: {$j['message']})";
-        }
+        $arAccId = (int)$db->query("SELECT debit_account_id FROM public.fiscal_config WHERE rule_code='PROJECT_INVOICE' AND is_active=true LIMIT 1")->fetchColumn();
+        $retAccId = (int)$db->query("SELECT debit_account_id FROM public.fiscal_config WHERE rule_code='PROJECT_RETENTION' AND is_active=true LIMIT 1")->fetchColumn();
+        if ($arAccId <= 0 || $retAccId <= 0) throw new Exception("Rule PROJECT_INVOICE / PROJECT_RETENTION tidak aktif.");
+        $stPer = $db->query("SELECT id, is_closed FROM public.accounting_periods WHERE CURRENT_DATE BETWEEN start_date AND end_date LIMIT 1");
+        $per = $stPer->fetch(PDO::FETCH_ASSOC);
+        if (!$per || (bool)$per['is_closed']) throw new Exception("Periode akuntansi tanggal hari ini tidak valid/tutup.");
+        $jRef = function_exists('JournalNextRefNo') ? JournalNextRefNo($db) : CreateRefNoDb($db, 'journal_entries', 'ref_no', 'JRN');
+        $stJe = $db->prepare("INSERT INTO public.journal_entries (ref_no,journal_date,period_id,reference_type,reference_id,description,status,posted_by,posted_at) VALUES (:r,CURRENT_DATE,:p,'project_invoice_retention',:rid,:d,'posted',:u,NOW()) RETURNING id");
+        $stJe->execute([':r'=>$jRef,':p'=>$per['id'],':rid'=>$newInvId,':d'=>"Pelepasan Retensi {$inv['inv_no']} ({$newInvNo})",':u'=>$_SESSION['user_id']??null]);
+        $jId = (int)$stJe->fetchColumn();
+        $stJl = $db->prepare("INSERT INTO public.journal_lines (journal_id,project_id,account_id,debit,credit,description) VALUES (:j,:p,:a,:dr,:cr,:d)");
+        $stJl->execute([':j'=>$jId,':p'=>$inv['project_id'],':a'=>$arAccId,':dr'=>round($retAmt,2),':cr'=>0,':d'=>"Piutang pelepasan retensi {$inv['inv_no']}"]);
+        $stJl->execute([':j'=>$jId,':p'=>$inv['project_id'],':a'=>$retAccId,':dr'=>0,':cr'=>round($retAmt,2),':d'=>"Pelepasan piutang retensi {$inv['inv_no']}"]);
+        $chk = $db->query("SELECT COALESCE(SUM(debit),0) dr, COALESCE(SUM(credit),0) cr FROM public.journal_lines WHERE journal_id={$jId}")->fetch(PDO::FETCH_ASSOC);
+        if (abs((float)$chk['dr'] - (float)$chk['cr']) > 0.01) throw new Exception("Jurnal pelepasan retensi tidak seimbang.");
+        $jrnMsg = " & Jurnal {$jRef}";
         $db->commit();
         add_json(true, [], "Retensi {$inv['inv_no']} dilepas ({$relNo}) -> Tagihan baru {$newInvNo} terbit{$jrnMsg}");
     } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); add_json(false, [], $e->getMessage()); }

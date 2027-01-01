@@ -301,6 +301,15 @@ case 'read_financial_performance':
             . ($projectId ? " AND project_id = {$mk($projectId, $bag)}" : "")];
         unset($bag);
     }
+    if (SRC_FIN_EXPENSE) {
+        $bag = [];
+        $sources[] = ['type' => 'exp', 'name' => 'project_petty_cash', 'params' => &$bag, 'sql' =>
+            "SELECT EXTRACT(MONTH FROM trx_date)::int AS bln, total_amount AS amount
+             FROM project_petty_cash
+             WHERE status = 'Approved' AND trx_date >= CAST({$mk($from, $bag)} AS date) AND trx_date < CAST({$mk($to, $bag)} AS date)"
+            . ($projectId ? " AND project_id = {$mk($projectId, $bag)}" : "")];
+        unset($bag);
+    }
     if (SRC_MATERIAL_OUT) {
         $bag = [];
         $sources[] = ['type' => 'exp', 'name' => 'material_out', 'params' => &$bag, 'sql' =>
@@ -310,6 +319,8 @@ case 'read_financial_performance':
              WHERE h.issue_date >= CAST({$mk($from, $bag)} AS date) AND h.issue_date < CAST({$mk($to, $bag)} AS date)
              AND h.status = 'posted' AND h.reversed_at IS NULL AND COALESCE(h.issue_type, 'PROJECT') = 'PROJECT'"
             . ($projectId ? " AND h.project_id = {$mk($projectId, $bag)}" : "")];
+        unset($bag); $bag = [];
+        $sources[] = ['type'=>'exp','name'=>'material_leftover','params'=>&$bag,'sql'=>"SELECT EXTRACT(MONTH FROM h.doc_date)::int AS bln, -(i.qty*i.unit_cost) AS amount FROM material_leftover_items i JOIN material_leftover_header h ON h.id=i.header_id WHERE h.doc_date>=CAST({$mk($from,$bag)} AS date) AND h.doc_date<CAST({$mk($to,$bag)} AS date) AND h.status='posted' AND h.reversed_at IS NULL".($projectId?" AND h.project_id={$mk($projectId,$bag)}":"")];
         unset($bag);
     }
     if (SRC_SUBCON && tbl_exists($db, 'subcon_progress')) {      // biaya subkon = prestasi disetujui (akrual)
@@ -986,6 +997,45 @@ case 'read_evm_overview':
     }
     out(['success'=>true,'kpi'=>['bac'=>round($tB,2),'ev'=>round($tE,2),'ac'=>round($tA,2),'ret_held'=>round($tR,2),'vo_amount'=>round($tV,2),'avg_spi'=>$cnt?round($sS/$cnt,2):0,'avg_cpi'=>$cnt?round($sC/$cnt,2):0],'items'=>$rows]);
     break;
+case 'read_gl_reconciliation':
+    $pid = (int)($_GET['project_id'] ?? 0);
+    $sql = "WITH gl_cost AS (
+                SELECT jl.project_id,
+                       COALESCE(SUM(CASE WHEN coa.account_code = '1700' OR coa.account_type = 'expense' OR coa.account_code LIKE '5%' THEN (jl.debit - jl.credit) ELSE 0 END), 0) AS gl_expense_total
+                FROM public.journal_lines jl
+                JOIN public.journal_entries je ON je.id = jl.journal_id
+                JOIN public.chart_of_accounts coa ON coa.id = jl.account_id
+                WHERE jl.project_id IS NOT NULL AND je.status = 'posted'
+                GROUP BY jl.project_id
+            )
+            SELECT v.project_id, v.project_name, v.cost_material, v.cost_subcon, v.cost_expense,
+                   v.cost_total AS dash_cost_total,
+                   COALESCE(g.gl_expense_total, 0)::numeric(18,2) AS gl_cost_total,
+                   (v.cost_total - COALESCE(g.gl_expense_total, 0))::numeric(18,2) AS variance
+            FROM public.v_project_actual_cost v
+            LEFT JOIN gl_cost g ON g.project_id = v.project_id
+            WHERE (:pid = 0 OR v.project_id = :pid) AND (v.cost_total > 0 OR COALESCE(g.gl_expense_total, 0) <> 0)
+            ORDER BY ABS(v.cost_total - COALESCE(g.gl_expense_total, 0)) DESC, v.project_id ASC";
+    $st = $db->prepare($sql); $st->execute([':pid' => $pid]);
+    out(['success' => true, 'items' => $st->fetchAll(PDO::FETCH_ASSOC)]);
+    break;
+
+case 'read_tax_rate_history':
+    $cur = strtoupper(trim($_GET['currency'] ?? 'USD'));
+    if ($cur === '') $cur = 'USD';
+    $sql = "SELECT h.start_date, h.end_date, h.kmk_no, d.currency_code, d.currency_name,
+                   (d.rate / COALESCE(NULLIF(d.unit_multiplier, 0), 1))::numeric(18,4) AS idr_rate
+            FROM public.tax_exchange_rate_dtl d
+            JOIN public.tax_exchange_rate_hdr h ON h.id = d.hdr_id
+            WHERE UPPER(d.currency_code) = :cur
+            ORDER BY h.start_date ASC, h.id ASC
+            LIMIT 24";
+    $st = $db->prepare($sql);
+    $st->execute([':cur' => $cur]);
+    $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+    out(['success' => true, 'currency' => $cur, 'items' => $rows]);
+    break;
+
 default:
     out(['success' => false, 'message' => 'Aksi tidak ditemukan']);
 }
