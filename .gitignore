@@ -66,3 +66,4 @@ hasil_audit*
 cookies.txt
 *.bak*
 tmp_bak/
+scripts/get_db_creds.php
