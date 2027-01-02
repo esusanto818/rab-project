@@ -299,7 +299,7 @@ $db->beginTransaction();
                         'received_date' => $received_date, 'remark' => $remark, 'received_by' => $received_by
                     ],
                     'insert wh_receiving_hdr')['id'];
-                execSql($db, "UPDATE wh_receiving_hdr SET owner_type = :ot WHERE id = :id", [":ot" => $ownerType, ":id" => $wh_receiving_hdr_id]);
+                execSql($db, "UPDATE wh_receiving_hdr SET owner_type = CASE WHEN (SELECT is_client_supplied FROM grn_hdr WHERE id = :g) THEN 'CLIENT_SUPPLIED' ELSE 'OWNED' END WHERE id = :id", [":g" => $grn_hdr_id, ":id" => $wh_receiving_hdr_id]);
 
                 $total_amount = 0.0;
 
